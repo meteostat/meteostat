@@ -173,9 +173,10 @@ def get_df(latitude: float, longitude: float, elevation: int) -> Optional[pd.Dat
         # Remove the UTC timezone from the time index
         df.index = df.index.tz_localize(None)  # type: ignore[union-attr]
 
-        # Shift prcp and coco columns by 1 (as they refer to the next hour)
-        df["prcp"] = df["prcp"].shift(1)
-        df["coco"] = df["coco"].shift(1)
+        # Precipitation and weather refer to the next hour: move them to the end
+        # of that hour (by time, as the steps become longer than an hour later on)
+        for column in ("prcp", "coco"):
+            df[column] = df[column].shift(freq="1h").reindex(df.index)
 
         return df
 

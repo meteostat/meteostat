@@ -1,0 +1,149 @@
+{
+ "media_type": "application/json",
+ "type": "FeatureCollection",
+ "version": "v1",
+ "timestamps": [
+  "2026-11-02T06:00+00:00",
+  "2026-11-02T07:00+00:00",
+  "2026-11-02T08:00+00:00",
+  "2026-11-02T09:00+00:00",
+  "2026-11-02T10:00+00:00",
+  "2026-11-02T11:00+00:00",
+  "2026-11-02T12:00+00:00"
+ ],
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     16.356389,
+     48.248611
+    ]
+   },
+   "properties": {
+    "parameters": {
+     "T": {
+      "name": "Lufttemperatur",
+      "unit": "°C",
+      "data": [
+       7.5,
+       7.5,
+       7.7,
+       7.9,
+       8.0,
+       7.5,
+       8.2
+      ]
+     },
+     "Pg": {
+      "name": "Luftdruck",
+      "unit": "hPa",
+      "data": [
+       1001.9,
+       1002.3,
+       1002.6,
+       1002.6,
+       1002.5,
+       1002.1,
+       1001.6
+      ]
+     },
+     "rel": {
+      "name": "Relative Feuchte",
+      "unit": "%",
+      "data": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     "ff": {
+      "name": "Windgeschwindigkeit",
+      "unit": "m/s",
+      "data": [
+       4.0,
+       5.0,
+       5.0,
+       5.0,
+       4.0,
+       3.0,
+       3.0
+      ]
+     },
+     "boe": {
+      "name": "Höchste Bö (10 Minuten)",
+      "unit": "m/s",
+      "data": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     "dd": {
+      "name": "Windrichtung",
+      "unit": "°",
+      "data": [
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     },
+     "RRR": {
+      "name": "Niederschlagsmenge im Beobachtungszeitraum tr",
+      "unit": "mm",
+      "data": [
+       -1.0,
+       -1.0,
+       -1.0,
+       -1.0,
+       0.0,
+       0.5,
+       0.6
+      ]
+     },
+     "N": {
+      "name": "Gesamtbedeckung des Himmels mit Wolken",
+      "unit": "Code (Synop)",
+      "data": [
+       8.0,
+       8.0,
+       8.0,
+       8.0,
+       8.0,
+       8.0,
+       8.0
+      ]
+     },
+     "tr": {
+      "name": "Beobachtungszeitraum für Niederschlagsmenge",
+      "unit": "Code (Synop)",
+      "data": [
+       null,
+       null,
+       null,
+       null,
+       5.0,
+       5.0,
+       1.0
+      ]
+     }
+    },
+    "station": "11035"
+   }
+  }
+ ],
+ "datapoints": 63
+}

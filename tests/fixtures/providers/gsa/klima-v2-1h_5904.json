@@ -1,0 +1,118 @@
+{
+ "media_type": "application/json",
+ "type": "FeatureCollection",
+ "version": "v1",
+ "timestamps": [
+  "2026-01-09T09:00+00:00",
+  "2026-01-09T10:00+00:00",
+  "2026-01-11T10:00+00:00",
+  "2026-01-11T12:00+00:00"
+ ],
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.24861,
+     16.35639
+    ]
+   },
+   "properties": {
+    "parameters": {
+     "dd": {
+      "name": "Windrichtung 360° Mittelwert",
+      "unit": "°",
+      "data": [
+       144,
+       151,
+       292,
+       285
+      ]
+     },
+     "ff": {
+      "name": "Windgeschwindigkeit",
+      "unit": "m/s",
+      "data": [
+       3.0,
+       3.2,
+       7.6,
+       7.2
+      ]
+     },
+     "ffx": {
+      "name": "Maximale Windgeschwindigkeit (Spitzenböe)",
+      "unit": "m/s",
+      "data": [
+       6.9,
+       7.1,
+       17.8,
+       14.3
+      ]
+     },
+     "pred": {
+      "name": "Reduzierter Luftdruck",
+      "unit": "hPa",
+      "data": [
+       1004.4,
+       1003.9,
+       1019.7,
+       1019.9
+      ]
+     },
+     "rf": {
+      "name": "Relative Feuchte",
+      "unit": "%",
+      "data": [
+       89,
+       89,
+       61,
+       56
+      ]
+     },
+     "rr": {
+      "name": "Niederschlag",
+      "unit": "mm",
+      "data": [
+       0.9,
+       1.2,
+       0.0,
+       0.0
+      ]
+     },
+     "sh": {
+      "name": "Gesamtschneehöhe, Schneepegelmessung",
+      "unit": "cm",
+      "data": [
+       1,
+       2,
+       4,
+       4
+      ]
+     },
+     "so_h": {
+      "name": "Sonnenscheindauer",
+      "unit": "h",
+      "data": [
+       0.0,
+       0.0,
+       0.8,
+       0.8
+      ]
+     },
+     "tl": {
+      "name": "Lufttemperatur 2m",
+      "unit": "°C",
+      "data": [
+       -4.8,
+       -4.8,
+       -2.3,
+       -1.4
+      ]
+     }
+    },
+    "station": 5904
+   }
+  }
+ ]
+}

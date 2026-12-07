@@ -1,7 +1,7 @@
 """
 DataFrame mutations
 
-Meteorological data provided by Meteostat (https://dev.meteostat.net)
+Meteorological data provided by Meteostat (https://meteostat.net/)
 under the terms of the Creative Commons Attribution-NonCommercial
 4.0 International Public License.
 

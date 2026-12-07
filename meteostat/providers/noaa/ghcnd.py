@@ -187,7 +187,10 @@ def dly_to_df(ftp: FTP, station_id: str) -> pd.DataFrame:
     # Remove duplicated/broken columns and rows
     # https://stackoverflow.com/a/40435354
     df_all = df_all.loc[:, ~df_all.columns.duplicated()]
-    df_all = df_all.loc[df_all["ID"].notnull(), :]
+    # Keep dates with a value of any element. (The remaining ID column is the
+    # first element's: it's empty on dates without a value of that element.)
+    elements = [element.upper() for element in all_dicts]
+    df_all = df_all.dropna(how="all", subset=elements)
 
     return df_all
 

@@ -1,0 +1,2 @@
+JAHR;Jan;Feb;Mrz;Apr;Mai;Jun;Jul;Aug;Sep;Okt;Nov;Dez
+2025;60.0;76.0;;239.0;256.0;287.0;212.0;281.0;138.0;70.0;62.0;68.0

@@ -23,7 +23,7 @@
   <p align="center">
     Access and analyze historical weather and climate data with Python.
     <p>
-      <a href="https://dev.meteostat.net/python"><strong>Explore the docs »</strong></a>
+      <a href="https://meteostat.net/docs/python"><strong>Explore the docs »</strong></a>
     </p>
     <p>
       <a href="https://meteostat.net">Visit Website</a>
@@ -75,7 +75,7 @@ Take a look at the expected output:
 
 ## 🤝 Contributing
 
-Please read our [contributing guidelines](https://dev.meteostat.net/python/contributing) for details on how to contribute to the Meteostat Python library.
+Please read our [contributing guidelines](https://meteostat.net/docs/python/contributing) for details on how to contribute to the Meteostat Python library.
 
 ## 🌟 Featured In
 
@@ -90,7 +90,7 @@ Join the growing community of users and researchers relying on Meteostat for the
 
 ## 📄 License
 
-Meteostat is licensed under the [**MIT License**](https://github.com/meteostat/meteostat/blob/main/LICENSE). Data provided by Meteostat is generally licensed under the [**Creative Commons Attribution 4.0 International (CC BY 4.0)**](https://creativecommons.org/licenses/by/4.0) license. Please refer to the [documentation](https://dev.meteostat.net/license) for more information.
+Meteostat is licensed under the [**MIT License**](https://github.com/meteostat/meteostat/blob/main/LICENSE). Data provided by Meteostat is generally licensed under the [**Creative Commons Attribution 4.0 International (CC BY 4.0)**](https://creativecommons.org/licenses/by/4.0) license. Please refer to the [documentation](https://meteostat.net/docs/license) for more information.
 
 
 <!-- MARKDOWN LINKS & IMAGES -->
@@ -105,6 +105,6 @@ Meteostat is licensed under the [**MIT License**](https://github.com/meteostat/m
 [issues-url]: https://github.com/meteostat/meteostat/issues
 [license-shield]: https://img.shields.io/github/license/meteostat/meteostat.svg
 [license-url]: https://github.com/meteostat/meteostat?tab=readme-ov-file#-license
-[product-screenshot]: https://dev.meteostat.net/assets/images/example-8b6cf2a3fe2efa285bc72d7dc72c4865.png
+[product-screenshot]: https://meteostat.net/assets/content/example-f08336a8.png
 [stars-shield]: https://img.shields.io/github/stars/meteostat/meteostat.svg
 [stars-url]: https://github.com/meteostat/meteostat/stargazers

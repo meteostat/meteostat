@@ -31,12 +31,35 @@ PARAMETER_MAPPING: Dict[str, Parameter] = {
     "ff": Parameter.WSPD,  # Wind speed (m/s) - Windgeschwindigkeit
     "boe": Parameter.WPGT,  # Wind gust (m/s) - Windböe
     "dd": Parameter.WDIR,  # Wind direction (°) - Windrichtung
-    "RRR": Parameter.PRCP,  # Precipitation (mm) - Niederschlagsmenge
+    # Precipitation (mm) in the period tr; 0 = trace, -1 = no precipitation
+    "RRR": Parameter.PRCP,  # Niederschlagsmenge im Beobachtungszeitraum tr
     "N": Parameter.CLDC,  # Cloud cover (okta) - Bedeckungsgrad
 }
 
 # Inverse mapping
 METEOSTAT_TO_GSA = {v: k for k, v in PARAMETER_MAPPING.items()}
+
+# Period of RRR (SYNOP code table 4019): RRR is the total of this period, which is
+# mostly 6 or 12 hours. Hourly precipitation is only the total of one hour.
+PRECIPITATION_PERIOD = "tr"
+ONE_HOUR = 5
+# RRR codes for a period without measurable precipitation: no precipitation (-1)
+# and trace (0). The period ends at the observation, so its last hour was dry too.
+DRY = [-1, 0]
+
+
+def get_hourly_precipitation(rrr: pd.Series, period: Optional[pd.Series]) -> pd.Series:
+    """
+    Get the precipitation of the hour (mm) from RRR and its period tr
+
+    One-hour totals are kept. Longer totals are missing unless the whole period
+    was dry, which applies to the hour as well. Without tr, only dry periods are
+    known.
+    """
+    one_hour = (
+        period.eq(ONE_HOUR) if period is not None else pd.Series(False, index=rrr.index)
+    )
+    return rrr.where(one_hour & rrr.ge(0)).mask(rrr.isin(DRY), 0.0)
 
 
 @cache_service.cache(TTL.DAY, "pickle")
@@ -137,9 +160,10 @@ def get_data(
         if Parameter.WPGT in df.columns:
             df[Parameter.WPGT] = df[Parameter.WPGT].apply(ms_to_kmh)
 
-        # RRR returns -1 for no precipitation; convert to 0
+        # RRR is the total of the period tr (see get_hourly_precipitation)
+        period = df.pop(PRECIPITATION_PERIOD) if PRECIPITATION_PERIOD in df else None
         if Parameter.PRCP in df.columns:
-            df[Parameter.PRCP] = df[Parameter.PRCP].replace(-1, 0)
+            df[Parameter.PRCP] = get_hourly_precipitation(df[Parameter.PRCP], period)
 
         if Parameter.PRES in df.columns:
             df[Parameter.PRES] = df.apply(
@@ -174,6 +198,10 @@ def fetch(req: ProviderRequest) -> Optional[pd.DataFrame]:
     if not gsa_params:
         logger.info("No mappable parameters for GeoSphere Austria SYNOP data")
         return None
+
+    # The precipitation period is needed to tell hourly totals from longer ones
+    if METEOSTAT_TO_GSA[Parameter.PRCP] in gsa_params:
+        gsa_params.append(PRECIPITATION_PERIOD)
 
     # Fetch data
     df = get_data(station_id, req.station.elevation, gsa_params, req.start, req.end)

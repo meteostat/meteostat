@@ -1,0 +1,126 @@
+{
+ "media_type": "application/json",
+ "type": "FeatureCollection",
+ "version": "v1",
+ "timestamps": [
+  "2026-01-01T00:00+00:00",
+  "2026-02-01T00:00+00:00",
+  "2026-03-01T00:00+00:00"
+ ],
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.24861,
+     16.35639
+    ]
+   },
+   "properties": {
+    "parameters": {
+     "bewm_mittel": {
+      "name": "Bewölkungsmenge Mittelwert",
+      "unit": "1/100",
+      "data": [
+       79,
+       81,
+       60
+      ]
+     },
+     "p": {
+      "name": "Luftdruck Mittelwert",
+      "unit": "hPa",
+      "data": [
+       986.6,
+       984.3,
+       994.0
+      ]
+     },
+     "rf_mittel": {
+      "name": "Relative Feuchte Mittelwert",
+      "unit": "%",
+      "data": [
+       81,
+       82,
+       65
+      ]
+     },
+     "rr": {
+      "name": "Niederschlag Summe der 24h-Summen",
+      "unit": "mm",
+      "data": [
+       25,
+       47,
+       32
+      ]
+     },
+     "so_h": {
+      "name": "Sonnenscheindauer",
+      "unit": "h",
+      "data": [
+       55,
+       65,
+       183
+      ]
+     },
+     "tlmax": {
+      "name": "Lufttemperatur 2m Maximalwert",
+      "unit": "°C",
+      "data": [
+       7.8,
+       14.9,
+       19.7
+      ]
+     },
+     "tlmax_mittel": {
+      "name": "Lufttemperatur 2m Mittelwert der Maximalwerte",
+      "unit": "°C",
+      "data": [
+       0.9,
+       7.4,
+       14.2
+      ]
+     },
+     "tlmin": {
+      "name": "Lufttemperatur 2m Minimalwert",
+      "unit": "°C",
+      "data": [
+       -8.7,
+       -5.1,
+       1.9
+      ]
+     },
+     "tlmin_mittel": {
+      "name": "Lufttemperatur 2m Mittelwert der Minimalwerte",
+      "unit": "°C",
+      "data": [
+       -2.9,
+       1.5,
+       4.2
+      ]
+     },
+     "tl_mittel": {
+      "name": "Lufttemperatur 2m Mittelwert aus Termin- und Extremwerten",
+      "unit": "°C",
+      "data": [
+       -1.2,
+       4.0,
+       8.3
+      ]
+     },
+     "vv_mittel": {
+      "name": "Windgeschwindigkeit Mittelwert",
+      "unit": "m/s",
+      "data": [
+       3.3,
+       3.6,
+       3.6
+      ]
+     }
+    },
+    "station": 5904
+   }
+  }
+ ]
+}

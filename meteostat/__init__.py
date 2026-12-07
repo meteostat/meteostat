@@ -4,7 +4,7 @@
 
 A Python library for accessing open weather and climate data.
 
-Meteorological data provided by Meteostat (https://dev.meteostat.net)
+Meteorological data provided by Meteostat (https://meteostat.net/)
 under the terms of the Creative Commons Attribution 4.0 International
 License.
 

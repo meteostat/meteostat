@@ -1,0 +1,83 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2025-02-05 00:00:00",
+    "MAX_TEMPERATURE": -4.6,
+    "MEAN_TEMPERATURE": -7.4,
+    "MIN_TEMPERATURE": -10.2,
+    "SPEED_MAX_GUST": 34,
+    "TOTAL_PRECIPITATION": 0,
+    "SNOW_ON_GROUND": 2,
+    "TOTAL_SNOW": 0
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2025-02-06 00:00:00",
+    "MAX_TEMPERATURE": 0.6,
+    "MEAN_TEMPERATURE": -2.1,
+    "MIN_TEMPERATURE": -4.8,
+    "SPEED_MAX_GUST": 85,
+    "TOTAL_PRECIPITATION": 3.2,
+    "SNOW_ON_GROUND": 3,
+    "TOTAL_SNOW": 2.8
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2025-02-07 00:00:00",
+    "MAX_TEMPERATURE": -2.3,
+    "MEAN_TEMPERATURE": -5.4,
+    "MIN_TEMPERATURE": -8.4,
+    "SPEED_MAX_GUST": 66,
+    "TOTAL_PRECIPITATION": 0,
+    "SNOW_ON_GROUND": 3,
+    "TOTAL_SNOW": 0
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2025-02-08 00:00:00",
+    "MAX_TEMPERATURE": -2.2,
+    "MEAN_TEMPERATURE": -5.7,
+    "MIN_TEMPERATURE": -9.2,
+    "SPEED_MAX_GUST": null,
+    "TOTAL_PRECIPITATION": 9.2,
+    "SNOW_ON_GROUND": 3,
+    "TOTAL_SNOW": 12.6
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2025-02-09 00:00:00",
+    "MAX_TEMPERATURE": 0.1,
+    "MEAN_TEMPERATURE": -3.1,
+    "MIN_TEMPERATURE": -6.3,
+    "SPEED_MAX_GUST": 49,
+    "TOTAL_PRECIPITATION": 2.8,
+    "SNOW_ON_GROUND": 16,
+    "TOTAL_SNOW": 2.8
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2025-02-10 00:00:00",
+    "MAX_TEMPERATURE": -3.2,
+    "MEAN_TEMPERATURE": -7.1,
+    "MIN_TEMPERATURE": -11,
+    "SPEED_MAX_GUST": 48,
+    "TOTAL_PRECIPITATION": 0,
+    "SNOW_ON_GROUND": 14,
+    "TOTAL_SNOW": 0
+   }
+  }
+ ]
+}

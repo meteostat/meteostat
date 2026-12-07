@@ -1,0 +1,126 @@
+{
+ "media_type": "application/json",
+ "type": "FeatureCollection",
+ "version": "v1",
+ "timestamps": [
+  "2026-01-09T00:00+00:00",
+  "2026-01-10T00:00+00:00",
+  "2026-01-11T00:00+00:00"
+ ],
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     48.24861,
+     16.35639
+    ]
+   },
+   "properties": {
+    "parameters": {
+     "bewm_mittel": {
+      "name": "Bewölkungsmenge Mittelwert",
+      "unit": "1/100",
+      "data": [
+       100,
+       100,
+       93
+      ]
+     },
+     "ffx": {
+      "name": "Maximale Windgeschwindigkeit (Spitzenböe)",
+      "unit": "m/s",
+      "data": [
+       7.9,
+       10.5,
+       18.8
+      ]
+     },
+     "p_mittel": {
+      "name": "Luftdruck Mittelwert",
+      "unit": "hPa",
+      "data": [
+       977.7,
+       979.9,
+       994.7
+      ]
+     },
+     "rf_mittel": {
+      "name": "Relative Feuchte Mittelwert",
+      "unit": "%",
+      "data": [
+       85,
+       79,
+       59
+      ]
+     },
+     "rr": {
+      "name": "Niederschlag 24h Summe",
+      "unit": "mm",
+      "data": [
+       3.9,
+       0.5,
+       0.0
+      ]
+     },
+     "sh": {
+      "name": "Gesamtschneehöhe, Schneepegelmessung",
+      "unit": "cm",
+      "data": [
+       0,
+       3,
+       3
+      ]
+     },
+     "so_h": {
+      "name": "Sonnenscheindauer",
+      "unit": "h",
+      "data": [
+       0.0,
+       0.1,
+       3.4
+      ]
+     },
+     "tlmax": {
+      "name": "Lufttemperatur 2m Maximalwert",
+      "unit": "°C",
+      "data": [
+       -1.0,
+       -2.6,
+       -1.2
+      ]
+     },
+     "tlmin": {
+      "name": "Lufttemperatur 2m Minimalwert",
+      "unit": "°C",
+      "data": [
+       -5.6,
+       -4.8,
+       -7.2
+      ]
+     },
+     "tl_mittel": {
+      "name": "Lufttemperatur 2m Mittelwert",
+      "unit": "°C",
+      "data": [
+       -3.3,
+       -3.7,
+       -4.2
+      ]
+     },
+     "vv_mittel": {
+      "name": "Windgeschwindigkeit Mittelwert",
+      "unit": "m/s",
+      "data": [
+       2.1,
+       3.2,
+       6.7
+      ]
+     }
+    },
+    "station": 5904
+   }
+  }
+ ]
+}

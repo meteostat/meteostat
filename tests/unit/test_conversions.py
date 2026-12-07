@@ -5,8 +5,10 @@ The code is licensed under the MIT license.
 """
 
 import numpy as np
+import pytest
 import pandas as pd
 from meteostat.utils.conversions import (
+    hours_to_minutes,
     celsius_to_fahrenheit,
     celsius_to_kelvin,
     millimeters_to_inches,
@@ -18,6 +20,7 @@ from meteostat.utils.conversions import (
     ms_to_kmh,
     temp_dwpt_to_rhum,
     pres_to_msl,
+    qnh_to_station_pres,
     percentage_to_okta,
     jcm2_to_wm2,
     to_direction,
@@ -112,6 +115,19 @@ class TestSpeedConversions:
         assert ms_to_kmh(np.nan) is None
 
 
+class TestDurationConversions:
+    """Test duration conversions"""
+
+    def test_hours_to_minutes(self):
+        assert hours_to_minutes(1) == 60
+        assert hours_to_minutes(0.8) == pytest.approx(48)
+        assert hours_to_minutes(0) == 0
+
+    def test_hours_to_minutes_missing(self):
+        assert hours_to_minutes(None) is None
+        assert hours_to_minutes(np.nan) is None
+
+
 class TestHumidityConversions:
     """Test humidity calculation functions"""
 
@@ -178,6 +194,19 @@ class TestPressureConversions:
         row = {"pres": None, "temp": 15.0}
         result = pres_to_msl(row, altitude=500, temp="temp")
         assert result is None
+
+    def test_qnh_to_station_pres_at_sea_level(self):
+        """QNH is the station pressure at sea level"""
+        assert qnh_to_station_pres(1013.0, 0) == 1013.0
+
+    def test_qnh_to_station_pres_inverts_standard_atmosphere(self):
+        """With the standard atmosphere's temperature, pres_to_msl gives the QNH"""
+        for altitude in (111, 1640, 4061):
+            station_pres = qnh_to_station_pres(1013.0, altitude)
+            assert station_pres < 1013.0
+            row = {"pres": station_pres, "temp": 15 - 0.0065 * altitude}
+            # pres_to_msl rounds and uses the exponent 5.257 (5.2559 here)
+            assert pres_to_msl(row, altitude) == pytest.approx(1013.0, abs=0.15)
 
 
 class TestCloudCoverConversions:

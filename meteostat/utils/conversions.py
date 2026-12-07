@@ -131,6 +131,18 @@ def temp_dwpt_to_rhum(
     )
 
 
+def qnh_to_station_pres(qnh: float, altitude: int) -> float:
+    """
+    Convert QNH (hPa) to the pressure at station level (QFE, hPa)
+
+    QNH is the station pressure reduced to sea level with the ICAO standard
+    atmosphere (15 °C and 1013.25 hPa at sea level, 6.5 K/km), so this inverts
+    that reduction. Reduce the result with pres_to_msl to use the observed
+    temperature, like other station pressures.
+    """
+    return qnh * math.pow(1 - 0.0065 * altitude / 288.15, 5.2559)
+
+
 def pres_to_msl(
     row: pd.Series | dict[str, object],
     altitude: Optional[int] = None,
