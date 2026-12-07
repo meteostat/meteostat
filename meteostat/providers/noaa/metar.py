@@ -11,13 +11,19 @@ from meteostat.core.logger import logger
 from meteostat.api.config import config
 from meteostat.enumerations import TTL, Frequency, Parameter
 from meteostat.typing import ProviderRequest
-from meteostat.utils.conversions import temp_dwpt_to_rhum
+from meteostat.utils.conversions import (
+    pres_to_msl,
+    qnh_to_station_pres,
+    temp_dwpt_to_rhum,
+)
 from meteostat.core.cache import cache_service
 from meteostat.utils.data import enforce_freq
 from meteostat.core.network import network_service
 
 
 ENDPOINT = config.aviationweather_endpoint
+# Altimeter setting (hPa), only used to get the sea-level pressure
+QNH = "qnh"
 CLDC_MAP = {
     "FEW": 2,  # 1-2 octas
     "SCT": 4,  # 3-4 octas
@@ -97,6 +103,34 @@ def get_coco(report: Metar.Metar) -> Optional[int]:
         return None
 
 
+def get_msl(row: pd.Series, elevation: Optional[int]) -> Optional[float]:
+    """
+    Get the sea-level pressure (hPa)
+
+    The SLP remark (mostly at US stations) is the pressure reduced to sea level.
+    Otherwise, the altimeter setting (QNH) is reduced with the standard
+    atmosphere instead of the observed temperature, which makes a difference of
+    10 hPa and more at high stations. It's converted back to station pressure
+    and reduced like other station pressures. Without the station's elevation
+    or temperature, the QNH is the closest value.
+    """
+    if pd.notna(row[Parameter.PRES]):
+        return row[Parameter.PRES]
+
+    qnh = row[QNH]
+    if pd.isna(qnh) or elevation is None:
+        return None if pd.isna(qnh) else qnh
+
+    msl = pres_to_msl(
+        {
+            Parameter.PRES: qnh_to_station_pres(qnh, elevation),
+            Parameter.TEMP: row[Parameter.TEMP],
+        },
+        elevation,
+    )
+    return qnh if msl is None else msl
+
+
 def map_data(record: str) -> Optional[dict[str, Any]]:
     """
     Map METAR data to Meteostat column names
@@ -115,7 +149,9 @@ def map_data(record: str) -> Optional[dict[str, Any]]:
             Parameter.WDIR: safe_get(parsed_report.wind_dir),
             Parameter.WSPD: safe_get(parsed_report.wind_speed, "KMH"),
             Parameter.WPGT: safe_get(parsed_report.wind_gust, "KMH"),
-            Parameter.PRES: safe_get(parsed_report.press, "HPA"),
+            # Sea-level pressure (SLP remark) and altimeter setting (see get_msl)
+            Parameter.PRES: safe_get(parsed_report.press_sea_level, "HPA"),
+            QNH: safe_get(parsed_report.press, "HPA"),
             Parameter.VSBY: safe_get(parsed_report.vis, "M"),
             Parameter.CLDC: get_cldc(parsed_report),
             Parameter.COCO: get_coco(parsed_report),
@@ -125,7 +161,7 @@ def map_data(record: str) -> Optional[dict[str, Any]]:
 
 
 @cache_service.cache(TTL.HOUR, "pickle")
-def get_df(station: str) -> Optional[pd.DataFrame]:
+def get_df(station: str, elevation: Optional[int] = None) -> Optional[pd.DataFrame]:
     """
     Get CSV file from Meteostat and convert to DataFrame
     """
@@ -160,8 +196,17 @@ def get_df(station: str) -> Optional[pd.DataFrame]:
     df[Parameter.RHUM] = df.apply(lambda row: temp_dwpt_to_rhum(row), axis=1)
     df[Parameter.RHUM] = pd.to_numeric(df[Parameter.RHUM], errors="coerce").round()
 
+    # Sea-level pressure from the SLP remark or the QNH
+    df[Parameter.PRES] = pd.to_numeric(
+        df.apply(lambda row: get_msl(row, elevation), axis=1), errors="coerce"
+    )
+    df = df.drop(columns=QNH)
+
     # Set time index
     df = df.set_index(["time"])
+
+    # Round values converted from the report's units (e.g. 21 kt = 38.892 km/h)
+    df = df.round(1)
 
     return enforce_freq(df, Frequency.HOURLY)
 
@@ -179,4 +224,4 @@ def fetch(req: ProviderRequest) -> Optional[pd.DataFrame]:
         )
         return None
 
-    return get_df(req.station.identifiers["icao"])
+    return get_df(req.station.identifiers["icao"], req.station.elevation)

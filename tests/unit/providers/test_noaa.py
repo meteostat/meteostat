@@ -2,9 +2,9 @@
 Units of the NOAA providers (GHCNd, GHCNh, ISD-Lite, METAR)
 
 Fixtures: real NOAA files and METAR reports, trimmed to a few records (see
-tests/fixtures/providers/README.md). The only exception is the GHCNd ACMC
-line: no station in GHCNd has a cloudiness value other than 0, so its values
-are constructed.
+tests/fixtures/providers/README.md). The exceptions are the GHCNd ACMC line
+(no station in GHCNd has a cloudiness value other than 0, so its values are
+constructed) and the METAR of a high station in test_qnh_reduced_at_high_station.
 
 The code is licensed under the MIT license.
 """
@@ -17,6 +17,7 @@ import pytest
 import meteostat as ms
 from meteostat.enumerations import Parameter as P
 from meteostat.providers.noaa import ghcnd, ghcnh, isd_lite, metar
+from meteostat.typing import ProviderRequest
 
 from .conftest import FIXTURES, FakeFTP, FakeResponse
 
@@ -152,12 +153,19 @@ class TestMetar:
     def user_agent(self, monkeypatch):
         monkeypatch.setattr(ms.config, "aviationweather_user_agent", "meteostat-tests")
 
-    def get(self, monkeypatch, station: str) -> pd.DataFrame:
-        text = (NOAA / "metar" / f"{station}.txt").read_bytes()
+    def get(
+        self,
+        monkeypatch,
+        station: str,
+        elevation: int | None = None,
+        text: bytes | None = None,
+    ) -> pd.DataFrame:
+        if text is None:
+            text = (NOAA / "metar" / f"{station}.txt").read_bytes()
         monkeypatch.setattr(
             metar.network_service, "get", lambda url, **kwargs: FakeResponse(text)
         )
-        df = metar.get_df(station)
+        df = metar.get_df(station, elevation)
         assert df is not None
         return df
 
@@ -169,27 +177,70 @@ class TestMetar:
         return df.loc[times[0]]
 
     def test_us_units(self, monkeypatch):
-        # KJFK 070951Z 19021G28KT 6SM ... A2956 ... P0019 T01560150
+        # KJFK 070951Z 19021G28KT 6SM ... A2956 ... SLP008 P0019 T01560150
         row = self.at(self.get(monkeypatch, "KJFK"), 7, 10)
         assert row[P.TEMP] == 15.6
-        assert row[P.WSPD] == pytest.approx(38.9, abs=0.05)  # 21 kt
-        assert row[P.WPGT] == pytest.approx(51.9, abs=0.05)  # 28 kt
-        assert row[P.PRES] == pytest.approx(1001.0, abs=0.05)  # 29.56 inHg
-        assert row[P.VSBY] == pytest.approx(9656, abs=1)  # 6 statute miles
-        assert row[P.PRCP] == pytest.approx(4.83, abs=0.01)  # 0.19 in
+        assert row[P.WSPD] == 38.9  # 21 kt, rounded
+        assert row[P.WPGT] == 51.9  # 28 kt
+        assert row[P.VSBY] == 9656.1  # 6 statute miles
+        assert row[P.PRCP] == 4.8  # 0.19 in
+
+    def test_sea_level_pressure_from_slp_remark(self, monkeypatch):
+        # KJFK 070951Z ... A2956 (1001.0 hPa) ... SLP008: 1000.8 hPa
+        row = self.at(self.get(monkeypatch, "KJFK"), 7, 10)
+        assert row[P.PRES] == 1000.8
+
+    def test_slp_remark_is_not_reduced(self, monkeypatch):
+        # KJFK (4 m) 070951Z ... SLP008: already at sea level
+        row = self.at(self.get(monkeypatch, "KJFK", 4), 7, 10)
+        assert row[P.PRES] == 1000.8
+
+    def test_qnh_reduced_with_observed_temperature(self, monkeypatch):
+        # EDDF (111 m) 070950Z ... M01/M04 Q1041: QNH -> station pressure,
+        # reduced with -1 °C instead of the standard atmosphere's 14.3 °C
+        row = self.at(self.get(monkeypatch, "EDDF", 111), 7, 10)
+        assert row[P.PRES] == 1041.8
+
+    def test_qnh_reduced_at_high_station(self, monkeypatch):
+        # Constructed: La Paz (SLLP, 4061 m) at 8 °C, 19.4 K warmer than the
+        # standard atmosphere: the sea-level pressure is far below the QNH
+        text = b"METAR SLLP 071000Z 27005KT 9999 FEW030 08/M04 Q1028"
+        row = self.at(self.get(monkeypatch, "SLLP", 4061, text), 7, 10)
+        assert row[P.PRES] == 994.4
+
+    def test_qnh_without_elevation(self, monkeypatch):
+        # EDDF 070950Z ... Q1041: without elevation, the QNH is the closest value
+        row = self.at(self.get(monkeypatch, "EDDF"), 7, 10)
+        assert row[P.PRES] == 1041
+
+    def test_fetch_passes_elevation(self, monkeypatch):
+        text = (NOAA / "metar" / "EDDF.txt").read_bytes()
+        monkeypatch.setattr(
+            metar.network_service, "get", lambda url, **kwargs: FakeResponse(text)
+        )
+        station = ms.Station(id="10637", elevation=111, identifiers={"icao": "EDDF"})
+        df = metar.fetch(
+            ProviderRequest(
+                station=station,
+                parameters=[P.PRES],
+                start=datetime(2000, 1, 1),
+                end=datetime(2100, 1, 1),
+            )
+        )
+        assert df is not None
+        assert self.at(df, 7, 10)[P.PRES] == 1041.8
 
     def test_snow_depth_from_inches(self, monkeypatch):
-        # PANC 070553Z ... 4/007
+        # PANC 070553Z ... A2919 RMK AO2 SLP886 4/007
         row = self.at(self.get(monkeypatch, "PANC"), 7, 6)
-        assert row[P.SNWD] == pytest.approx(17.78, abs=0.01)  # 7 in
-        assert row[P.PRES] == pytest.approx(988.5, abs=0.05)  # 29.19 inHg
-        assert row[P.VSBY] == pytest.approx(16093, abs=1)  # 10 statute miles
+        assert row[P.SNWD] == 17.8  # 7 in
+        assert row[P.PRES] == 988.6  # SLP886
+        assert row[P.VSBY] == 16093.4  # 10 statute miles
 
     def test_knots_and_hectopascals(self, monkeypatch):
         # EDDF 070950Z AUTO VRB02KT 9999 OVC007 M01/M04 Q1041
         row = self.at(self.get(monkeypatch, "EDDF"), 7, 10)
         assert row[P.WSPD] == pytest.approx(3.7, abs=0.05)  # 2 kt
-        assert row[P.PRES] == 1041
         assert row[P.VSBY] == 10000
 
     def test_meters_per_second(self, monkeypatch):
