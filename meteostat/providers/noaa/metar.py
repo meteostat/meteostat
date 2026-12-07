@@ -54,10 +54,20 @@ COCO_MAP = {
 }
 
 
-def safe_get(obj: Optional[Any]) -> Optional[Any]:
+def safe_get(
+    obj: Optional[Any], units: Optional[str] = None, factor: float = 1
+) -> Optional[Any]:
+    """
+    Get the value of a python-metar datatype in the given units
+
+    Without units, python-metar returns a value in the units of the report
+    (e.g. knots, inches of mercury or statute miles), so always pass them.
+    The factor converts to units python-metar doesn't offer (e.g. cm -> mm).
+    """
     try:
         if obj is not None and hasattr(obj, "value"):
-            return obj.value()
+            value = obj.value(units) if units else obj.value()
+            return None if value is None else value * factor
         return None
     except AttributeError:
         return None
@@ -96,15 +106,17 @@ def map_data(record: str) -> Optional[dict[str, Any]]:
 
         return {
             "time": parsed_report.time,
-            Parameter.TEMP: safe_get(parsed_report.temp),
-            Parameter.DWPT: safe_get(parsed_report.dewpt),
-            Parameter.PRCP: safe_get(parsed_report.precip_1hr),
-            Parameter.SNWD: safe_get(parsed_report.snowdepth),
+            Parameter.TEMP: safe_get(parsed_report.temp, "C"),
+            Parameter.DWPT: safe_get(parsed_report.dewpt, "C"),
+            # python-metar has no mm: cm -> mm
+            Parameter.PRCP: safe_get(parsed_report.precip_1hr, "CM", 10),
+            # A distance without cm: m -> cm
+            Parameter.SNWD: safe_get(parsed_report.snowdepth, "M", 100),
             Parameter.WDIR: safe_get(parsed_report.wind_dir),
-            Parameter.WSPD: safe_get(parsed_report.wind_speed),
-            Parameter.WPGT: safe_get(parsed_report.wind_gust),
-            Parameter.PRES: safe_get(parsed_report.press),
-            Parameter.VSBY: safe_get(parsed_report.vis),
+            Parameter.WSPD: safe_get(parsed_report.wind_speed, "KMH"),
+            Parameter.WPGT: safe_get(parsed_report.wind_gust, "KMH"),
+            Parameter.PRES: safe_get(parsed_report.press, "HPA"),
+            Parameter.VSBY: safe_get(parsed_report.vis, "M"),
             Parameter.CLDC: get_cldc(parsed_report),
             Parameter.COCO: get_coco(parsed_report),
         }

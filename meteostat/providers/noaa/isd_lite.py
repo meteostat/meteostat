@@ -95,7 +95,8 @@ def get_df(usaf: str, wban: str, year: int) -> Optional[pd.DataFrame]:
         df[Parameter.PRES] = df[Parameter.PRES].div(10)
         df[Parameter.WSPD] = df[Parameter.WSPD].div(10).apply(ms_to_kmh)
         df[Parameter.CLDC] = df[Parameter.CLDC].apply(map_sky_code)
-        df[Parameter.PRCP] = df[Parameter.PRCP].div(10)
+        # Trace precipitation is coded as -1
+        df[Parameter.PRCP] = df[Parameter.PRCP].replace(-1, 0).div(10)
 
         # Calculate humidity data
         # pylint: disable=unnecessary-lambda

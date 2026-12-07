@@ -35,7 +35,7 @@ PARAMETER_MAPPING: Dict[str, Parameter] = {
     "tlmin": Parameter.TMIN,  # Minimum air temperature (°C) - Lufttemperatur 2m Minimalwert
     "rr": Parameter.PRCP,  # Precipitation 24h sum (mm) - Niederschlag 24h Summe
     "sh": Parameter.SNWD,  # Snow depth (cm) - Schneehöhe
-    "vv_mittel": Parameter.WSPD,  # Mean wind speed (km/h) - Windgeschwindigkeit Mittelwert
+    "vv_mittel": Parameter.WSPD,  # Mean wind speed (m/s) - Windgeschwindigkeit Mittelwert
     "ffx": Parameter.WPGT,  # Maximum wind gust (m/s) - Windböe Maximum
     "p_mittel": Parameter.PRES,  # Mean air pressure (hPa) - Luftdruck Mittelwert
     "rf_mittel": Parameter.RHUM,  # Mean relative humidity (%) - Relative Feuchte Mittelwert
