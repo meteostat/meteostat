@@ -5,8 +5,10 @@ The code is licensed under the MIT license.
 """
 
 import numpy as np
+import pytest
 import pandas as pd
 from meteostat.utils.conversions import (
+    hours_to_minutes,
     celsius_to_fahrenheit,
     celsius_to_kelvin,
     millimeters_to_inches,
@@ -110,6 +112,19 @@ class TestSpeedConversions:
     def test_ms_to_kmh_with_nan(self):
         """Test meters per second to kilometers per hour with NaN"""
         assert ms_to_kmh(np.nan) is None
+
+
+class TestDurationConversions:
+    """Test duration conversions"""
+
+    def test_hours_to_minutes(self):
+        assert hours_to_minutes(1) == 60
+        assert hours_to_minutes(0.8) == pytest.approx(48)
+        assert hours_to_minutes(0) == 0
+
+    def test_hours_to_minutes_missing(self):
+        assert hours_to_minutes(None) is None
+        assert hours_to_minutes(np.nan) is None
 
 
 class TestHumidityConversions:

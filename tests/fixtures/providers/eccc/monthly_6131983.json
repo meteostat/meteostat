@@ -1,0 +1,149 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2005-01",
+    "MAX_TEMPERATURE": 17,
+    "MEAN_TEMPERATURE": -7.077419354838709,
+    "MIN_TEMPERATURE": -28.8,
+    "TOTAL_PRECIPITATION": 101.7,
+    "DAYS_WITH_PRECIP_GE_1MM": 13,
+    "TOTAL_SNOWFALL": null
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2005-02",
+    "MAX_TEMPERATURE": 8.9,
+    "MEAN_TEMPERATURE": -5.203571428571428,
+    "MIN_TEMPERATURE": -20.9,
+    "TOTAL_PRECIPITATION": 73.8,
+    "DAYS_WITH_PRECIP_GE_1MM": 11,
+    "TOTAL_SNOWFALL": null
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2005-03",
+    "MAX_TEMPERATURE": 18.8,
+    "MEAN_TEMPERATURE": -2.6129032258064515,
+    "MIN_TEMPERATURE": -20.3,
+    "TOTAL_PRECIPITATION": 38.5,
+    "DAYS_WITH_PRECIP_GE_1MM": 8,
+    "TOTAL_SNOWFALL": null
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2005-04",
+    "MAX_TEMPERATURE": 26.8,
+    "MEAN_TEMPERATURE": 7.086666666666667,
+    "MIN_TEMPERATURE": -3.2,
+    "TOTAL_PRECIPITATION": 107.1,
+    "DAYS_WITH_PRECIP_GE_1MM": 8,
+    "TOTAL_SNOWFALL": null
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2005-05",
+    "MAX_TEMPERATURE": 26,
+    "MEAN_TEMPERATURE": 11.154838709677419,
+    "MIN_TEMPERATURE": -2.3,
+    "TOTAL_PRECIPITATION": 36.2,
+    "DAYS_WITH_PRECIP_GE_1MM": 9,
+    "TOTAL_SNOWFALL": null
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2005-06",
+    "MAX_TEMPERATURE": 34.9,
+    "MEAN_TEMPERATURE": 21.39666666666667,
+    "MIN_TEMPERATURE": 6.7,
+    "TOTAL_PRECIPITATION": 58.6,
+    "DAYS_WITH_PRECIP_GE_1MM": 10,
+    "TOTAL_SNOWFALL": null
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2005-07",
+    "MAX_TEMPERATURE": 34.4,
+    "MEAN_TEMPERATURE": 22.138709677419357,
+    "MIN_TEMPERATURE": 8.9,
+    "TOTAL_PRECIPITATION": 158,
+    "DAYS_WITH_PRECIP_GE_1MM": 8,
+    "TOTAL_SNOWFALL": null
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2005-08",
+    "MAX_TEMPERATURE": 33,
+    "MEAN_TEMPERATURE": 20.848387096774193,
+    "MIN_TEMPERATURE": 9.5,
+    "TOTAL_PRECIPITATION": 103.6,
+    "DAYS_WITH_PRECIP_GE_1MM": 10,
+    "TOTAL_SNOWFALL": null
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2005-09",
+    "MAX_TEMPERATURE": 29.8,
+    "MEAN_TEMPERATURE": 17.726666666666667,
+    "MIN_TEMPERATURE": 3.1,
+    "TOTAL_PRECIPITATION": 76.2,
+    "DAYS_WITH_PRECIP_GE_1MM": 6,
+    "TOTAL_SNOWFALL": null
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2005-10",
+    "MAX_TEMPERATURE": 27.3,
+    "MEAN_TEMPERATURE": 10.883870967741936,
+    "MIN_TEMPERATURE": -3.2,
+    "TOTAL_PRECIPITATION": 54.4,
+    "DAYS_WITH_PRECIP_GE_1MM": 6,
+    "TOTAL_SNOWFALL": null
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2005-11",
+    "MAX_TEMPERATURE": 19.2,
+    "MEAN_TEMPERATURE": 4.96,
+    "MIN_TEMPERATURE": -11.1,
+    "TOTAL_PRECIPITATION": 120,
+    "DAYS_WITH_PRECIP_GE_1MM": 12,
+    "TOTAL_SNOWFALL": null
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "LOCAL_DATE": "2005-12",
+    "MAX_TEMPERATURE": 5.7,
+    "MEAN_TEMPERATURE": -4.34516129032258,
+    "MIN_TEMPERATURE": -20.5,
+    "TOTAL_PRECIPITATION": 64,
+    "DAYS_WITH_PRECIP_GE_1MM": 12,
+    "TOTAL_SNOWFALL": null
+   }
+  }
+ ]
+}

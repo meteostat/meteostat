@@ -1,0 +1,77 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "UTC_DATE": "2025-04-03T02:00:00",
+    "RELATIVE_HUMIDITY": 89,
+    "WIND_DIRECTION": 9,
+    "WIND_SPEED": 25,
+    "VISIBILITY": null,
+    "PRECIP_AMOUNT": 0,
+    "TEMP": -2.1
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "UTC_DATE": "2025-04-03T03:00:00",
+    "RELATIVE_HUMIDITY": 92,
+    "WIND_DIRECTION": 9,
+    "WIND_SPEED": 29,
+    "VISIBILITY": null,
+    "PRECIP_AMOUNT": 0,
+    "TEMP": -1.7
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "UTC_DATE": "2025-04-03T04:00:00",
+    "RELATIVE_HUMIDITY": 92,
+    "WIND_DIRECTION": 9,
+    "WIND_SPEED": 20,
+    "VISIBILITY": null,
+    "PRECIP_AMOUNT": 0,
+    "TEMP": -1.2
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "UTC_DATE": "2025-04-03T05:00:00",
+    "RELATIVE_HUMIDITY": 95,
+    "WIND_DIRECTION": 9,
+    "WIND_SPEED": 19,
+    "VISIBILITY": null,
+    "PRECIP_AMOUNT": 0.1,
+    "TEMP": -0.7
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "UTC_DATE": "2025-04-03T06:00:00",
+    "RELATIVE_HUMIDITY": 95,
+    "WIND_DIRECTION": 8,
+    "WIND_SPEED": 14,
+    "VISIBILITY": null,
+    "PRECIP_AMOUNT": 3.4,
+    "TEMP": -0.2
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "UTC_DATE": "2025-04-03T07:00:00",
+    "RELATIVE_HUMIDITY": 96,
+    "WIND_DIRECTION": 11,
+    "WIND_SPEED": 12,
+    "VISIBILITY": null,
+    "PRECIP_AMOUNT": 5,
+    "TEMP": 0.2
+   }
+  }
+ ]
+}
