@@ -66,7 +66,7 @@ PARAMETERS: List[ParameterDefinition] = [
         "dir": "cloudiness",
         "usecols": [1, 4],
         "names": {"V_N": Parameter.CLDC},
-        # -1: sky not visible (not an okta value)
+        # -1: sky not visible (not an okta value). -1 and NaN become missing
         "convert": {"cldc": lambda okta: okta if 0 <= okta <= 8 else None},
     },
     {

@@ -31,7 +31,8 @@ PARAMETER_MAPPING: Dict[str, Parameter] = {
     "ff": Parameter.WSPD,  # Wind speed (m/s) - Windgeschwindigkeit
     "boe": Parameter.WPGT,  # Wind gust (m/s) - Windböe
     "dd": Parameter.WDIR,  # Wind direction (°) - Windrichtung
-    "RRR": Parameter.PRCP,  # Precipitation (mm) in the period tr - Niederschlagsmenge
+    # Precipitation (mm) in the period tr; 0 = trace, -1 = no precipitation
+    "RRR": Parameter.PRCP,  # Niederschlagsmenge im Beobachtungszeitraum tr
     "N": Parameter.CLDC,  # Cloud cover (okta) - Bedeckungsgrad
 }
 
@@ -42,6 +43,23 @@ METEOSTAT_TO_GSA = {v: k for k, v in PARAMETER_MAPPING.items()}
 # mostly 6 or 12 hours. Hourly precipitation is only the total of one hour.
 PRECIPITATION_PERIOD = "tr"
 ONE_HOUR = 5
+# RRR codes for a period without measurable precipitation: no precipitation (-1)
+# and trace (0). The period ends at the observation, so its last hour was dry too.
+DRY = [-1, 0]
+
+
+def get_hourly_precipitation(rrr: pd.Series, period: Optional[pd.Series]) -> pd.Series:
+    """
+    Get the precipitation of the hour (mm) from RRR and its period tr
+
+    One-hour totals are kept. Longer totals are missing unless the whole period
+    was dry, which applies to the hour as well. Without tr, only dry periods are
+    known.
+    """
+    one_hour = (
+        period.eq(ONE_HOUR) if period is not None else pd.Series(False, index=rrr.index)
+    )
+    return rrr.where(one_hour & rrr.ge(0)).mask(rrr.isin(DRY), 0.0)
 
 
 @cache_service.cache(TTL.DAY, "pickle")
@@ -142,14 +160,10 @@ def get_data(
         if Parameter.WPGT in df.columns:
             df[Parameter.WPGT] = df[Parameter.WPGT].apply(ms_to_kmh)
 
-        # RRR is the total of the period tr: keep one-hour totals only. Hours
-        # without a precipitation report (RRR -1, no tr) are missing, not dry.
+        # RRR is the total of the period tr (see get_hourly_precipitation)
+        period = df.pop(PRECIPITATION_PERIOD) if PRECIPITATION_PERIOD in df else None
         if Parameter.PRCP in df.columns:
-            period = (
-                df.pop(PRECIPITATION_PERIOD) if PRECIPITATION_PERIOD in df else None
-            )
-            one_hour = period == ONE_HOUR if period is not None else False
-            df[Parameter.PRCP] = df[Parameter.PRCP].where(one_hour)
+            df[Parameter.PRCP] = get_hourly_precipitation(df[Parameter.PRCP], period)
 
         if Parameter.PRES in df.columns:
             df[Parameter.PRES] = df.apply(

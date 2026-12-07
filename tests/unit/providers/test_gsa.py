@@ -230,8 +230,54 @@ class TestGsaSynop:
 
     def test_precipitation_only_one_hour_totals(self, df):
         prcp = df[P.PRCP]
-        assert prcp[datetime(2026, 11, 2, 10)] == 0.0  # tr 5: one hour
+        assert prcp[datetime(2026, 11, 2, 10)] == 0.0  # tr 5: one hour, trace
         assert prcp[datetime(2026, 11, 2, 11)] == 0.5  # tr 5: one hour
         assert pd.isna(prcp[datetime(2026, 11, 2, 12)])  # tr 1: 6-hour total
-        assert pd.isna(prcp[datetime(2026, 11, 2, 6)])  # RRR -1: no report
         assert "tr" not in df.columns
+
+    def test_no_precipitation_is_dry(self, df):
+        # RRR -1 is "no precipitation" (API metadata), not a missing report
+        assert df.loc[datetime(2026, 11, 2, 6), P.PRCP] == 0.0
+
+
+class TestGsaSynopHourlyPrecipitation:
+    """RRR and tr cases that aren't in the fixture"""
+
+    @staticmethod
+    def get(rrr: list[float], tr: list[float] | None) -> list[float]:
+        period = pd.Series(tr, dtype=float) if tr is not None else None
+        prcp = synop.get_hourly_precipitation(pd.Series(rrr, dtype=float), period)
+        return prcp.tolist()
+
+    def test_dry_and_trace_periods_are_dry_hours(self):
+        # A dry (or trace) 6- or 12-hour period: its last hour was dry too
+        assert self.get([-1, 0, -1], [1, 2, 5]) == [0.0, 0.0, 0.0]
+
+    def test_longer_totals_are_missing(self):
+        result = self.get([2.5, 7.0], [1, 2])
+        assert all(pd.isna(value) for value in result)
+
+    def test_without_period(self):
+        # Without tr, only dry periods are known
+        result = self.get([-1, 0, 1.2], None)
+        assert result[:2] == [0.0, 0.0]
+        assert pd.isna(result[2])
+
+    def test_without_period_in_response(self, monkeypatch):
+        # A response without tr must keep the other parameters
+        monkeypatch.setattr(
+            synop.network_service,
+            "get",
+            lambda url, **kwargs: fixture_response(GSA / "synop-v1-1h_11035.json"),
+        )
+        df = synop.get_data(
+            "11035",
+            198,
+            ["T", "RRR"],
+            datetime(2026, 11, 2, 6),
+            datetime(2026, 11, 2, 12),
+        )
+        assert df is not None
+        assert df.loc[datetime(2026, 11, 2, 6), P.TEMP] == 7.5
+        assert df.loc[datetime(2026, 11, 2, 6), P.PRCP] == 0.0
+        assert pd.isna(df.loc[datetime(2026, 11, 2, 11), P.PRCP])
