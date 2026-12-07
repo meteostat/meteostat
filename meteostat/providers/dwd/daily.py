@@ -100,8 +100,7 @@ def get_df(station: str, elevation: int, mode: str) -> Optional[pd.DataFrame]:
     df["time"] = pd.to_datetime(df.iloc[:, 0], format="%Y%m%d")
     df = df.drop(df.columns[0], axis=1)
 
-    # Convert data
-    df[Parameter.SNWD] = df[Parameter.SNWD] * 10
+    # Convert data (snow depth is already in cm, as Meteostat stores it)
     df[Parameter.WPGT] = df[Parameter.WPGT].apply(ms_to_kmh)
     df[Parameter.WSPD] = df[Parameter.WSPD].apply(ms_to_kmh)
     df[Parameter.TSUN] = df[Parameter.TSUN] * 60

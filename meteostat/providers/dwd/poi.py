@@ -84,8 +84,7 @@ def get_df(station: str) -> Optional[pd.DataFrame]:
         # Rename columns
         df = df.rename(columns=NAMES)
 
-        # Snow cm -> mm
-        df[Parameter.SNWD] = df[Parameter.SNWD].multiply(10)
+        # Snow depth is already in cm (as Meteostat stores it); visibility km -> m
         df[Parameter.VSBY] = df[Parameter.VSBY].multiply(1000)
 
         # Change coco
