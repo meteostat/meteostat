@@ -10,6 +10,6 @@ import meteostat as ms
 POINT = ms.Point(50.1155, 8.6842, 113)  # Try with your location
 
 # Get nearby weather stations
-stations = ms.stations.nearby(POINT, limit=4)
+stations = ms.nearby(POINT, limit=4)
 
 print(stations)

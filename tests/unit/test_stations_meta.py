@@ -7,11 +7,13 @@ The code is licensed under the MIT license.
 from unittest.mock import patch
 
 import pandas as pd
+import pytest
 
 from meteostat.api.stations import Stations
 from meteostat.typing import Station
 
 
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
 class TestStationsMeta:
     """Test Stations.meta() method for handling non-existent stations"""
 

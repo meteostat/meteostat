@@ -6,6 +6,7 @@ Provides the Stations class for working with weather station metadata.
 
 import math
 import os
+import warnings
 from typing import List, Optional
 from io import BytesIO
 import sqlite3
@@ -23,10 +24,124 @@ from meteostat.enumerations import Provider
 from meteostat.typing import Station
 
 
+MAP_COLUMNS = ("names", "identifiers")
+
+
+def _flatten(df: pd.DataFrame, column: str) -> pd.DataFrame:
+    """
+    Replace a Parquet map column with one column per key
+
+    E.g. ``identifiers`` becomes ``identifiers_wmo``, ``identifiers_icao``, ...
+    The new columns are inserted where the map column was, sorted by key.
+    Missing keys result in missing values.
+    """
+    records = [dict(value) if value is not None else {} for value in df[column]]
+    expanded = pd.DataFrame.from_records(records, index=df.index)
+    expanded = expanded.reindex(columns=sorted(expanded.columns))
+    expanded.columns = [f"{column}_{key}" for key in expanded.columns]
+
+    position = df.columns.get_loc(column)
+    return pd.concat(
+        [df.iloc[:, :position], expanded, df.iloc[:, position + 1 :]], axis=1
+    )
+
+
+@cache_service.cache(lambda *_, **__: config.stations_parquet_ttl, "pickle")
+def _read_parquet(url: str) -> pd.DataFrame:
+    """
+    Download and parse the stations Parquet file
+    """
+    logger.info("Downloading stations Parquet file from '%s'", url)
+
+    response = network_service.get(url)
+    response.raise_for_status()
+
+    df = pd.read_parquet(BytesIO(response.content), engine="pyarrow")
+
+    for column in MAP_COLUMNS:
+        if column in df.columns:
+            df = _flatten(df, column)
+
+    return df.set_index("id")
+
+
+def _select_columns(df: pd.DataFrame, columns: List[str]) -> List[str]:
+    """
+    Resolve the requested columns, expanding the groups ``names`` and
+    ``identifiers`` to all of their flattened columns
+    """
+    selected: List[str] = []
+    unknown: List[str] = []
+
+    for column in columns:
+        if column == "id":
+            continue  # Always included as index
+        if column in MAP_COLUMNS:
+            matches = [c for c in df.columns if c.startswith(f"{column}_")]
+        elif column in df.columns:
+            matches = [column]
+        else:
+            unknown.append(column)
+            continue
+        selected.extend(c for c in matches if c not in selected)
+
+    if unknown:
+        raise ValueError(
+            f"Unknown column(s): {', '.join(unknown)}. "
+            f"Available columns: {', '.join(df.columns)}"
+        )
+
+    return selected
+
+
+def _deprecated(method: str, replacement: str) -> None:
+    """
+    Emit a deprecation warning for a Stations method
+    """
+    warnings.warn(
+        f"ms.stations.{method}() is deprecated and will be removed in "
+        f"Meteostat 3. Use {replacement} instead.",
+        DeprecationWarning,
+        stacklevel=3,
+    )
+
+
 class Stations:
     """
     Stations Database
+
+    Call the object to get the full list of weather stations:
+    ``ms.stations()``
     """
+
+    def __call__(self, columns: Optional[List[str]] = None) -> pd.DataFrame:
+        """
+        Get the full list of weather stations
+
+        Reads the Meteostat stations Parquet file
+        (``config.stations_parquet_endpoint``), which is cached locally.
+
+        Parameters
+        ----------
+        columns : list of str, optional
+            The columns to include (default: all). The ID is always the
+            index. Pass ``"names"`` or ``"identifiers"`` to include all
+            translated names or identifiers, or pick single ones, e.g.
+            ``"names_de"`` or ``"identifiers_wmo"``.
+
+        Returns
+        -------
+        pd.DataFrame
+            Stations indexed by ID. Columns: name, names_<language>, country,
+            region, latitude, longitude, elevation, timezone and
+            identifiers_<key> (e.g. identifiers_wmo, identifiers_icao)
+        """
+        df = _read_parquet(config.stations_parquet_endpoint)
+
+        if columns is None:
+            return df.copy()
+
+        return df[_select_columns(df, columns)].copy()
 
     def _register_math_functions(self, conn: sqlite3.Connection) -> None:
         """
@@ -158,7 +273,11 @@ class Stations:
     def meta(self, station: str) -> Optional[Station]:
         """
         Get meta data for a specific weather station
+
+        .. deprecated::
+            Will be removed in Meteostat 3. Use ``ms.station()`` instead.
         """
+        _deprecated("meta", "ms.station()")
         result = self.query(
             """
             SELECT 
@@ -226,7 +345,11 @@ class Stations:
     ) -> pd.DataFrame:
         """
         Get a list of weather station IDs ordered by distance
+
+        .. deprecated::
+            Will be removed in Meteostat 3. Use ``ms.nearby()`` instead.
         """
+        _deprecated("nearby", "ms.nearby()")
         return self.query(
             """
             SELECT

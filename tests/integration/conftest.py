@@ -3,6 +3,7 @@ Shared fixtures for integration tests
 """
 
 import os
+import sqlite3
 from datetime import date
 
 import pandas as pd
@@ -176,6 +177,49 @@ def mock_dwd_mosmix_fetch(mocker, df_dwd_mosmix):
     """Mock the DWD MOSMIX fetch function"""
     return mocker.patch(
         "meteostat.providers.dwd.mosmix.fetch", return_value=df_dwd_mosmix
+    )
+
+
+def _station_json_from_fixture_db(station_id: str):
+    """Build a station JSON payload (as served by the endpoint) from stations.db"""
+    db_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "fixtures", "stations.db"
+    )
+    with sqlite3.connect(db_path) as conn:
+        row = conn.execute(
+            "SELECT id, country, region, latitude, longitude, elevation, timezone "
+            "FROM stations WHERE id = ?",
+            (station_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        names = dict(
+            conn.execute(
+                "SELECT language, name FROM names WHERE station = ?", (station_id,)
+            ).fetchall()
+        )
+        identifiers = dict(
+            conn.execute(
+                "SELECT key, value FROM identifiers WHERE station = ?", (station_id,)
+            ).fetchall()
+        )
+    return {
+        "id": row[0],
+        "name": names,
+        "country": row[1],
+        "region": row[2],
+        "identifiers": identifiers,
+        "location": {"latitude": row[3], "longitude": row[4], "elevation": row[5]},
+        "timezone": row[6],
+    }
+
+
+@pytest.fixture(autouse=True)
+def mock_station_endpoint(mocker):
+    """Serve ms.station() meta data from the stations.db fixture (no network)"""
+    return mocker.patch(
+        "meteostat.api.station._fetch_station_json",
+        side_effect=_station_json_from_fixture_db,
     )
 
 

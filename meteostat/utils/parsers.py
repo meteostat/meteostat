@@ -11,13 +11,13 @@ import datetime
 import pandas as pd
 import pytz
 
-from meteostat.api.stations import stations as stations_service
+from meteostat.api.station import station as get_station
 from meteostat.api.point import Point
 from meteostat.typing import Station
 
 
 def parse_station(
-    station: (str | Station | Point | List[str | Station | Point] | pd.DataFrame),
+    station: str | Station | Point | List[str | Station | Point] | pd.DataFrame,
 ) -> Station | List[Station]:
     """
     Parse one or multiple station(s) or geo point(s)
@@ -41,7 +41,7 @@ def parse_station(
 
     # Handle string (single station ID)
     if isinstance(station, str):
-        meta = stations_service.meta(station)
+        meta = get_station(station)
         if meta is None:
             raise ValueError(f'Weather station with ID "{station}" could not be found')
         return meta
@@ -67,7 +67,7 @@ def parse_station(
             data.append(_point_to_station(s, point_counter))
             continue
         # Get station meta data
-        meta = stations_service.meta(s)
+        meta = get_station(s)
         # Raise exception if station could not be found
         if meta is None:
             raise ValueError(f'Weather station with ID "{s}" could not be found')

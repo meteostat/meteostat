@@ -1,9 +1,12 @@
+import pytest
+
 from meteostat import stations
 from meteostat.api.point import Point
 
 
 def test_stations_meta(mock_stations_database):
-    station_data = stations.meta("10637")
+    with pytest.warns(DeprecationWarning):
+        station_data = stations.meta("10637")
     assert station_data is not None
     assert station_data.id == "10637"
     assert station_data.name == "Frankfurt Airport"
@@ -17,7 +20,8 @@ def test_stations_meta(mock_stations_database):
 
 
 def test_stations_nearby(mock_stations_database):
-    nearby_stations = stations.nearby(Point(50.05, 8.6), limit=3)
+    with pytest.warns(DeprecationWarning):
+        nearby_stations = stations.nearby(Point(50.05, 8.6), limit=3)
     assert len(nearby_stations) == 3
 
     # First station should be the closest (Frankfurt Airport)
