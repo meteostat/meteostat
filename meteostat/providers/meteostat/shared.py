@@ -8,6 +8,7 @@ from meteostat.api.config import config
 from meteostat.core.logger import logger
 from meteostat.core.providers import provider_service
 from meteostat.enumerations import Grade
+from meteostat.typing import ProviderRequest
 
 T = TypeVar("T")
 P = ParamSpec("P")
@@ -69,8 +70,13 @@ def filter_model_data(func: Callable[P, Optional[T]]) -> Callable[P, Optional[T]
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> Optional[T]:
         result = func(*args, **kwargs)
 
+        req = args[0] if args else kwargs.get("req")
+        include_model_data = config.include_model_data and (
+            req.model if isinstance(req, ProviderRequest) else True
+        )
+
         if (
-            not config.include_model_data
+            not include_model_data
             and isinstance(result, pd.DataFrame)
             and result is not None
         ):

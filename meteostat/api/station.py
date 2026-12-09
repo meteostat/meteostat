@@ -45,7 +45,7 @@ def _get_name(names: Any) -> Optional[str]:
     return names.get("en") or next(iter(names.values()))
 
 
-def station(station_id: str) -> Optional[Station]:
+def station(station_id: str, cache: bool = True) -> Optional[Station]:
     """
     Get meta data for a specific weather station
 
@@ -56,6 +56,9 @@ def station(station_id: str) -> Optional[Station]:
     ----------
     station_id : str
         The Meteostat station ID (e.g. "10637")
+    cache : bool, optional
+        Use the local cache for this call. Defaults to True. The cache is
+        never used if ``config.cache_enable`` is False.
 
     Returns
     -------
@@ -67,7 +70,8 @@ def station(station_id: str) -> Optional[Station]:
     if not station_id:
         return None
 
-    data = _fetch_station_json(station_id)
+    with cache_service.enabled(cache):
+        data = _fetch_station_json(station_id)
 
     if not data:
         return None

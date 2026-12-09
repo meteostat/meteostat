@@ -9,6 +9,7 @@ from datetime import datetime, date
 
 import pandas as pd
 
+from meteostat.core.cache import cache_service
 from meteostat.core.data import data_service
 from meteostat.enumerations import Parameter, Provider, Granularity
 from meteostat.typing import Station, Request
@@ -38,6 +39,8 @@ def hourly(
     timezone: Optional[str] = None,
     parameters: Optional[List[Parameter]] = None,
     providers: Optional[List[Provider]] = None,
+    model: bool = True,
+    cache: bool = True,
 ) -> TimeSeries:
     """
     Access hourly time series data.
@@ -58,6 +61,11 @@ def hourly(
         List of parameters to include in the data query. Defaults to a set of common parameters.
     providers : List[Provider], optional
         List of data providers to use for the query. Defaults to the hourly provider.
+    model : bool, optional
+        Include model/forecast data. Defaults to True.
+    cache : bool, optional
+        Use the local cache for this call. Defaults to True. The cache is
+        never used if ``config.cache_enable`` is False.
 
     Returns
     -------
@@ -69,14 +77,16 @@ def hourly(
     if providers is None:
         providers = [Provider.HOURLY]
 
-    req = Request(
-        granularity=Granularity.HOURLY,
-        providers=providers,
-        parameters=parameters,
-        station=parse_station(station),
-        start=parse_time(start, timezone),
-        end=parse_time(end, timezone, is_end=True),
-        timezone=timezone,
-    )
+    with cache_service.enabled(cache):
+        req = Request(
+            granularity=Granularity.HOURLY,
+            providers=providers,
+            parameters=parameters,
+            station=parse_station(station),
+            start=parse_time(start, timezone),
+            end=parse_time(end, timezone, is_end=True),
+            timezone=timezone,
+            model=model,
+        )
 
-    return data_service.fetch(req)
+        return data_service.fetch(req)

@@ -114,7 +114,9 @@ class Stations:
     ``ms.stations()``
     """
 
-    def __call__(self, columns: Optional[List[str]] = None) -> pd.DataFrame:
+    def __call__(
+        self, columns: Optional[List[str]] = None, cache: bool = True
+    ) -> pd.DataFrame:
         """
         Get the full list of weather stations
 
@@ -128,6 +130,9 @@ class Stations:
             index. Pass ``"names"`` or ``"identifiers"`` to include all
             translated names or identifiers, or pick single ones, e.g.
             ``"names_de"`` or ``"identifiers_wmo"``.
+        cache : bool, optional
+            Use the local cache for this call. Defaults to True. The cache is
+            never used if ``config.cache_enable`` is False.
 
         Returns
         -------
@@ -136,7 +141,8 @@ class Stations:
             region, latitude, longitude, elevation, timezone and
             identifiers_<key> (e.g. identifiers_wmo, identifiers_icao)
         """
-        df = _read_parquet(config.stations_parquet_endpoint)
+        with cache_service.enabled(cache):
+            df = _read_parquet(config.stations_parquet_endpoint)
 
         if columns is None:
             return df.copy()

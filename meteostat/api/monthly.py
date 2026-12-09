@@ -9,6 +9,7 @@ from datetime import datetime, date
 
 import pandas as pd
 
+from meteostat.core.cache import cache_service
 from meteostat.core.data import data_service
 from meteostat.enumerations import Parameter, Provider, Granularity
 from meteostat.typing import Station, Request
@@ -34,6 +35,8 @@ def monthly(
     end: Optional[datetime | date],
     parameters: Optional[List[Parameter]] = None,
     providers: Optional[List[Provider]] = None,
+    model: bool = True,
+    cache: bool = True,
 ) -> TimeSeries:
     """
     Access monthly time series data.
@@ -52,6 +55,11 @@ def monthly(
         List of parameters to include in the data query. Defaults to a set of common parameters.
     providers : List[Provider], optional
         List of data providers to use for the query. Defaults to the monthly provider.
+    model : bool, optional
+        Include model/forecast data. Defaults to True.
+    cache : bool, optional
+        Use the local cache for this call. Defaults to True. The cache is
+        never used if ``config.cache_enable`` is False.
 
     Returns
     -------
@@ -63,13 +71,15 @@ def monthly(
     if providers is None:
         providers = [Provider.MONTHLY]
 
-    req = Request(
-        granularity=Granularity.MONTHLY,
-        providers=providers,
-        parameters=parameters,
-        station=parse_station(station),
-        start=parse_time(start),
-        end=parse_time(end, is_end=True),
-    )
+    with cache_service.enabled(cache):
+        req = Request(
+            granularity=Granularity.MONTHLY,
+            providers=providers,
+            parameters=parameters,
+            station=parse_station(station),
+            start=parse_time(start),
+            end=parse_time(end, is_end=True),
+            model=model,
+        )
 
-    return data_service.fetch(req)
+        return data_service.fetch(req)

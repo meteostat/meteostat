@@ -26,6 +26,8 @@ def normals(
     parameters: Optional[List[Parameter]] = None,
     providers: Optional[List[Provider]] = None,
     max_missing: int = 3,
+    model: bool = True,
+    cache: bool = True,
 ) -> TimeSeries:
     """
     Access climate normals data.
@@ -46,6 +48,11 @@ def normals(
         List of data providers to use for the query. Defaults to the monthly provider.
     max_missing : int, optional
         Maximum number of missing values allowed in a month to calculate the mean. Defaults to 3.
+    model : bool, optional
+        Include model/forecast data. Defaults to True.
+    cache : bool, optional
+        Use the local cache for this call. Defaults to True. The cache is
+        never used if ``config.cache_enable`` is False.
 
     Returns
     -------
@@ -73,6 +80,8 @@ def normals(
         parse_year(end, True),
         parameters=parameters,
         providers=providers,
+        model=model,
+        cache=cache,
     )
     df = ts.fetch(sources=True)
 

@@ -24,7 +24,9 @@ COLUMNS = [
 ]
 
 
-def nearby(point: Point, radius: int = 50000, limit: int = 100) -> pd.DataFrame:
+def nearby(
+    point: Point, radius: int = 50000, limit: int = 100, cache: bool = True
+) -> pd.DataFrame:
     """
     Get weather stations ordered by distance to a point
 
@@ -36,13 +38,16 @@ def nearby(point: Point, radius: int = 50000, limit: int = 100) -> pd.DataFrame:
         The maximum distance in meters (default: 50000)
     limit : int
         The maximum number of stations to return (default: 100)
+    cache : bool, optional
+        Use the local cache for this call. Defaults to True. The cache is
+        never used if ``config.cache_enable`` is False.
 
     Returns
     -------
     pd.DataFrame
         Stations indexed by ID, including a ``distance`` column (meters)
     """
-    df = stations(COLUMNS)
+    df = stations(COLUMNS, cache=cache)
 
     lat1 = np.radians(point.latitude)
     lon1 = np.radians(point.longitude)
