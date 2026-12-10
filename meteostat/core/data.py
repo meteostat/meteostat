@@ -10,13 +10,15 @@ from typing import List, Optional, Union, cast
 
 import pandas as pd
 
+from meteostat.api.observationset import SCHEMA as OBSERVATIONS_SCHEMA
+from meteostat.api.observationset import Observations
 from meteostat.api.timeseries import TimeSeries
 from meteostat.core.logger import logger
 from meteostat.core.parameters import parameter_service
 from meteostat.core.providers import provider_service
 from meteostat.core.schema import schema_service
 from meteostat.enumerations import Parameter, Provider
-from meteostat.typing import Station, Request
+from meteostat.typing import ObservationsRequest, Station, Request
 from meteostat.utils.data import safe_concat, stations_to_df
 from meteostat.utils.guards import request_size_guard
 
@@ -197,6 +199,51 @@ class DataService:
 
         # Return time series
         return ts
+
+    @staticmethod
+    def _fetch_observations_provider(
+        provider: Provider, req: ObservationsRequest
+    ) -> Optional[pd.DataFrame]:
+        """
+        Fetch raw observations from a single provider
+        """
+        try:
+            df = provider_service.fetch_observations(provider, req)
+        except Exception:
+            logger.error(
+                'Could not fetch observations from provider "%s"',
+                provider,
+                exc_info=True,
+            )
+            return None
+
+        return df if df is not None and not df.empty else None
+
+    def fetch_observations(self, req: ObservationsRequest) -> Observations:
+        """
+        Load raw real-time observations from different providers
+
+        If several providers return the same report (station, time and
+        source), the first provider's report is used.
+        """
+        frames = [
+            self._fetch_observations_provider(provider, req)
+            for provider in req.providers
+        ]
+        df = safe_concat(frames)
+
+        if df is not None:
+            df = df[~df.index.duplicated(keep="first")]
+
+            # Only keep known parameters (in the order of the parameter specs)
+            parameters = [
+                spec.id
+                for spec in parameter_service.parameters
+                if spec.granularity is OBSERVATIONS_SCHEMA and spec.id in df.columns
+            ]
+            df = df[parameters].astype("float64").sort_index()
+
+        return Observations(df, multi_station=req.multi_station, timezone=req.timezone)
 
 
 data_service = DataService()

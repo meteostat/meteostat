@@ -225,3 +225,86 @@ def order_source_columns(columns: pd.Index) -> List[str]:
             ordered_columns.append(f"{col}_source")
 
     return ordered_columns
+
+
+def localize_columns(df: pd.DataFrame, timezone: str) -> pd.DataFrame:
+    """
+    Convert all time columns (``<parameter>_time``, naive UTC) to a time zone
+    """
+    for column in df.columns:
+        if column.endswith("_time"):
+            df[column] = df[column].dt.tz_localize("UTC").dt.tz_convert(timezone)
+    return df
+
+
+def observations_to_hourly(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Aggregate raw observations to hourly records per station and source
+
+    Each observation is assigned to the next full hour (e.g. 08:50 to 09:00,
+    09:00 to 09:00). Per hour and source, the latest non-missing value of
+    each parameter is used. This matches the hourly aggregation of
+    sub-hourly sources (see ``enforce_freq``).
+    """
+    if df.empty:
+        return df
+
+    df = df.reset_index().sort_values("time")
+    df["time"] = df["time"].dt.ceil("h")
+
+    return df.groupby(["station", "time", "source"], sort=True).last()
+
+
+def squash_latest(df: pd.DataFrame, sources: bool = False) -> pd.DataFrame:
+    """
+    Squash raw observations to the latest value of each parameter per station
+
+    For each parameter, the most recent hour with a value is used (see
+    ``observations_to_hourly`` for the assignment to hours). If several
+    sources reported a value in that hour, the source with the highest
+    priority wins. Among readings of that source, the latest one is used.
+
+    Returns one row per station with the columns ``<parameter>``,
+    ``<parameter>_time`` and (optionally) ``<parameter>_source``.
+    """
+    parameters = list(df.columns)
+
+    # One row per non-missing value
+    long = (
+        df.melt(var_name="parameter", ignore_index=False)
+        .dropna(subset=["value"])
+        .reset_index()
+    )
+
+    if long.empty:
+        return pd.DataFrame(index=pd.Index([], name="station", dtype="object"))
+
+    priorities = {
+        source: provider_service.get_source_priority(source)
+        for source in long["source"].unique()
+    }
+    long["hour"] = long["time"].dt.ceil("h")
+    long["priority"] = long["source"].map(priorities)
+
+    latest = long.sort_values(
+        ["hour", "priority", "time"], ascending=False
+    ).drop_duplicates(["station", "parameter"])
+
+    wide = latest.pivot(
+        index="station", columns="parameter", values=["value", "time", "source"]
+    )
+
+    # Flatten to temp, temp_time, temp_source, rhum, ...
+    columns = {}
+    for parameter in parameters:
+        if parameter not in wide["value"].columns:
+            continue
+        columns[parameter] = wide["value"][parameter].astype("float64")
+        columns[f"{parameter}_time"] = pd.to_datetime(wide["time"][parameter])
+        if sources:
+            columns[f"{parameter}_source"] = wide["source"][parameter]
+
+    result = pd.DataFrame(columns)
+    result.columns.name = None
+
+    return result.sort_index()

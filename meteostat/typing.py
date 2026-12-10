@@ -100,6 +100,18 @@ class Request:
 
 
 @dataclass
+class ObservationsRequest:
+    """
+    A request to fetch raw real-time observations
+    """
+
+    station: Optional[List[str]] = None  # Station IDs to query (None = all)
+    providers: List[Provider] = field(default_factory=list)  # Providers to query
+    timezone: Optional[str] = None  # Time zone of the returned times
+    multi_station: bool = True  # Keep the station index level in raw output
+
+
+@dataclass
 class ProviderRequest:
     """
     A query to fetch meteorological data from a provider

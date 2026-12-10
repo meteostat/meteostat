@@ -162,6 +162,17 @@ class Config(ConfigService):
     stations_parquet_endpoint: str = "https://data.meteostat.net/stations.parquet"
     stations_parquet_ttl: int = TTL.WEEK
 
+    # Real-time observations settings
+    observations_endpoint: str = "https://data.meteostat.net/observations.parquet"
+    observations_ttl: int = 60 * 10  # The file is regenerated every few minutes
+
+    # [Provider] METAR cycle settings
+    metar_cycle_endpoint: str = (
+        "https://tgftp.nws.noaa.gov/data/observations/metar/cycles/{hour}Z.TXT"
+    )
+    metar_cycles: int = 2  # Number of latest hourly cycles to load
+    metar_cycle_ttl: int = 60 * 5
+
     # Interpolation settings
     lapse_rate_parameters = [Parameter.TEMP, Parameter.TMIN, Parameter.TMAX]
 
