@@ -240,16 +240,6 @@ def order_source_columns(columns: pd.Index) -> List[str]:
     return ordered_columns
 
 
-def localize_columns(df: pd.DataFrame, timezone: str) -> pd.DataFrame:
-    """
-    Convert all time columns (``<parameter>_time``, naive UTC) to a time zone
-    """
-    for column in df.columns:
-        if column.endswith("_time"):
-            df[column] = df[column].dt.tz_localize("UTC").dt.tz_convert(timezone)
-    return df
-
-
 def observations_to_hourly(df: pd.DataFrame) -> pd.DataFrame:
     """
     Aggregate raw observations to hourly records per station and source
@@ -268,17 +258,17 @@ def observations_to_hourly(df: pd.DataFrame) -> pd.DataFrame:
     return df.groupby(["station", "time", "source"], sort=True).last()
 
 
-def squash_latest(df: pd.DataFrame, sources: bool = False) -> pd.DataFrame:
+def squash_latest(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Squash raw observations to the latest value of each parameter per station
+    Reduce raw observations to the latest value of each parameter per station
 
     For each parameter, the most recent hour with a value is used (see
     ``observations_to_hourly`` for the assignment to hours). If several
     sources reported a value in that hour, the source with the highest
     priority wins. Among readings of that source, the latest one is used.
 
-    Returns one row per station with the columns ``<parameter>``,
-    ``<parameter>_time`` and (optionally) ``<parameter>_source``.
+    Returns the raw rows (station, time, source) which hold at least one
+    latest value. All other values in these rows are missing.
     """
     parameters = list(df.columns)
 
@@ -290,7 +280,7 @@ def squash_latest(df: pd.DataFrame, sources: bool = False) -> pd.DataFrame:
     )
 
     if long.empty:
-        return pd.DataFrame(index=pd.Index([], name="station", dtype="object"))
+        return df.iloc[0:0]
 
     priorities = {
         source: provider_service.get_source_priority(source)
@@ -303,21 +293,13 @@ def squash_latest(df: pd.DataFrame, sources: bool = False) -> pd.DataFrame:
         ["hour", "priority", "time"], ascending=False
     ).drop_duplicates(["station", "parameter"])
 
-    wide = latest.pivot(
-        index="station", columns="parameter", values=["value", "time", "source"]
+    result = latest.pivot(
+        index=["station", "time", "source"], columns="parameter", values="value"
     )
-
-    # Flatten to temp, temp_time, temp_source, rhum, ...
-    columns = {}
-    for parameter in parameters:
-        if parameter not in wide["value"].columns:
-            continue
-        columns[parameter] = wide["value"][parameter].astype("float64")
-        columns[f"{parameter}_time"] = pd.to_datetime(wide["time"][parameter])
-        if sources:
-            columns[f"{parameter}_source"] = wide["source"][parameter]
-
-    result = pd.DataFrame(columns)
     result.columns.name = None
 
-    return result.sort_index()
+    return (
+        result.reindex(columns=[p for p in parameters if p in result.columns])
+        .astype("float64")
+        .sort_index()
+    )

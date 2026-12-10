@@ -23,7 +23,7 @@ from meteostat.core.network import use_user_agent
 from meteostat.core.schema import schema_service
 from meteostat.enumerations import Granularity, Provider, UnitSystem
 from meteostat.typing import ObservationsRequest
-from meteostat.utils.data import localize, localize_columns, squash_latest
+from meteostat.utils.data import localize, squash_latest
 from meteostat.utils.parsers import parse_station_ids
 
 # Observations share the parameter specs (units, validators) of hourly data
@@ -57,7 +57,6 @@ class Observations(Dataset):
     def fetch(
         self,
         latest: bool = False,
-        sources: bool = False,
         clean: bool = True,
         humanize: bool = False,
         units: UnitSystem = UnitSystem.METRIC,
@@ -73,17 +72,16 @@ class Observations(Dataset):
         Parameters
         ----------
         latest : bool, optional
-            Only return the latest value of each parameter per station,
-            along with its time (``<parameter>_time``). Defaults to
-            False. For each parameter, the most recent hour with a value is
-            used (observations are assigned to the next full hour, like in
-            hourly time series). If several sources reported a value in that
-            hour, the source with the highest priority wins (same priority
-            order as in ``ms.hourly()``).
-        sources : bool, optional
-            With ``latest=True``, include the source of each value
-            (``<parameter>_source``). Raw observations always include the
-            source as an index level. Defaults to False.
+            Only return the latest value of each parameter per station.
+            Defaults to False. For each parameter, the most recent hour with
+            a value is used (observations are assigned to the next full
+            hour, like in hourly time series). If several sources reported a
+            value in that hour, the source with the highest priority wins
+            (same priority order as in ``ms.hourly()``). Only the rows
+            holding a latest value are returned, and each value stays in the
+            row of its time and source, so a station can have several rows.
+            Use ``df.groupby(level="station").first()`` to get one row per
+            station without times and sources.
         clean : bool, optional
             Remove invalid values according to the schema (before selecting
             the latest values). Defaults to True.
@@ -101,10 +99,9 @@ class Observations(Dataset):
         Returns
         -------
         pd.DataFrame or None
-            Raw observations indexed by station, time and source (the
-            station level is dropped for single-station queries). With
-            ``latest=True``, one row per station, indexed by station. None
-            if there are no observations.
+            Observations indexed by station, time and source (the station
+            level is dropped for single-station queries). None if there are
+            no observations.
         """
         if self._df is None:
             return None
@@ -116,7 +113,7 @@ class Observations(Dataset):
             df = schema_service.clean(df, SCHEMA)
 
         if latest:
-            df = squash_latest(df, sources=sources)
+            df = squash_latest(df)
             if df.empty:
                 return None
 
@@ -128,17 +125,13 @@ class Observations(Dataset):
             df = schema_service.humanize(df)
 
         if self.timezone:
-            df = (
-                localize_columns(df, self.timezone)
-                if latest
-                else localize(df, self.timezone)
-            )
+            df = localize(df, self.timezone)
 
         if location:
             meta = stations(columns=["latitude", "longitude", "elevation"])
             df = df.join(meta, on="station")
 
-        if not latest and not self._multi_station:
+        if not self._multi_station:
             df = df.droplevel("station")
 
         return df.sort_index()

@@ -71,6 +71,19 @@ def _patch_file(rows=ROWS):
     )
 
 
+def _pick(df: pd.DataFrame, parameter: str, station=None):
+    """
+    The only value of a parameter in fetch(latest=True) output, along with
+    its time and source
+    """
+    if station is not None:
+        df = df.xs(station, level="station")
+    values = df[parameter].dropna()
+    assert len(values) == 1
+    time, source = values.index[0]
+    return values.iloc[0], time, source
+
+
 @pytest.fixture
 def mock_get():
     with _patch_file() as get:
@@ -160,16 +173,17 @@ class TestObservations:
         assert obs.fetch()["rhum"].max() == 80
 
         # Invalid values never win "latest"
-        assert obs.fetch(latest=True).loc["10635", "rhum"] == 80
+        assert _pick(obs.fetch(latest=True), "rhum")[0] == 80
 
     def test_units(self, mock_get):
         df = ms.observations("10637").fetch(latest=True, units=ms.UnitSystem.IMPERIAL)
-        assert df.loc["10637", "temp"] == pytest.approx(39.6)
-        assert df.loc["10637", "temp_time"] == datetime(2026, 12, 9, 19, 20)
+        value, time, _ = _pick(df, "temp")
+        assert value == pytest.approx(39.6)
+        assert time == datetime(2026, 12, 9, 19, 20)
 
     def test_humanize(self, mock_get):
         df = ms.observations("10637").fetch(latest=True, humanize=True)
-        assert isinstance(df.loc["10637", "coco"], str)
+        assert isinstance(df["coco"].dropna().iloc[0], str)
 
     def test_timezone(self, mock_get):
         obs = ms.observations("10637", timezone="Europe/Berlin")
@@ -186,16 +200,15 @@ class TestObservations:
             latest=True
         )
 
-        assert str(df["temp_time"].dt.tz) == "America/New_York"
-        assert df.loc["10637", "temp_time"] == pd.Timestamp(
-            "2026-12-09 14:20", tz="America/New_York"
-        )
+        assert str(df.index.get_level_values("time").tz) == "America/New_York"
+        value, time, _ = _pick(df, "temp", "10637")
+        assert time == pd.Timestamp("2026-12-09 14:20", tz="America/New_York")
         # Selection is unaffected by the time zone
-        assert df.loc["10637", "temp"] == 4.2
+        assert value == 4.2
 
     def test_without_timezone_times_are_naive_utc(self, mock_get):
         df = ms.observations("10637").fetch(latest=True)
-        assert df["temp_time"].dt.tz is None
+        assert df.index.get_level_values("time").tz is None
 
     def test_unknown_timezone_raises(self, mock_get):
         with pytest.raises(Exception, match="Mars/Base"):
@@ -219,8 +232,8 @@ class TestObservations:
         with patch.object(observations_module, "_utcnow", return_value=now):
             df = ms.observations(max_age=timedelta(minutes=20)).fetch(latest=True)
 
-        assert list(df.index) == ["10637"]
-        assert df.loc["10637", "temp"] == 4.2
+        assert df.index.get_level_values("station").unique().tolist() == ["10637"]
+        assert _pick(df, "temp", "10637")[0] == 4.2
         assert "wspd" in df.columns and "prcp" not in df.columns
 
     def test_max_age_without_recent_data(self, mock_get):
@@ -244,10 +257,10 @@ class TestObservations:
         with patch.object(
             observations_module, "stations", return_value=meta
         ) as stations:
-            df = ms.observations("10637").fetch(latest=True, location=True)
+            df = ms.observations(["10637"]).fetch(latest=True, location=True)
 
         stations.assert_called_once_with(columns=["latitude", "longitude", "elevation"])
-        assert df.loc["10637", "latitude"] == 50.05
+        assert (df["latitude"] == 50.05).all()
 
 
 class TestToHourly:
@@ -282,42 +295,44 @@ class TestLatest:
     """Test ms.observations(latest=True)"""
 
     def test_layout(self, mock_get):
-        df = ms.observations().fetch(latest=True, sources=True)
-
-        assert df.index.name == "station"
-        assert df.index.tolist() == ["10635", "10637"]
-        assert df.columns.tolist() == [
-            f"{parameter}{suffix}"
-            for parameter in ("temp", "rhum", "prcp", "wspd", "coco")
-            for suffix in ("", "_time", "_source")
-        ]
-        assert df["temp"].dtype == "float64"
-        assert df["temp_time"].dtype == "datetime64[ns]"
-
-    def test_without_sources(self, mock_get):
         df = ms.observations().fetch(latest=True)
-        assert "temp_time" in df.columns
-        assert not any(column.endswith("_source") for column in df.columns)
+
+        assert df.index.names == ["station", "time", "source"]
+        assert df.columns.tolist() == ["temp", "rhum", "prcp", "wspd", "coco"]
+        assert (df.dtypes == "float64").all()
+        # Only rows holding a latest value; each value appears once
+        assert df.index.tolist() == [
+            ("10635", datetime(2026, 12, 9, 19), "metar"),
+            ("10637", datetime(2026, 12, 9, 19), "dwd_poi"),
+            ("10637", datetime(2026, 12, 9, 19, 20), "metar"),
+        ]
+        assert (df.xs("10637", level="station").notna().sum() == 1).all()
+
+    def test_single_station_drops_station_level(self, mock_get):
+        df = ms.observations("10637").fetch(latest=True)
+        assert df.index.names == ["time", "source"]
+
+    def test_one_row_per_station(self, mock_get):
+        flat = ms.observations().fetch(latest=True).groupby(level="station").first()
+        assert flat.index.tolist() == ["10635", "10637"]
+        assert flat.loc["10637", "temp"] == 4.2
+        assert flat.loc["10637", "coco"] == 7
 
     def test_latest_hour_wins_over_priority(self, mock_get):
-        row = ms.observations("10637").fetch(latest=True, sources=True).loc["10637"]
+        df = ms.observations("10637").fetch(latest=True)
 
         # The METAR from 19:20 belongs to the 20:00 hour, which is more recent
         # than the higher-priority DWD POI observation from 19:00
-        assert row["temp"] == 4.2
-        assert row["temp_time"] == datetime(2026, 12, 9, 19, 20)
-        assert row["temp_source"] == "metar"
+        assert _pick(df, "temp") == (4.2, datetime(2026, 12, 9, 19, 20), "metar")
 
     def test_missing_values_are_skipped(self, mock_get):
-        row = ms.observations("10637").fetch(latest=True, sources=True).loc["10637"]
+        df = ms.observations("10637").fetch(latest=True)
 
         # Only reported by DWD POI
-        assert row["coco"] == 7
-        assert row["coco_time"] == datetime(2026, 12, 9, 19)
-        assert row["coco_source"] == "dwd_poi"
+        assert _pick(df, "coco") == (7, datetime(2026, 12, 9, 19), "dwd_poi")
 
         # DWD POI at 19:00 has no value, METAR 19:20 is in a later hour
-        assert row["wspd"] == 11.1
+        assert _pick(df, "wspd")[0] == 11.1
 
     def test_priority_wins_within_same_hour(self):
         rows = [
@@ -334,27 +349,23 @@ class TestLatest:
             "get",
             return_value=_response(200, buffer.getvalue()),
         ):
-            row = ms.observations("10637").fetch(latest=True, sources=True).loc["10637"]
+            df = ms.observations("10637").fetch(latest=True)
 
         # Both belong to the 19:00 hour; DWD POI has a higher priority than
         # METAR even though the METAR value is the most recent reading
-        assert row["temp_source"] == "dwd_poi"
-        assert row["temp"] == 4.1
+        value, _, source = _pick(df, "temp")
+        assert (value, source) == (4.1, "dwd_poi")
 
         # Missing in DWD POI, so METAR is used
-        assert row["wspd_source"] == "metar"
+        assert _pick(df, "wspd")[2] == "metar"
 
         # Parameters without any value are omitted
-        assert "prcp" not in row.index
+        assert "prcp" not in df.columns
 
     def test_multiple_stations(self, mock_get):
         df = ms.observations(["10635", "10637"]).fetch(latest=True)
-        assert df.loc["10635", "temp"] == 1.0
-        assert df.loc["10637", "temp"] == 4.2
-
-    def test_single_station_keeps_station_index(self, mock_get):
-        df = ms.observations("10637").fetch(latest=True)
-        assert df.index.tolist() == ["10637"]
+        assert _pick(df, "temp", "10635")[0] == 1.0
+        assert _pick(df, "temp", "10637")[0] == 4.2
 
     def test_unknown_station_returns_none(self, mock_get):
         assert ms.observations("XXXXX").fetch(latest=True) is None

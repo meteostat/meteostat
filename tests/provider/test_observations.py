@@ -37,11 +37,13 @@ def test_latest_observations():
     The latest weather at Frankfurt Airport is at most a few hours old
     """
     obs = ms.observations("10637")
-    df = obs.fetch(latest=True, sources=True)
+    df = obs.fetch(latest=True)
 
-    assert df is not None and "10637" in df.index, "No observations for 10637"
-    row = df.loc["10637"]
-    assert "temp" in row.index, "Temperature is missing"
-    assert row["temp_time"] > _utcnow() - timedelta(hours=6)
-    assert isinstance(row["temp_source"], str)
+    assert df is not None, "No observations for 10637"
+    assert "temp" in df.columns, "Temperature is missing"
+    temp = df["temp"].dropna()
+    assert len(temp) == 1
+    time, source = temp.index[0]
+    assert time > _utcnow() - timedelta(hours=6)
+    assert isinstance(source, str)
     assert obs.attribution.startswith("Meteostat")
