@@ -11,6 +11,7 @@ import pandas as pd
 
 from meteostat.core.cache import cache_service
 from meteostat.core.data import data_service
+from meteostat.core.network import use_user_agent
 from meteostat.enumerations import Parameter, Provider, Granularity
 from meteostat.typing import Station, Request
 from meteostat.api.point import Point
@@ -41,6 +42,7 @@ def hourly(
     providers: Optional[List[Provider]] = None,
     model: bool = True,
     cache: bool = True,
+    user_agent: Optional[str] = None,
 ) -> TimeSeries:
     """
     Access hourly time series data.
@@ -66,6 +68,12 @@ def hourly(
     cache : bool, optional
         Use the local cache for this call. Defaults to True. The cache is
         never used if ``config.cache_enable`` is False.
+    user_agent : str, optional
+        User-Agent sent with this call's HTTP requests to identify your
+        application. Defaults to ``config.user_agent``. Providers which
+        require a User-Agent (MET Norway, Aviation Weather Center) use it
+        instead of ``config.metno_user_agent`` and
+        ``config.aviationweather_user_agent``.
 
     Returns
     -------
@@ -77,7 +85,7 @@ def hourly(
     if providers is None:
         providers = [Provider.HOURLY]
 
-    with cache_service.enabled(cache):
+    with cache_service.enabled(cache), use_user_agent(user_agent):
         req = Request(
             granularity=Granularity.HOURLY,
             providers=providers,

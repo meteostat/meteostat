@@ -17,6 +17,7 @@ from meteostat.api.dataset import Dataset
 from meteostat.api.stations import stations
 from meteostat.core.cache import cache_service
 from meteostat.core.data import data_service
+from meteostat.core.network import use_user_agent
 from meteostat.core.schema import schema_service
 from meteostat.enumerations import Granularity, Provider, UnitSystem
 from meteostat.typing import ObservationsRequest
@@ -139,6 +140,7 @@ def observations(
     timezone: Optional[str] = None,
     providers: Optional[List[Provider]] = None,
     cache: bool = True,
+    user_agent: Optional[str] = None,
 ) -> Observations:
     """
     Access raw real-time observations
@@ -165,6 +167,9 @@ def observations(
     cache : bool, optional
         Use the local cache for this call. Defaults to True. The cache is
         never used if ``config.cache_enable`` is False.
+    user_agent : str, optional
+        User-Agent sent with this call's HTTP requests to identify your
+        application. Defaults to ``config.user_agent``.
 
     Returns
     -------
@@ -182,7 +187,7 @@ def observations(
         multi_station=not isinstance(station, str),
     )
 
-    with cache_service.enabled(cache):
+    with cache_service.enabled(cache), use_user_agent(user_agent):
         df = data_service.fetch_observations(req)
 
     return Observations(df, multi_station=req.multi_station, timezone=req.timezone)

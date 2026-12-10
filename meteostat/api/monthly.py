@@ -11,6 +11,7 @@ import pandas as pd
 
 from meteostat.core.cache import cache_service
 from meteostat.core.data import data_service
+from meteostat.core.network import use_user_agent
 from meteostat.enumerations import Parameter, Provider, Granularity
 from meteostat.typing import Station, Request
 from meteostat.api.point import Point
@@ -37,6 +38,7 @@ def monthly(
     providers: Optional[List[Provider]] = None,
     model: bool = True,
     cache: bool = True,
+    user_agent: Optional[str] = None,
 ) -> TimeSeries:
     """
     Access monthly time series data.
@@ -60,6 +62,9 @@ def monthly(
     cache : bool, optional
         Use the local cache for this call. Defaults to True. The cache is
         never used if ``config.cache_enable`` is False.
+    user_agent : str, optional
+        User-Agent sent with this call's HTTP requests to identify your
+        application. Defaults to ``config.user_agent``.
 
     Returns
     -------
@@ -71,7 +76,7 @@ def monthly(
     if providers is None:
         providers = [Provider.MONTHLY]
 
-    with cache_service.enabled(cache):
+    with cache_service.enabled(cache), use_user_agent(user_agent):
         req = Request(
             granularity=Granularity.MONTHLY,
             providers=providers,

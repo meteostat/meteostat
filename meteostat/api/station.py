@@ -11,7 +11,7 @@ from typing import Any, Optional
 from meteostat.api.config import config
 from meteostat.core.cache import cache_service
 from meteostat.core.logger import logger
-from meteostat.core.network import network_service
+from meteostat.core.network import network_service, use_user_agent
 from meteostat.typing import Station
 
 
@@ -45,7 +45,9 @@ def _get_name(names: Any) -> Optional[str]:
     return names.get("en") or next(iter(names.values()))
 
 
-def station(station_id: str, cache: bool = True) -> Optional[Station]:
+def station(
+    station_id: str, cache: bool = True, user_agent: Optional[str] = None
+) -> Optional[Station]:
     """
     Get meta data for a specific weather station
 
@@ -59,6 +61,9 @@ def station(station_id: str, cache: bool = True) -> Optional[Station]:
     cache : bool, optional
         Use the local cache for this call. Defaults to True. The cache is
         never used if ``config.cache_enable`` is False.
+    user_agent : str, optional
+        User-Agent sent with this call's HTTP requests to identify your
+        application. Defaults to ``config.user_agent``.
 
     Returns
     -------
@@ -70,7 +75,7 @@ def station(station_id: str, cache: bool = True) -> Optional[Station]:
     if not station_id:
         return None
 
-    with cache_service.enabled(cache):
+    with cache_service.enabled(cache), use_user_agent(user_agent):
         data = _fetch_station_json(station_id)
 
     if not data:

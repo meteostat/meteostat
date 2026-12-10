@@ -28,6 +28,7 @@ def normals(
     max_missing: int = 3,
     model: bool = True,
     cache: bool = True,
+    user_agent: Optional[str] = None,
 ) -> TimeSeries:
     """
     Access climate normals data.
@@ -53,6 +54,9 @@ def normals(
     cache : bool, optional
         Use the local cache for this call. Defaults to True. The cache is
         never used if ``config.cache_enable`` is False.
+    user_agent : str, optional
+        User-Agent sent with this call's HTTP requests to identify your
+        application. Defaults to ``config.user_agent``.
 
     Returns
     -------
@@ -82,6 +86,7 @@ def normals(
         providers=providers,
         model=model,
         cache=cache,
+        user_agent=user_agent,
     )
     df = ts.fetch(sources=True)
 

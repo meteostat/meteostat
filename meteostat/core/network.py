@@ -6,8 +6,10 @@ considering the Meteostat configuration.
 """
 
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from io import BytesIO
-from typing import Any, Optional
+from typing import Any, Generator, Optional
 
 import pandas as pd
 import requests
@@ -15,6 +17,38 @@ import requests
 from meteostat import __version__
 from meteostat.core.logger import logger
 from meteostat.api.config import config
+
+
+# Per-call User-Agent (e.g. ms.hourly(..., user_agent="...")). A context
+# variable keeps it local to the current thread or asyncio task.
+_user_agent: ContextVar[Optional[str]] = ContextVar(
+    "meteostat_user_agent", default=None
+)
+
+
+@contextmanager
+def use_user_agent(user_agent: Optional[str]) -> Generator[None, None, None]:
+    """
+    Set a User-Agent for all calls inside the context.
+
+    Providers which require a User-Agent use it instead of their configured
+    one. If None, the outer or configured User-Agent is used.
+    """
+    token = _user_agent.set(user_agent or _user_agent.get())
+    try:
+        yield
+    finally:
+        _user_agent.reset(token)
+
+
+def get_user_agent(default: Optional[str] = None) -> Optional[str]:
+    """
+    Get the User-Agent to identify with
+
+    Order: the current call's User-Agent, the given default (usually a
+    provider's config setting), ``config.user_agent``. None if none is set.
+    """
+    return _user_agent.get() or default or config.user_agent
 
 
 class NetworkService:
@@ -28,6 +62,7 @@ class NetworkService:
         Process headers
         """
 
+        headers.setdefault("User-Agent", get_user_agent() or f"meteostat/{__version__}")
         headers["X-Meteostat-Version"] = __version__
 
         return headers

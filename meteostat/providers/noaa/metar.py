@@ -18,7 +18,7 @@ from meteostat.utils.conversions import (
 )
 from meteostat.core.cache import cache_service
 from meteostat.utils.data import enforce_freq
-from meteostat.core.network import network_service
+from meteostat.core.network import get_user_agent, network_service
 
 
 ENDPOINT = config.aviationweather_endpoint
@@ -165,7 +165,7 @@ def get_df(station: str, elevation: Optional[int] = None) -> Optional[pd.DataFra
     """
     Get CSV file from Meteostat and convert to DataFrame
     """
-    user_agent = config.aviationweather_user_agent
+    user_agent = get_user_agent(config.aviationweather_user_agent)
     if not user_agent:
         return None
     url = ENDPOINT.format(station=station)
@@ -215,11 +215,12 @@ def fetch(req: ProviderRequest) -> Optional[pd.DataFrame]:
     if "icao" not in req.station.identifiers:
         return None
 
-    user_agent = config.aviationweather_user_agent
+    user_agent = get_user_agent(config.aviationweather_user_agent)
     if not user_agent:
         logger.warning(
             "Aviation Weather Center requires a user agent. "
-            "Please use config.aviationweather_user_agent to specify your user agent. "
+            "Please pass user_agent to ms.hourly() or set "
+            "config.aviationweather_user_agent. "
             "For now, this provider is skipped."
         )
         return None
