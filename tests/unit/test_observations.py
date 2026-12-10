@@ -5,7 +5,7 @@ and their use in the default hourly provider
 The code is licensed under the MIT license.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from io import BytesIO
 from unittest.mock import MagicMock, patch
 
@@ -200,6 +200,40 @@ class TestObservations:
     def test_unknown_timezone_raises(self, mock_get):
         with pytest.raises(Exception, match="Mars/Base"):
             ms.observations("10637", timezone="Mars/Base")
+        mock_get.assert_not_called()
+
+    def test_max_age(self, mock_get):
+        now = datetime(2026, 12, 9, 19, 30)
+        with patch.object(observations_module, "_utcnow", return_value=now):
+            df = ms.observations("10637", max_age=timedelta(minutes=45)).fetch()
+            seconds = ms.observations("10637", max_age=45 * 60).fetch()
+
+        times = df.index.get_level_values("time")
+        assert times.min() == pd.Timestamp("2026-12-09 18:50")
+        assert len(df) == 3
+        pd.testing.assert_frame_equal(df, seconds)
+
+    def test_max_age_latest(self, mock_get):
+        """Parameters without a value within max_age are left out"""
+        now = datetime(2026, 12, 9, 19, 30)
+        with patch.object(observations_module, "_utcnow", return_value=now):
+            df = ms.observations(max_age=timedelta(minutes=20)).fetch(latest=True)
+
+        assert list(df.index) == ["10637"]
+        assert df.loc["10637", "temp"] == 4.2
+        assert "wspd" in df.columns and "prcp" not in df.columns
+
+    def test_max_age_without_recent_data(self, mock_get):
+        now = datetime(2026, 12, 10, 12, 0)
+        with patch.object(observations_module, "_utcnow", return_value=now):
+            obs = ms.observations("10637", max_age=3600)
+
+        assert obs.empty
+        assert obs.fetch() is None
+
+    def test_max_age_must_be_positive(self, mock_get):
+        with pytest.raises(ValueError, match="max_age"):
+            ms.observations("10637", max_age=0)
         mock_get.assert_not_called()
 
     def test_location(self, mock_get):

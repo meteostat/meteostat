@@ -8,6 +8,8 @@ METAR reports) and multiple sources can report at the same time.
 """
 
 from copy import copy
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 from typing import List, Optional, Union
 
 import pandas as pd
@@ -135,10 +137,18 @@ class Observations(Dataset):
         return df.sort_index()
 
 
+def _utcnow() -> datetime:
+    """
+    Current time in UTC (naive, like the observation times)
+    """
+    return datetime.now(dt_timezone.utc).replace(tzinfo=None)
+
+
 def observations(
     station: Optional[Union[str, List[str]]] = None,
     timezone: Optional[str] = None,
     providers: Optional[List[Provider]] = None,
+    max_age: Optional[Union[int, timedelta]] = None,
     cache: bool = True,
     user_agent: Optional[str] = None,
 ) -> Observations:
@@ -164,6 +174,11 @@ def observations(
         adds the latest METAR reports from NOAA's hourly cycle files. If
         several providers return the same report (station, time and source),
         the first provider's report is used.
+    max_age : int or timedelta, optional
+        Only include observations up to this age (in seconds, if an int),
+        e.g. ``timedelta(hours=3)``. With ``fetch(latest=True)``, parameters
+        without a value in this period are left out. Defaults to all
+        observations the providers return.
     cache : bool, optional
         Use the local cache for this call. Defaults to True. The cache is
         never used if ``config.cache_enable`` is False.
@@ -180,6 +195,11 @@ def observations(
     if timezone is not None:
         pytz.timezone(timezone)  # Raises for unknown time zones
 
+    if isinstance(max_age, int):
+        max_age = timedelta(seconds=max_age)
+    if max_age is not None and max_age <= timedelta(0):
+        raise ValueError("max_age must be positive")
+
     req = ObservationsRequest(
         station=parse_station_ids(station),
         providers=providers or [Provider.OBSERVATIONS],
@@ -189,5 +209,9 @@ def observations(
 
     with cache_service.enabled(cache), use_user_agent(user_agent):
         df = data_service.fetch_observations(req)
+
+    if df is not None and max_age is not None:
+        cutoff = _utcnow() - max_age
+        df = df[df.index.get_level_values("time") >= cutoff]
 
     return Observations(df, multi_station=req.multi_station, timezone=req.timezone)
