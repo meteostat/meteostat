@@ -28,8 +28,7 @@ from meteostat.api.merge import merge
 from meteostat.api.monthly import monthly
 from meteostat.api.nearby import nearby
 from meteostat.api.normals import normals
-from meteostat.api.observations import observations
-from meteostat.api.observationset import Observations
+from meteostat.api.observations import Observations, observations
 from meteostat.api.point import Point
 from meteostat.api.station import station
 from meteostat.api.stations import stations

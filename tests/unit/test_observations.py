@@ -15,7 +15,6 @@ import requests
 
 import meteostat as ms
 from meteostat.api import observations as observations_module
-from meteostat.api import observationset
 from meteostat.api.config import config
 from meteostat.providers.meteostat import hourly as hourly_provider
 from meteostat.providers.meteostat import observations as file_provider
@@ -83,7 +82,7 @@ class TestObservations:
 
     def test_exported(self):
         assert ms.observations is observations_module.observations
-        assert ms.Observations is observationset.Observations
+        assert ms.Observations is observations_module.Observations
 
     def test_all_stations(self, mock_get):
         obs = ms.observations()
@@ -208,7 +207,9 @@ class TestObservations:
             {"latitude": [50.05], "longitude": [8.6], "elevation": [111]},
             index=pd.Index(["10637"], name="id"),
         )
-        with patch.object(observationset, "stations", return_value=meta) as stations:
+        with patch.object(
+            observations_module, "stations", return_value=meta
+        ) as stations:
             df = ms.observations("10637").fetch(latest=True, location=True)
 
         stations.assert_called_once_with(columns=["latitude", "longitude", "elevation"])

@@ -51,12 +51,7 @@ def _read_parquet(url: str) -> pd.DataFrame:
     """
     Download and parse the stations Parquet file
     """
-    logger.info("Downloading stations Parquet file from '%s'", url)
-
-    response = network_service.get(url)
-    response.raise_for_status()
-
-    df = pd.read_parquet(BytesIO(response.content), engine="pyarrow")
+    df = network_service.get_parquet(url)
 
     for column in MAP_COLUMNS:
         if column in df.columns:

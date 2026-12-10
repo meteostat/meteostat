@@ -10,14 +10,12 @@ from typing import List, Optional, Union, cast
 
 import pandas as pd
 
-from meteostat.api.observationset import SCHEMA as OBSERVATIONS_SCHEMA
-from meteostat.api.observationset import Observations
 from meteostat.api.timeseries import TimeSeries
 from meteostat.core.logger import logger
 from meteostat.core.parameters import parameter_service
 from meteostat.core.providers import provider_service
 from meteostat.core.schema import schema_service
-from meteostat.enumerations import Parameter, Provider
+from meteostat.enumerations import Granularity, Parameter, Provider
 from meteostat.typing import ObservationsRequest, Station, Request
 from meteostat.utils.data import safe_concat, stations_to_df
 from meteostat.utils.guards import request_size_guard
@@ -219,7 +217,7 @@ class DataService:
 
         return df if df is not None and not df.empty else None
 
-    def fetch_observations(self, req: ObservationsRequest) -> Observations:
+    def fetch_observations(self, req: ObservationsRequest) -> Optional[pd.DataFrame]:
         """
         Load raw real-time observations from different providers
 
@@ -232,18 +230,20 @@ class DataService:
         ]
         df = safe_concat(frames)
 
-        if df is not None:
-            df = df[~df.index.duplicated(keep="first")]
+        if df is None:
+            return None
 
-            # Only keep known parameters (in the order of the parameter specs)
-            parameters = [
-                spec.id
-                for spec in parameter_service.parameters
-                if spec.granularity is OBSERVATIONS_SCHEMA and spec.id in df.columns
-            ]
-            df = df[parameters].astype("float64").sort_index()
+        df = df[~df.index.duplicated(keep="first")]
 
-        return Observations(df, multi_station=req.multi_station, timezone=req.timezone)
+        # Only keep known parameters (in the order of the parameter specs).
+        # Observations share the parameter specs of hourly data.
+        parameters = [
+            spec.id
+            for spec in parameter_service.parameters
+            if spec.granularity is Granularity.HOURLY and spec.id in df.columns
+        ]
+
+        return df[parameters].astype("float64").sort_index()
 
 
 data_service = DataService()

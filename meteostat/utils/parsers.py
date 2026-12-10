@@ -5,7 +5,7 @@ The code is licensed under the MIT license.
 """
 
 import calendar
-from typing import List
+from typing import List, Optional
 import datetime
 
 import pandas as pd
@@ -14,6 +14,15 @@ import pytz
 from meteostat.api.station import station as get_station
 from meteostat.api.point import Point
 from meteostat.typing import Station
+
+
+def parse_station_ids(station: Optional[str | List[str]]) -> Optional[List[str]]:
+    """
+    Parse one or more station IDs into a list (None for all stations)
+    """
+    if station is None:
+        return None
+    return [station] if isinstance(station, str) else list(station)
 
 
 def parse_station(

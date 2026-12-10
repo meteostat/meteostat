@@ -6,16 +6,16 @@ weather station data inventories.
 """
 
 from datetime import date, datetime
-from io import BytesIO
 from typing import Any, List, Optional
 
 import pandas as pd
 
 from meteostat.api.config import config
 from meteostat.core.cache import cache_service
-from meteostat.core.logger import logger
 from meteostat.core.network import network_service
 from meteostat.enumerations import Parameter, Provider
+from meteostat.utils.data import filter_index
+from meteostat.utils.parsers import parse_station_ids
 
 INDEX = ["station", "provider", "parameter"]
 
@@ -75,13 +75,7 @@ def _read_parquet(url: str) -> pd.DataFrame:
     """
     Download and parse the inventory Parquet file
     """
-    logger.info("Downloading inventory Parquet file from '%s'", url)
-
-    response = network_service.get(url)
-    response.raise_for_status()
-
-    df = pd.read_parquet(BytesIO(response.content), engine="pyarrow")
-
+    df = network_service.get_parquet(url)
     df["start"] = pd.to_datetime(df["start"])
     df["end"] = pd.to_datetime(df["end"])
 
@@ -119,15 +113,7 @@ def inventory(
     with cache_service.enabled(cache):
         df = _read_parquet(config.inventory_parquet_endpoint)
 
-    mask = pd.Series(True, index=df.index)
+    df = filter_index(df, "station", parse_station_ids(station))
+    df = filter_index(df, "provider", providers or None)
 
-    if station is not None:
-        stations = [station] if isinstance(station, str) else list(station)
-        mask &= df.index.get_level_values("station").isin(stations)
-
-    if providers:
-        mask &= df.index.get_level_values("provider").isin(
-            [str(provider) for provider in providers]
-        )
-
-    return Inventory(df.loc[mask.to_numpy()].copy())
+    return Inventory(df.copy())

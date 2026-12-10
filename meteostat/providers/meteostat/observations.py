@@ -8,16 +8,15 @@ days. The file is regenerated every few minutes.
 The code is licensed under the MIT license.
 """
 
-from io import BytesIO
 from typing import Optional
 
 import pandas as pd
 
 from meteostat.api.config import config
 from meteostat.core.cache import cache_service
-from meteostat.core.logger import logger
 from meteostat.core.network import network_service
 from meteostat.typing import ObservationsRequest
+from meteostat.utils.data import filter_index
 
 INDEX = ["station", "time", "source"]
 
@@ -27,12 +26,7 @@ def get_df(url: str) -> pd.DataFrame:
     """
     Download and parse the observations Parquet file
     """
-    logger.info("Downloading observations Parquet file from '%s'", url)
-
-    response = network_service.get(url)
-    response.raise_for_status()
-
-    df = pd.read_parquet(BytesIO(response.content), engine="pyarrow")
+    df = network_service.get_parquet(url)
 
     # Use plain float columns, like all other raw provider data
     parameters = [column for column in df.columns if column not in INDEX]
@@ -46,9 +40,4 @@ def fetch(req: ObservationsRequest) -> Optional[pd.DataFrame]:
     """
     Fetch real-time observations of all or selected stations
     """
-    df = get_df(config.observations_endpoint)
-
-    if req.station is not None:
-        df = df.loc[df.index.get_level_values("station").isin(req.station)]
-
-    return df
+    return filter_index(get_df(config.observations_endpoint), "station", req.station)

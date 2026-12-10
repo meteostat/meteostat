@@ -25,6 +25,7 @@ from meteostat.enumerations import Parameter, Provider
 from meteostat.providers.noaa.metar import CLDC_MAP, QNH, get_coco, get_msl
 from meteostat.typing import ObservationsRequest
 from meteostat.utils.conversions import temp_dwpt_to_rhum
+from meteostat.utils.data import filter_index
 
 SOURCE = Provider.METAR.value
 # Reports are at most this far ahead of their issue time
@@ -271,8 +272,4 @@ def fetch(req: ObservationsRequest) -> Optional[pd.DataFrame]:
     Fetch the latest METAR reports of all or selected stations
     """
     df = get_df(_utcnow())
-
-    if df is None or req.station is None:
-        return df
-
-    return df.loc[df.index.get_level_values("station").isin(req.station)]
+    return None if df is None else filter_index(df, "station", req.station)
