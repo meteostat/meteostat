@@ -24,6 +24,9 @@ class TimeSeries(Dataset):
     """
     TimeSeries class which provides features which are
     used across all granularities
+
+    The data is loaded when the object is created (e.g. by ``ms.hourly()``).
+    ``fetch()`` returns it as a DataFrame without sending new requests.
     """
 
     granularity: Granularity
@@ -118,6 +121,10 @@ class TimeSeries(Dataset):
     ) -> Optional[pd.DataFrame]:
         """
         Fetch the time series data as a DataFrame.
+
+        Returns the data loaded when the time series was created, shaped
+        by the options below. No new requests are sent, so ``fetch()`` can
+        be called repeatedly with different options.
 
         Parameters
         ----------

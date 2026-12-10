@@ -33,6 +33,9 @@ SCHEMA = Granularity.HOURLY
 class Observations(Dataset):
     """
     Raw real-time observations of one or more weather stations
+
+    The data is loaded when the object is created by ``ms.observations()``.
+    ``fetch()`` returns it as a DataFrame without sending new requests.
     """
 
     timezone: Optional[str] = None
@@ -62,6 +65,10 @@ class Observations(Dataset):
     ) -> Optional[pd.DataFrame]:
         """
         Fetch the observations as a DataFrame
+
+        Returns the observations loaded by ``ms.observations()``, shaped by
+        the options below. No new requests are sent, so ``fetch()`` can be
+        called repeatedly with different options.
 
         Parameters
         ----------
