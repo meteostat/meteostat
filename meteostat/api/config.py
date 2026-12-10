@@ -161,6 +161,8 @@ class Config(ConfigService):
     station_ttl: int = TTL.WEEK
     stations_parquet_endpoint: str = "https://data.meteostat.net/stations.parquet"
     stations_parquet_ttl: int = TTL.WEEK
+    inventory_parquet_endpoint: str = "https://data.meteostat.net/inventory.parquet"
+    inventory_parquet_ttl: int = TTL.DAY
 
     # Real-time observations settings
     observations_endpoint: str = "https://data.meteostat.net/observations.parquet"

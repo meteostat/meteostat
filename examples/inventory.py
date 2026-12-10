@@ -10,6 +10,6 @@ import meteostat as ms
 STATION = "71624"  # Toronto Pearson International Airport
 
 # Get station inventory
-inventory = ms.stations.inventory(STATION)
+inventory = ms.inventory(STATION)
 
 print(f"Data available from {inventory.start} to {inventory.end}.")
