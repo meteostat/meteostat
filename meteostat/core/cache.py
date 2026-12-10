@@ -161,8 +161,10 @@ class CacheService:
     def is_stale(path: str, ttl: int) -> bool:
         """
         Check if a cached file is stale based on its age and TTL
+
+        ``config.cache_ttl`` is the maximum TTL of all cached data.
         """
-        return time() - os.path.getmtime(path) > max([ttl, config.cache_ttl])
+        return time() - os.path.getmtime(path) > min(ttl, config.cache_ttl)
 
     @staticmethod
     def purge(ttl: Optional[int] = None) -> None:
