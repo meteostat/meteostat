@@ -18,6 +18,7 @@ from typing import (
     Any,
     Callable,
     Generator,
+    Literal,
     Optional,
     ParamSpec,
     Protocol,
@@ -78,9 +79,8 @@ class CacheService:
 
     _purged = False  # Flag to indicate if cache has been purged automatically
 
-    @staticmethod
     @contextmanager
-    def enabled(enable: bool = True) -> Generator[None, None, None]:
+    def enabled(self, enable: bool = True) -> Generator[None, None, None]:
         """
         Enable or disable the cache for all calls inside the context.
 
@@ -218,7 +218,9 @@ class CacheService:
             return self._read_json(path)
         return self._read_pickle(path)
 
-    def _read_cached(self, path: str, ttl: int, data_format: str) -> CacheableData:
+    def _read_cached(
+        self, path: str, ttl: int, data_format: str
+    ) -> CacheableData | Literal[False]:
         """
         Read a cached file if it exists and isn't stale (False otherwise)
 
