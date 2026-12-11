@@ -2,7 +2,7 @@
 The code is licensed under the MIT license.
 """
 
-from typing import Any, Optional
+from typing import Any, Mapping, Optional
 
 import pandas as pd
 from metar import Metar
@@ -103,7 +103,7 @@ def get_coco(report: Metar.Metar) -> Optional[int]:
         return None
 
 
-def get_msl(row: pd.Series, elevation: Optional[int]) -> Optional[float]:
+def get_msl(row: Mapping[str, Any], elevation: Optional[int]) -> Optional[float]:
     """
     Get the sea-level pressure (hPa)
 

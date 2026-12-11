@@ -31,6 +31,7 @@ from meteostat.api.normals import normals
 from meteostat.api.point import Point
 from meteostat.api.station import station
 from meteostat.api.stations import stations
+from meteostat.api.subhourly import subhourly
 from meteostat.api.timeseries import TimeSeries
 from meteostat.core.cache import purge
 from meteostat.api.config import config
@@ -60,6 +61,7 @@ __all__ = [
     "Station",
     "station",
     "stations",
+    "subhourly",
     "TimeSeries",
     "UnitSystem",
 ]

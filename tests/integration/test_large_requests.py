@@ -96,7 +96,7 @@ class TestLargeTimeRangeBlocking:
         # This tests the condition: req.start is None
         with pytest.raises(
             ValueError,
-            match="Hourly and daily requests without a start date are blocked",
+            match="hourly and daily requests without a start date are blocked",
         ):
             ts = ms.daily("10637", None, datetime(2024, 12, 31))
             ts.fetch()
@@ -120,7 +120,7 @@ class TestLargeTimeRangeBlocking:
         """
         with pytest.raises(
             ValueError,
-            match="Hourly and daily requests without a start date are blocked",
+            match="hourly and daily requests without a start date are blocked",
         ):
             ts = ms.daily("10637", None, None)
             ts.fetch()

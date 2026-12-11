@@ -72,3 +72,37 @@ class TestFetchData:
 
         assert isinstance(df, pd.DataFrame)
         assert not df.empty
+
+
+class TestSupportsGranularity:
+    """Test which providers can be used for a request's granularity"""
+
+    @staticmethod
+    def _provider(granularity: Granularity) -> ProviderSpec:
+        return ProviderSpec(
+            id="test",
+            name="Test",
+            granularity=granularity,
+            priority=Priority.NONE,
+            grade=None,
+            license=None,
+            parameters=[Parameter.TEMP],
+            start=date(2026, 1, 1),
+        )
+
+    def test_same_granularity(self):
+        for granularity in Granularity:
+            provider = self._provider(granularity)
+            assert ProviderService.supports_granularity(provider, granularity)
+
+    def test_hourly_providers_in_subhourly_requests(self):
+        provider = self._provider(Granularity.HOURLY)
+        assert ProviderService.supports_granularity(provider, Granularity.SUBHOURLY)
+
+    def test_subhourly_providers_not_in_hourly_requests(self):
+        provider = self._provider(Granularity.SUBHOURLY)
+        assert not ProviderService.supports_granularity(provider, Granularity.HOURLY)
+
+    def test_daily_providers_not_in_subhourly_requests(self):
+        provider = self._provider(Granularity.DAILY)
+        assert not ProviderService.supports_granularity(provider, Granularity.SUBHOURLY)

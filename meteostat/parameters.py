@@ -2,6 +2,8 @@
 Meteostat Parameter Definitions
 """
 
+from dataclasses import replace
+
 from meteostat.enumerations import Granularity, Parameter, Unit
 from meteostat.typing import ParameterSpec
 from meteostat.utils.validators import maximum, minimum
@@ -351,4 +353,11 @@ DEFAULT_PARAMETERS = [
         dtype="UInt8",
         validators=[minimum(0), maximum(27)],
     ),
+]
+
+# Sub-hourly data shares the parameter specs (units, validators) of hourly data
+DEFAULT_PARAMETERS += [
+    replace(spec, granularity=Granularity.SUBHOURLY)
+    for spec in DEFAULT_PARAMETERS
+    if spec.granularity is Granularity.HOURLY
 ]

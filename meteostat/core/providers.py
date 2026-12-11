@@ -27,6 +27,14 @@ from meteostat.typing import (
 MODEL_GRADES = (Grade.FORECAST, Grade.ANALYSIS)
 
 
+# Granularities of providers which can be used in a request's granularity, in
+# addition to the request's granularity itself. Hourly data is valid
+# sub-hourly data (with all times on the full hour).
+COMPATIBLE_GRANULARITIES = {
+    Granularity.SUBHOURLY: (Granularity.HOURLY,),
+}
+
+
 def _as_datetime(value: Optional[date]) -> Optional[datetime]:
     return datetime.combine(value, datetime.min.time()) if value else None
 
@@ -68,6 +76,7 @@ class ProviderService:
         Get priority of a provider by its ID
         """
         baselines = {
+            Granularity.SUBHOURLY: 0,
             Granularity.HOURLY: 0,
             Granularity.DAILY: 100,
             Granularity.MONTHLY: 200,
@@ -123,6 +132,15 @@ class ProviderService:
                 return True
         return False
 
+    @staticmethod
+    def supports_granularity(provider: ProviderSpec, granularity: Granularity) -> bool:
+        """
+        Check if a provider can be used for a request's granularity
+        """
+        return provider.granularity is granularity or (
+            provider.granularity in COMPATIBLE_GRANULARITIES.get(granularity, ())
+        )
+
     def filter_providers(self, query: Request, station: Station) -> List[Provider]:
         """
         Get a filtered list of providers
@@ -142,7 +160,7 @@ class ProviderService:
                 return False
 
             # Filter out providers with diverging granularities
-            if provider.granularity is not query.granularity:
+            if not self.supports_granularity(provider, query.granularity):
                 logger.error(
                     "Provider '%s' does not support granularity '%s'",
                     provider_id,

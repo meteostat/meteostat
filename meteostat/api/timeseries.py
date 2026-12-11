@@ -81,7 +81,12 @@ class TimeSeries:
         """
         Expected number of non-NaN values
         """
-        if self.start is None or self.end is None:
+        # Sub-hourly data has no regular frequency, so there's no target
+        if (
+            self.start is None
+            or self.end is None
+            or self.granularity is Granularity.SUBHOURLY
+        ):
             return 0
 
         diff = self.end - self.start
@@ -116,6 +121,11 @@ class TimeSeries:
 
         if self.granularity is Granularity.MONTHLY:
             return "1MS"
+
+        # Sub-hourly data is not aggregated to a regular frequency: times
+        # are those of the original reports (e.g. 08:50 for METAR reports)
+        if self.granularity is Granularity.SUBHOURLY:
+            return None
 
         # Normals (climatological normals) do not have a regular time
         # frequency in the same sense as timeseries data.

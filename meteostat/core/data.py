@@ -66,6 +66,20 @@ class DataService:
             )
 
     @staticmethod
+    def drop_identical_rows(df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Drop rows which are identical to a previous row (index and values)
+
+        Different providers can return the same report (e.g. a METAR report
+        from Meteostat's real-time observations and NOAA's cycle files).
+        """
+        if not df.index.has_duplicates:
+            return df
+
+        names = list(df.index.names)
+        return df.reset_index().drop_duplicates().set_index(names)
+
+    @staticmethod
     def concat_fragments(
         fragments: List[pd.DataFrame],
         parameters: List[Parameter],
@@ -83,7 +97,7 @@ class DataService:
                 return pd.DataFrame()
             df = schema_service.fill(df, parameters)
             df = schema_service.purge(df, parameters)
-            return df
+            return DataService.drop_identical_rows(df)
         except ValueError:
             return pd.DataFrame()
 

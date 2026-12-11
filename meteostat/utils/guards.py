@@ -25,18 +25,28 @@ def request_size_guard(req: Request) -> None:
             "To enable large requests, set `config.block_large_requests = False`."
         )
 
-    if req.granularity not in [Granularity.HOURLY, Granularity.DAILY]:
+    if req.granularity not in [
+        Granularity.SUBHOURLY,
+        Granularity.HOURLY,
+        Granularity.DAILY,
+    ]:
         return
 
     if req.start is None:
         raise ValueError(
-            "Hourly and daily requests without a start date are blocked by default. "
+            "Sub-hourly, hourly and daily requests without a start date are blocked by default. "
             "To enable large requests, set `config.block_large_requests = False`."
         )
 
     time_diff_years = abs((req.end or datetime.now()).year - req.start.year)
 
     logger.debug(f"Request time range: {time_diff_years} years.")
+
+    if req.granularity is Granularity.SUBHOURLY and time_diff_years > 1:
+        raise ValueError(
+            "Sub-hourly requests longer than 1 year are blocked by default. "
+            "To enable large requests, set `config.block_large_requests = False`."
+        )
 
     if req.granularity is Granularity.HOURLY and time_diff_years > 3:
         raise ValueError(
