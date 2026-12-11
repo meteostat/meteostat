@@ -36,6 +36,28 @@ def safe_concat(
     return cast(pd.DataFrame, pd.concat(valid, axis=axis, **kwargs))
 
 
+def parse_station_ids(station: Optional[str | List[str]]) -> Optional[List[str]]:
+    """
+    Parse one or more station IDs into a list (None for all stations)
+    """
+    if station is None:
+        return None
+    return [station] if isinstance(station, str) else list(station)
+
+
+def filter_index(
+    df: pd.DataFrame, level: str, values: Optional[Sequence[str]]
+) -> pd.DataFrame:
+    """
+    Keep the rows whose index level is one of the given values
+
+    Returns the DataFrame unchanged if values is None.
+    """
+    if values is None:
+        return df
+    return df.loc[df.index.get_level_values(level).isin([str(v) for v in values])]
+
+
 def stations_to_df(stations: List[Station]) -> pd.DataFrame:
     """
     Convert list of stations to DataFrame

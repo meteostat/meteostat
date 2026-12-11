@@ -1,15 +1,33 @@
 """
 Inventory Module
 
-Provides classes for working with weather station data inventories.
+Provides the inventory() function and the Inventory class for working with
+weather station data inventories.
 """
 
 from datetime import date, datetime
-from typing import List, Optional
+from typing import Any, List, Optional
 
 import pandas as pd
 
-from meteostat.enumerations import Parameter
+from meteostat.api.config import config
+from meteostat.core.cache import cache_service
+from meteostat.core.network import network_service
+from meteostat.enumerations import Parameter, Provider
+from meteostat.utils.data import filter_index, parse_station_ids
+
+INDEX = ["station", "provider", "parameter"]
+
+
+def _to_date(value: Any) -> Optional[date]:
+    """
+    Convert an inventory date (ISO string or timestamp) to a date
+    """
+    if value is None or pd.isna(value):
+        return None
+    if isinstance(value, str):
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    return pd.Timestamp(value).date()
 
 
 class Inventory:
@@ -28,22 +46,14 @@ class Inventory:
         """
         Get the earliest start date from the inventory
         """
-        return (
-            datetime.strptime(self.df["start"].min(), "%Y-%m-%d").date()
-            if self.df is not None
-            else None
-        )
+        return _to_date(self.df["start"].min()) if self.df is not None else None
 
     @property
     def end(self) -> Optional[date]:
         """
         Get the latest end date from the inventory
         """
-        return (
-            datetime.strptime(self.df["end"].max(), "%Y-%m-%d").date()
-            if self.df is not None
-            else None
-        )
+        return _to_date(self.df["end"].max()) if self.df is not None else None
 
     @property
     def parameters(self) -> List[Parameter]:
@@ -57,3 +67,47 @@ class Inventory:
             Parameter[parameter.upper()]
             for parameter in self.df.index.get_level_values("parameter").unique()
         ]
+
+
+@cache_service.cache(lambda *_, **__: config.inventory_parquet_ttl, "pickle")
+def _read_parquet(url: str) -> pd.DataFrame:
+    """
+    Download and parse the inventory Parquet file
+    """
+    df = network_service.get_parquet(url)
+    df["start"] = pd.to_datetime(df["start"])
+    df["end"] = pd.to_datetime(df["end"])
+
+    return df.set_index(INDEX).sort_index()
+
+
+def inventory(
+    station: Optional[str | List[str]] = None,
+    providers: Optional[List[Provider | str]] = None,
+) -> Inventory:
+    """
+    Get the data inventory of weather stations
+
+    The inventory is read from the Meteostat inventory Parquet file
+    (``config.inventory_parquet_endpoint``), which is cached locally.
+
+    Parameters
+    ----------
+    station : str or list of str, optional
+        One or more Meteostat station IDs. Defaults to all stations.
+    providers : list of Provider, optional
+        Only include these providers (default: all)
+
+    Returns
+    -------
+    Inventory
+        The inventory. Its DataFrame (``.df``) is indexed by station,
+        provider and parameter and has the columns start, end and
+        completeness (in percent).
+    """
+    df = _read_parquet(config.inventory_parquet_endpoint)
+
+    df = filter_index(df, "station", parse_station_ids(station))
+    df = filter_index(df, "provider", providers or None)
+
+    return Inventory(df.copy())

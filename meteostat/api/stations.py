@@ -287,7 +287,11 @@ class Stations:
     ) -> Inventory:
         """
         Get inventory records for a single weather station
+
+        .. deprecated::
+            Will be removed in Meteostat 3. Use ``ms.inventory()`` instead.
         """
+        _deprecated("inventory", "ms.inventory()")
         query = "SELECT station, provider, parameter, start, end, completeness FROM `inventory`"
         station_list = station if isinstance(station, list) else [station]
 
