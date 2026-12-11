@@ -38,6 +38,7 @@ def hourly(
     timezone: Optional[str] = None,
     parameters: Optional[List[Parameter]] = None,
     providers: Optional[List[Provider]] = None,
+    model: Optional[bool] = None,
 ) -> TimeSeries:
     """
     Access hourly time series data.
@@ -58,6 +59,10 @@ def hourly(
         List of parameters to include in the data query. Defaults to a set of common parameters.
     providers : List[Provider], optional
         List of data providers to use for the query. Defaults to the hourly provider.
+    model : bool, optional
+        Include model, forecast and reanalysis data (e.g. DWD MOSMIX, ERA5),
+        whether it comes from a provider directly or from Meteostat's
+        merged data. Defaults to ``config.include_model_data``.
 
     Returns
     -------
@@ -77,6 +82,7 @@ def hourly(
         start=parse_time(start, timezone),
         end=parse_time(end, timezone, is_end=True),
         timezone=timezone,
+        model=model,
     )
 
     return data_service.fetch(req)

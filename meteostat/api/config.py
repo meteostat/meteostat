@@ -203,6 +203,9 @@ class Config(ConfigService):
 
     # General settings
     block_large_requests: bool = True  # Block requests that include too many stations
+    # Include model data (forecast and reanalysis grade) by default. Override
+    # per call with the model argument of ms.hourly() and other time series.
+    include_model_data: bool = True
 
     # Cache settings
     cache_enable: bool = True
@@ -233,7 +236,6 @@ class Config(ConfigService):
     lapse_rate_parameters = [Parameter.TEMP, Parameter.TMIN, Parameter.TMAX]
 
     # [Provider] Meteostat settings
-    include_model_data: bool = True
     hourly_endpoint: str = "https://data.meteostat.net/hourly/{year}/{station}.csv.gz"
     daily_endpoint: str = "https://data.meteostat.net/daily/{year}/{station}.csv.gz"
     monthly_endpoint: str = "https://data.meteostat.net/monthly/{station}.csv.gz"
