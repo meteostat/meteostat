@@ -23,7 +23,7 @@ except PackageNotFoundError:  # pragma: no cover
 from meteostat.api.daily import daily
 from meteostat.api.hourly import hourly
 from meteostat.api.interpolate import interpolate
-from meteostat.api.inventory import Inventory
+from meteostat.api.inventory import Inventory, inventory
 from meteostat.api.merge import merge
 from meteostat.api.monthly import monthly
 from meteostat.api.nearby import nearby
@@ -46,6 +46,7 @@ __all__ = [
     "Granularity",
     "interpolate",
     "Inventory",
+    "inventory",
     "lapse_rate",
     "License",
     "merge",

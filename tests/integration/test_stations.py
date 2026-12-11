@@ -52,7 +52,8 @@ def test_stations_nearby(mock_stations_database):
 
 
 def test_stations_inventory(mock_stations_database):
-    inventory = stations.inventory("10637")
+    with pytest.warns(DeprecationWarning, match="ms.inventory()"):
+        inventory = stations.inventory("10637")
     assert inventory.df is not None
     assert len(inventory.df) == 76
     assert inventory.parameters is not None
