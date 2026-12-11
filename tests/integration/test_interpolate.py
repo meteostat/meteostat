@@ -37,9 +37,9 @@ def test_interpolate_preserves_all_nan_parameter_column(
 
     start = datetime(2024, 1, 10, 0, 0)
     end = datetime(2024, 1, 10, 2, 0)
-    station_10637 = ms.stations.meta("10637")
-    station_10635 = ms.stations.meta("10635")
-    station_10532 = ms.stations.meta("10532")
+    station_10637 = ms.station("10637")
+    station_10635 = ms.station("10635")
+    station_10532 = ms.station("10532")
     assert station_10637 is not None
     assert station_10635 is not None
     assert station_10532 is not None
@@ -68,8 +68,8 @@ def test_interpolate_fetches_unfilled_hourly_series(
     """
     start = datetime(2024, 1, 10, 0, 0)
     end = datetime(2024, 1, 10, 2, 0)
-    station_10637 = ms.stations.meta("10637")
-    station_10635 = ms.stations.meta("10635")
+    station_10637 = ms.station("10637")
+    station_10635 = ms.station("10635")
     assert station_10637 is not None
     assert station_10635 is not None
 
@@ -87,9 +87,9 @@ def test_interpolate(mock_stations_database, mock_hourly_fetch):
     """
     start = datetime(2024, 1, 10, 0, 0)
     end = datetime(2024, 1, 11, 23, 59)
-    station_10637 = ms.stations.meta("10637")
-    station_10635 = ms.stations.meta("10635")
-    station_10532 = ms.stations.meta("10532")
+    station_10637 = ms.station("10637")
+    station_10635 = ms.station("10635")
+    station_10532 = ms.station("10532")
     assert station_10637 is not None
     assert station_10635 is not None
     assert station_10532 is not None
@@ -126,9 +126,9 @@ def test_interpolate_without_elevation(mock_stations_database, mock_hourly_fetch
     """
     start = datetime(2024, 1, 10, 0, 0)
     end = datetime(2024, 1, 11, 23, 59)
-    station_10637 = ms.stations.meta("10637")
-    station_10635 = ms.stations.meta("10635")
-    station_10532 = ms.stations.meta("10532")
+    station_10637 = ms.station("10637")
+    station_10635 = ms.station("10635")
+    station_10532 = ms.station("10532")
     assert station_10637 is not None
     assert station_10635 is not None
     assert station_10532 is not None
@@ -155,9 +155,9 @@ def test_interpolate_rounding(mock_stations_database, mock_hourly_fetch):
     """
     start = datetime(2024, 1, 10, 0, 0)
     end = datetime(2024, 1, 11, 23, 59)
-    station_10637 = ms.stations.meta("10637")
-    station_10635 = ms.stations.meta("10635")
-    station_10532 = ms.stations.meta("10532")
+    station_10637 = ms.station("10637")
+    station_10635 = ms.station("10635")
+    station_10532 = ms.station("10532")
     assert station_10637 is not None
     assert station_10635 is not None
     assert station_10532 is not None
@@ -195,9 +195,9 @@ def test_interpolate_categorical(mock_stations_database, mock_hourly_fetch):
     """
     start = datetime(2024, 1, 10, 0, 0)
     end = datetime(2024, 1, 11, 23, 59)
-    station_10637 = ms.stations.meta("10637")
-    station_10635 = ms.stations.meta("10635")
-    station_10532 = ms.stations.meta("10532")
+    station_10637 = ms.station("10637")
+    station_10635 = ms.station("10635")
+    station_10532 = ms.station("10532")
     assert station_10637 is not None
     assert station_10635 is not None
     assert station_10532 is not None
@@ -244,9 +244,9 @@ def test_interpolate_sea_level_lapse_rate(mock_stations_database, mock_hourly_fe
     # Station 10637: elevation 111m
     # Station 10532: elevation 186m
     # Station 10635: elevation 805m
-    station_10637 = ms.stations.meta("10637")
-    station_10635 = ms.stations.meta("10635")
-    station_10532 = ms.stations.meta("10532")
+    station_10637 = ms.station("10637")
+    station_10635 = ms.station("10635")
+    station_10532 = ms.station("10532")
 
     assert station_10637 is not None
     assert station_10635 is not None

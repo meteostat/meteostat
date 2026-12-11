@@ -229,6 +229,8 @@ class Config(ConfigService):
     stations_db_file: str = (
         os.path.expanduser("~") + os.sep + ".meteostat" + os.sep + "stations.db"
     )
+    stations_parquet_endpoint: str = "https://data.meteostat.net/stations.parquet"
+    stations_parquet_ttl: int = TTL.WEEK
 
     # Interpolation settings
     lapse_rate_parameters = [Parameter.TEMP, Parameter.TMIN, Parameter.TMAX]

@@ -10,6 +10,7 @@ python = "^3.11"
 requests = "^2.31.0"
 pandas = ">=2.3.0,<4.0.0"
 pytz = "^2023.3.post1"
+pyarrow = ">=10.0.1"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.2.1"

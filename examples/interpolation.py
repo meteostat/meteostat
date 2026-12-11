@@ -15,7 +15,7 @@ START = date(2018, 1, 1)
 END = date(2018, 1, 31)
 
 # Get nearby weather stations
-stations = ms.stations.nearby(POINT, limit=4)
+stations = ms.nearby(POINT, limit=4)
 
 # Get daily data & perform interpolation
 ts = ms.hourly(stations, START, END)

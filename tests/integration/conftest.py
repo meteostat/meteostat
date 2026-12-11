@@ -3,6 +3,7 @@ Shared fixtures for integration tests
 """
 
 import os
+import sqlite3
 from datetime import date
 
 import pandas as pd
@@ -176,6 +177,35 @@ def mock_dwd_mosmix_fetch(mocker, df_dwd_mosmix):
     """Mock the DWD MOSMIX fetch function"""
     return mocker.patch(
         "meteostat.providers.dwd.mosmix.fetch", return_value=df_dwd_mosmix
+    )
+
+
+def _stations_df_from_fixture_db(_url: str) -> pd.DataFrame:
+    """Build the stations DataFrame (as read from the Parquet file) from stations.db"""
+    db_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "fixtures", "stations.db"
+    )
+    with sqlite3.connect(db_path) as conn:
+        df = pd.read_sql(
+            "SELECT s.id, n.name, s.country, s.region, s.latitude, s.longitude, "
+            "s.elevation, s.timezone FROM stations s "
+            "LEFT JOIN names n ON n.station = s.id AND n.language = 'en'",
+            conn,
+            index_col="id",
+        )
+        identifiers = pd.read_sql(
+            "SELECT station, key, value FROM identifiers", conn
+        ).pivot(index="station", columns="key", values="value")
+    identifiers.columns = [f"identifiers_{key}" for key in identifiers.columns]
+    return df.join(identifiers)
+
+
+@pytest.fixture(autouse=True)
+def mock_stations_parquet(mocker):
+    """Serve the stations Parquet file from the stations.db fixture (no network)"""
+    return mocker.patch(
+        "meteostat.api.stations._read_parquet",
+        side_effect=_stations_df_from_fixture_db,
     )
 
 

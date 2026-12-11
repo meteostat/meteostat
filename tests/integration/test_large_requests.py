@@ -12,6 +12,9 @@ import pytest
 import meteostat as ms
 from meteostat.api.config import config
 
+# Uses the deprecated ms.stations.nearby() against the mocked stations database
+pytestmark = pytest.mark.filterwarnings("ignore:ms.stations.nearby:DeprecationWarning")
+
 
 class TestLargeTimeRangeBlocking:
     """
