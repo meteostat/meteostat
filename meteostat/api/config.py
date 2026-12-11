@@ -216,6 +216,8 @@ class Config(ConfigService):
     network_proxies: Optional[dict] = None
     network_timeout: int = 30
     network_max_retries: int = 3
+    # User-Agent for all HTTP requests (default: meteostat/<version>)
+    user_agent: Optional[str] = None
 
     # Station meta data settings
     stations_db_ttl: int = TTL.WEEK

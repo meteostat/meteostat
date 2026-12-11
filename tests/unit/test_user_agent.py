@@ -4,9 +4,13 @@ Test User-Agent configuration and handling
 The code is licensed under the MIT license.
 """
 
+from datetime import datetime, timedelta
 from unittest.mock import patch, MagicMock
 
+import meteostat as ms
+
 from meteostat.api.config import config
+from meteostat.core.network import get_user_agent
 from meteostat.providers.noaa import metar
 from meteostat.providers.metno import forecast
 
@@ -144,3 +148,73 @@ class TestUserAgent:
             assert config.aviationweather_user_agent == "Test/1.0"
         finally:
             config.aviationweather_user_agent = original_ua
+
+
+class TestUserAgentOverride:
+    """Test setting a User-Agent with config.override()"""
+
+    def test_get_user_agent_falls_back_to_default(self):
+        assert get_user_agent("Config/1.0") == "Config/1.0"
+        assert get_user_agent() is None
+
+    def test_metar_provider_uses_overridden_user_agent(self):
+        """config.override(user_agent=...) satisfies the METAR provider"""
+        with config.override(aviationweather_user_agent=None, cache_enable=False):
+            with patch.object(metar.network_service, "get") as mock_get:
+                mock_get.return_value = MagicMock(text="")
+                with config.override(user_agent="Override/1.0"):
+                    ms.hourly(
+                        ms.Station(id="TEST0", identifiers={"icao": "EDDF"}),
+                        datetime.now() - timedelta(hours=12),
+                        datetime.now(),
+                        providers=[ms.Provider.METAR],
+                    )
+                assert mock_get.called
+                headers = mock_get.call_args.kwargs["headers"]
+                assert headers["User-Agent"] == "Override/1.0"
+
+
+class TestUserAgentHeader:
+    """Test the User-Agent header sent with every request"""
+
+    @staticmethod
+    def _sent_headers(**kwargs) -> dict:
+        from meteostat.core.network import network_service
+
+        with patch("requests.get") as mock_get:
+            mock_get.return_value = MagicMock(status_code=200)
+            network_service.get("https://example.com", **kwargs)
+            return mock_get.call_args.kwargs["headers"]
+
+    def test_default_user_agent(self):
+        from meteostat import __version__
+
+        headers = self._sent_headers()
+        assert headers["User-Agent"] == f"meteostat/{__version__}"
+
+    def test_config_user_agent(self, monkeypatch):
+        monkeypatch.setattr(config, "user_agent", "Global/1.0")
+        assert self._sent_headers()["User-Agent"] == "Global/1.0"
+
+    def test_explicit_header_is_kept(self, monkeypatch):
+        monkeypatch.setattr(config, "user_agent", "Global/1.0")
+        headers = self._sent_headers(headers={"User-Agent": "Provider/1.0"})
+        assert headers["User-Agent"] == "Provider/1.0"
+
+    def test_provider_setting_beats_global_config(self, monkeypatch):
+        monkeypatch.setattr(config, "user_agent", "Global/1.0")
+        assert get_user_agent("Provider/1.0") == "Provider/1.0"
+        assert get_user_agent() == "Global/1.0"
+
+    def test_global_config_satisfies_metno(self, monkeypatch):
+        """config.user_agent alone is enough for MET Norway"""
+        monkeypatch.setattr(config, "user_agent", "Global/1.0")
+        monkeypatch.setattr(config, "metno_user_agent", None)
+        with patch.object(forecast.network_service, "get") as mock_get:
+            mock_get.side_effect = RuntimeError("stop")
+            try:
+                forecast.get_df.__wrapped__(50.0, 8.0, 100)
+            except Exception:
+                pass
+            headers = mock_get.call_args.kwargs["headers"]
+            assert headers["User-Agent"] == "Global/1.0"
