@@ -1,48 +1,77 @@
 """
 Station Module
 
-Provides the station() function for fetching a single weather station's
-meta data directly from the Meteostat JSON endpoint (no stations database
-download required).
+Provides the station() function for getting a single weather station's
+meta data from the Meteostat stations Parquet file.
 """
 
-from typing import Any, Optional
+from typing import Any, Dict, List, Optional
 
-from meteostat.api.config import config
-from meteostat.core.cache import cache_service
-from meteostat.core.logger import logger
-from meteostat.core.network import network_service, use_user_agent
+import pandas as pd
+
+from meteostat.api.stations import stations
 from meteostat.typing import Station
 
+COLUMNS = [
+    "name",
+    "country",
+    "region",
+    "latitude",
+    "longitude",
+    "elevation",
+    "timezone",
+    "identifiers",
+]
 
-@cache_service.cache(lambda *_, **__: config.station_ttl, "json")
-def _fetch_station_json(station_id: str) -> Optional[dict[str, Any]]:
+
+def _value(value: Any) -> Any:
     """
-    Fetch the raw JSON meta data of a weather station
-
-    Returns None if the station does not exist. Raises on other HTTP errors.
+    Convert missing values to None and NumPy scalars to Python types
     """
-    url = config.station_endpoint.format(station=station_id)
-    response = network_service.get(url)
-
-    if response.status_code == 404:
-        logger.info("Station '%s' not found at '%s'", station_id, url)
+    if value is None or pd.isna(value):
         return None
-
-    response.raise_for_status()
-
-    return response.json()
+    return value.item() if hasattr(value, "item") else value
 
 
-def _get_name(names: Any) -> Optional[str]:
+def _to_station(station_id: str, row: pd.Series) -> Station:
     """
-    Get the English station name, falling back to the first available name
+    Convert a row of the stations DataFrame to a Station object
     """
-    if isinstance(names, str):
-        return names
-    if not isinstance(names, dict) or not names:
-        return None
-    return names.get("en") or next(iter(names.values()))
+    identifiers = {
+        key.removeprefix("identifiers_"): str(value)
+        for key, value in row.items()
+        if isinstance(key, str)
+        and key.startswith("identifiers_")
+        and _value(value) is not None
+    }
+
+    return Station(
+        id=station_id,
+        name=_value(row.get("name")),
+        country=_value(row.get("country")),
+        region=_value(row.get("region")),
+        identifiers=identifiers,
+        latitude=_value(row.get("latitude")),
+        longitude=_value(row.get("longitude")),
+        elevation=_value(row.get("elevation")),
+        timezone=_value(row.get("timezone")),
+    )
+
+
+def get_stations(
+    station_ids: List[str], cache: bool = True, user_agent: Optional[str] = None
+) -> Dict[str, Station]:
+    """
+    Get meta data for multiple weather stations with a single file read
+
+    Returns a mapping of station ID to Station. Unknown IDs are left out.
+    """
+    df = stations(COLUMNS, cache=cache, user_agent=user_agent)
+    found = df.index.intersection(pd.Index(station_ids).unique())
+
+    return {
+        station_id: _to_station(station_id, df.loc[station_id]) for station_id in found
+    }
 
 
 def station(
@@ -51,8 +80,8 @@ def station(
     """
     Get meta data for a specific weather station
 
-    The meta data is read directly from the Meteostat station endpoint
-    (``config.station_endpoint``) and cached locally.
+    The meta data is read from the Meteostat stations Parquet file
+    (``config.stations_parquet_endpoint``), which is cached locally.
 
     Parameters
     ----------
@@ -75,22 +104,6 @@ def station(
     if not station_id:
         return None
 
-    with cache_service.enabled(cache), use_user_agent(user_agent):
-        data = _fetch_station_json(station_id)
-
-    if not data:
-        return None
-
-    location = data.get("location") or {}
-
-    return Station(
-        id=data.get("id", station_id),
-        name=_get_name(data.get("name")),
-        country=data.get("country"),
-        region=data.get("region"),
-        identifiers=data.get("identifiers") or {},
-        latitude=location.get("latitude"),
-        longitude=location.get("longitude"),
-        elevation=location.get("elevation"),
-        timezone=data.get("timezone"),
+    return get_stations([station_id], cache=cache, user_agent=user_agent).get(
+        station_id
     )

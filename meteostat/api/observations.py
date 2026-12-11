@@ -23,8 +23,7 @@ from meteostat.core.network import use_user_agent
 from meteostat.core.schema import schema_service
 from meteostat.enumerations import Granularity, Parameter, Provider, UnitSystem
 from meteostat.typing import ObservationsRequest
-from meteostat.utils.data import localize, squash_latest
-from meteostat.utils.parsers import parse_station_ids
+from meteostat.utils.data import localize, parse_station_ids, squash_latest
 
 # Observations share the parameter specs (units, validators) of hourly data
 SCHEMA = Granularity.HOURLY

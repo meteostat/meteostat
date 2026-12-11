@@ -5,24 +5,15 @@ The code is licensed under the MIT license.
 """
 
 import calendar
-from typing import List, Optional
+from typing import List
 import datetime
 
 import pandas as pd
 import pytz
 
-from meteostat.api.station import station as get_station
+from meteostat.api.station import get_stations
 from meteostat.api.point import Point
 from meteostat.typing import Station
-
-
-def parse_station_ids(station: Optional[str | List[str]]) -> Optional[List[str]]:
-    """
-    Parse one or more station IDs into a list (None for all stations)
-    """
-    if station is None:
-        return None
-    return [station] if isinstance(station, str) else list(station)
 
 
 def parse_station(
@@ -50,40 +41,37 @@ def parse_station(
 
     # Handle string (single station ID)
     if isinstance(station, str):
-        meta = get_station(station)
-        if meta is None:
-            raise ValueError(f'Weather station with ID "{station}" could not be found')
-        return meta
+        return _parse_stations([station])[0]
 
     # Convert station identifier(s) to list (multi-station)
     if isinstance(station, pd.DataFrame):
-        stations = station.index.tolist()
-    else:
-        # It's a list
-        stations = station
+        return _parse_stations(list(station.index))
 
-    # Get station meta data
-    data = []
+    return _parse_stations(list(station))
+
+
+def _parse_stations(items: List[str | Station | Point]) -> List[Station]:
+    """
+    Parse a list of station IDs, Station objects and Points into Stations
+    """
+    # Get the meta data of all station IDs with a single file read
+    ids = [s for s in items if isinstance(s, str)]
+    meta = get_stations(ids) if ids else {}
+    missing = [s for s in ids if s not in meta]
+    if missing:
+        raise ValueError(f'Weather station with ID "{missing[0]}" could not be found')
+
+    data: List[Station] = []
     point_counter = 0
-    for s in stations:
-        # Append data early if it contains station meta data
+    for s in items:
         if isinstance(s, Station):
             data.append(s)
-            continue
-        # Handle Point objects
-        if isinstance(s, Point):
+        elif isinstance(s, Point):
             point_counter += 1
             data.append(_point_to_station(s, point_counter))
-            continue
-        # Get station meta data
-        meta = get_station(s)
-        # Raise exception if station could not be found
-        if meta is None:
-            raise ValueError(f'Weather station with ID "{s}" could not be found')
-        # Append station meta data
-        data.append(meta)
+        else:
+            data.append(meta[s])
 
-    # Return list of station meta data
     return data
 
 

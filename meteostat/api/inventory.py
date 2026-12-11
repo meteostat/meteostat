@@ -14,8 +14,7 @@ from meteostat.api.config import config
 from meteostat.core.cache import cache_service
 from meteostat.core.network import network_service, use_user_agent
 from meteostat.enumerations import Parameter, Provider
-from meteostat.utils.data import filter_index
-from meteostat.utils.parsers import parse_station_ids
+from meteostat.utils.data import filter_index, parse_station_ids
 
 INDEX = ["station", "provider", "parameter"]
 

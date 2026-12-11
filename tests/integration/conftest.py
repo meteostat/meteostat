@@ -180,46 +180,32 @@ def mock_dwd_mosmix_fetch(mocker, df_dwd_mosmix):
     )
 
 
-def _station_json_from_fixture_db(station_id: str):
-    """Build a station JSON payload (as served by the endpoint) from stations.db"""
+def _stations_df_from_fixture_db(_url: str) -> pd.DataFrame:
+    """Build the stations DataFrame (as read from the Parquet file) from stations.db"""
     db_path = os.path.join(
         os.path.dirname(os.path.abspath(__file__)), "..", "fixtures", "stations.db"
     )
     with sqlite3.connect(db_path) as conn:
-        row = conn.execute(
-            "SELECT id, country, region, latitude, longitude, elevation, timezone "
-            "FROM stations WHERE id = ?",
-            (station_id,),
-        ).fetchone()
-        if row is None:
-            return None
-        names = dict(
-            conn.execute(
-                "SELECT language, name FROM names WHERE station = ?", (station_id,)
-            ).fetchall()
+        df = pd.read_sql(
+            "SELECT s.id, n.name, s.country, s.region, s.latitude, s.longitude, "
+            "s.elevation, s.timezone FROM stations s "
+            "LEFT JOIN names n ON n.station = s.id AND n.language = 'en'",
+            conn,
+            index_col="id",
         )
-        identifiers = dict(
-            conn.execute(
-                "SELECT key, value FROM identifiers WHERE station = ?", (station_id,)
-            ).fetchall()
-        )
-    return {
-        "id": row[0],
-        "name": names,
-        "country": row[1],
-        "region": row[2],
-        "identifiers": identifiers,
-        "location": {"latitude": row[3], "longitude": row[4], "elevation": row[5]},
-        "timezone": row[6],
-    }
+        identifiers = pd.read_sql(
+            "SELECT station, key, value FROM identifiers", conn
+        ).pivot(index="station", columns="key", values="value")
+    identifiers.columns = [f"identifiers_{key}" for key in identifiers.columns]
+    return df.join(identifiers)
 
 
 @pytest.fixture(autouse=True)
-def mock_station_endpoint(mocker):
-    """Serve ms.station() meta data from the stations.db fixture (no network)"""
+def mock_stations_parquet(mocker):
+    """Serve the stations Parquet file from the stations.db fixture (no network)"""
     return mocker.patch(
-        "meteostat.api.station._fetch_station_json",
-        side_effect=_station_json_from_fixture_db,
+        "meteostat.api.stations._read_parquet",
+        side_effect=_stations_df_from_fixture_db,
     )
 
 

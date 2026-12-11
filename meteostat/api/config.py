@@ -159,8 +159,6 @@ class Config(ConfigService):
     stations_db_file: str = (
         os.path.expanduser("~") + os.sep + ".meteostat" + os.sep + "stations.db"
     )
-    station_endpoint: str = "https://data.meteostat.net/stations/{station}.json"
-    station_ttl: int = TTL.WEEK
     stations_parquet_endpoint: str = "https://data.meteostat.net/stations.parquet"
     stations_parquet_ttl: int = TTL.WEEK
     inventory_parquet_endpoint: str = "https://data.meteostat.net/inventory.parquet"

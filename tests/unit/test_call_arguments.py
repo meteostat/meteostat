@@ -174,10 +174,18 @@ class TestMetaDataArguments:
 
     def test_station(self, mocker):
         seen = []
-        mocker.patch(
-            "meteostat.api.station._fetch_station_json",
-            side_effect=lambda _: seen.append(cache_active()),
-        )
+
+        def read_parquet(_url):
+            seen.append(cache_active())
+            return pd.DataFrame(
+                columns=pd.Index(
+                    ["name", "country", "region", "latitude", "longitude"]
+                    + ["elevation", "timezone", "identifiers_wmo"]
+                ),
+                index=pd.Index([], name="id"),
+            )
+
+        mocker.patch("meteostat.api.stations._read_parquet", side_effect=read_parquet)
         ms.station("10637", cache=False)
         assert seen == [False]
 

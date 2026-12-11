@@ -36,6 +36,15 @@ def safe_concat(
     return cast(pd.DataFrame, pd.concat(valid, axis=axis, **kwargs))
 
 
+def parse_station_ids(station: Optional[str | List[str]]) -> Optional[List[str]]:
+    """
+    Parse one or more station IDs into a list (None for all stations)
+    """
+    if station is None:
+        return None
+    return [station] if isinstance(station, str) else list(station)
+
+
 def filter_index(
     df: pd.DataFrame, level: str, values: Optional[Sequence[str]]
 ) -> pd.DataFrame:
