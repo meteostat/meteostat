@@ -505,7 +505,7 @@ class TestHourlyProvider:
 
     def test_observations_error_returns_none(self):
         with patch.object(
-            hourly_provider, "observations", side_effect=RuntimeError("boom")
+            hourly_provider.observations, "fetch", side_effect=RuntimeError("boom")
         ):
             assert hourly_provider.get_recent("10637", None) is None
 
@@ -547,7 +547,7 @@ class TestHourlyProvider:
 
         with (
             patch.object(hourly_provider, "get_df", return_value=df),
-            patch.object(hourly_provider, "observations") as observations,
+            patch.object(hourly_provider.observations, "fetch") as observations,
         ):
             hourly_provider.fetch(req)
 
@@ -565,7 +565,7 @@ class TestHourlyProvider:
         with (
             patch.object(hourly_provider, "get_df", return_value=df),
             patch.object(hourly_provider, "datetime", wraps=datetime) as dt,
-            patch.object(hourly_provider, "observations") as observations,
+            patch.object(hourly_provider.observations, "fetch") as observations,
         ):
             dt.now.return_value = datetime(2026, 12, 10, 12)
             hourly_provider.fetch(req)
@@ -584,7 +584,7 @@ class TestHourlyProvider:
             config.override(hourly_observations=False),
             patch.object(hourly_provider, "get_df", return_value=None),
             patch.object(hourly_provider, "datetime", wraps=datetime) as dt,
-            patch.object(hourly_provider, "observations") as observations,
+            patch.object(hourly_provider.observations, "fetch") as observations,
         ):
             dt.now.return_value = datetime(2026, 12, 9, 21)
             hourly_provider.fetch(req)

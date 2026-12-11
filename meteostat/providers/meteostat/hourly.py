@@ -7,9 +7,9 @@ from typing import Optional
 
 import pandas as pd
 
-from meteostat.api.observations import observations
+from meteostat.providers.meteostat import observations
 from meteostat.providers.meteostat.shared import handle_exceptions
-from meteostat.typing import ProviderRequest
+from meteostat.typing import ObservationsRequest, ProviderRequest
 from meteostat.api.config import config
 from meteostat.core.cache import cache_service
 from meteostat.core.logger import logger
@@ -88,8 +88,8 @@ def get_recent(station: str, df: Optional[pd.DataFrame]) -> Optional[pd.DataFram
     data (``df``) are returned. Validated data always takes precedence.
     """
     try:
-        # Keep raw values: the hourly data is validated later on
-        raw = observations([station]).fetch(clean=False)
+        # Raw values are fine: the hourly data is validated later on
+        raw = observations.fetch(ObservationsRequest(station=[station]))
     except Exception:
         logger.warning(
             'Could not load real-time observations for station "%s"',
