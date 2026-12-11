@@ -4,6 +4,9 @@ Test config module
 The code is licensed under the MIT license.
 """
 
+import asyncio
+import threading
+
 import pytest
 
 from meteostat.api.config import ConfigService
@@ -199,6 +202,50 @@ class TestConfigOverride:
             with config.override(myint=1):
                 raise RuntimeError
         assert config.myint == 0
+
+    def test_local_to_thread(self):
+        config = OverrideConfig(prefix="TEST")
+        entered = threading.Barrier(2)
+        seen = {}
+
+        def worker(name, value):
+            with config.override(myint=value):
+                entered.wait()
+                seen[name] = config.myint
+                entered.wait()
+
+        threads = [
+            threading.Thread(target=worker, args=("a", 1)),
+            threading.Thread(target=worker, args=("b", 2)),
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        assert seen == {"a": 1, "b": 2}
+        assert config.myint == 0
+        assert "myint" not in config.__dict__
+
+    def test_local_to_asyncio_task(self):
+        config = OverrideConfig(prefix="TEST")
+
+        async def task(value):
+            with config.override(myint=value):
+                await asyncio.sleep(0)
+                return config.myint
+
+        async def main():
+            return await asyncio.gather(task(1), task(2))
+
+        assert asyncio.run(main()) == [1, 2]
+        assert config.myint == 0
+
+    def test_global_change_visible_outside_override(self):
+        config = OverrideConfig(prefix="TEST")
+        with config.override(myint=1):
+            config.mystr = "global"
+        assert config.mystr == "global"
 
     @pytest.mark.parametrize("key", ["unknown", "_SKIP_VALUE", "prefix", "load_env"])
     def test_rejects_invalid_keys(self, key):
