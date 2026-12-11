@@ -60,35 +60,6 @@ def _read_parquet(url: str) -> pd.DataFrame:
     return df.set_index("id")
 
 
-def _select_columns(df: pd.DataFrame, columns: List[str]) -> List[str]:
-    """
-    Resolve the requested columns, expanding the groups ``names`` and
-    ``identifiers`` to all of their flattened columns
-    """
-    selected: List[str] = []
-    unknown: List[str] = []
-
-    for column in columns:
-        if column == "id":
-            continue  # Always included as index
-        if column in MAP_COLUMNS:
-            matches = [c for c in df.columns if c.startswith(f"{column}_")]
-        elif column in df.columns:
-            matches = [column]
-        else:
-            unknown.append(column)
-            continue
-        selected.extend(c for c in matches if c not in selected)
-
-    if unknown:
-        raise ValueError(
-            f"Unknown column(s): {', '.join(unknown)}. "
-            f"Available columns: {', '.join(df.columns)}"
-        )
-
-    return selected
-
-
 def _deprecated(method: str, replacement: str) -> None:
     """
     Emit a deprecation warning for a Stations method
@@ -109,23 +80,12 @@ class Stations:
     ``ms.stations()``
     """
 
-    def __call__(
-        self,
-        columns: Optional[List[str]] = None,
-    ) -> pd.DataFrame:
+    def __call__(self) -> pd.DataFrame:
         """
         Get the full list of weather stations
 
         Reads the Meteostat stations Parquet file
         (``config.stations_parquet_endpoint``), which is cached locally.
-
-        Parameters
-        ----------
-        columns : list of str, optional
-            The columns to include (default: all). The ID is always the
-            index. Pass ``"names"`` or ``"identifiers"`` to include all
-            translated names or identifiers, or pick single ones, e.g.
-            ``"names_de"`` or ``"identifiers_wmo"``.
 
         Returns
         -------
@@ -134,12 +94,7 @@ class Stations:
             region, latitude, longitude, elevation, timezone and
             identifiers_<key> (e.g. identifiers_wmo, identifiers_icao)
         """
-        df = _read_parquet(config.stations_parquet_endpoint)
-
-        if columns is None:
-            return df.copy()
-
-        return df[_select_columns(df, columns)].copy()
+        return _read_parquet(config.stations_parquet_endpoint).copy()
 
     def _register_math_functions(self, conn: sqlite3.Connection) -> None:
         """

@@ -195,7 +195,7 @@ def get_stations() -> pd.DataFrame:
     If an ICAO code is assigned to multiple stations, the first station
     (by ID) is used.
     """
-    df = stations(columns=["identifiers_icao", "elevation"]).dropna(
+    df = stations()[["identifiers_icao", "elevation"]].dropna(
         subset=["identifiers_icao"]
     )
     df = df.sort_index().reset_index()

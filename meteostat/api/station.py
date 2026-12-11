@@ -12,18 +12,6 @@ import pandas as pd
 from meteostat.api.stations import stations
 from meteostat.typing import Station
 
-COLUMNS = [
-    "name",
-    "country",
-    "region",
-    "latitude",
-    "longitude",
-    "elevation",
-    "timezone",
-    "identifiers",
-]
-
-
 def _value(value: Any) -> Any:
     """
     Convert missing values to None and NumPy scalars to Python types
@@ -64,7 +52,7 @@ def get_stations(station_ids: List[str]) -> Dict[str, Station]:
 
     Returns a mapping of station ID to Station. Unknown IDs are left out.
     """
-    df = stations(COLUMNS)
+    df = stations()
     found = df.index.intersection(pd.Index(station_ids).unique())
 
     return {

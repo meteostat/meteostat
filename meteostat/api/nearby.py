@@ -46,7 +46,7 @@ def nearby(
     pd.DataFrame
         Stations indexed by ID, including a ``distance`` column (meters)
     """
-    df = stations(COLUMNS)
+    df = stations()[COLUMNS]
 
     lat1 = np.radians(point.latitude)
     lon1 = np.radians(point.longitude)

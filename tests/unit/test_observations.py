@@ -348,7 +348,7 @@ class TestObservations:
         ) as stations:
             df = _df(ms.observations(["10637"]).fetch(latest=True, location=True))
 
-        stations.assert_called_once_with(columns=["latitude", "longitude", "elevation"])
+        stations.assert_called_once_with()
         assert (df["latitude"] == 50.05).all()
 
 

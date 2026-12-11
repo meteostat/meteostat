@@ -125,7 +125,7 @@ class Observations(Dataset):
             df = localize(df, self.timezone)
 
         if location:
-            meta = stations(columns=["latitude", "longitude", "elevation"])
+            meta = stations()[["latitude", "longitude", "elevation"]]
             df = df.join(meta, on="station")
 
         if not self._multi_station:

@@ -168,26 +168,6 @@ class TestStationsList:
         assert df.loc["10635", ["identifiers_icao", "identifiers_wmo"]].isna().all()
         assert pd.isna(df.loc["10640", "names_de"])
 
-    def test_columns(self, mock_get):
-        df = ms.stations(columns=["name", "identifiers_wmo"])
-        assert df.index.name == "id"
-        assert list(df.columns) == ["name", "identifiers_wmo"]
-
-    def test_columns_keeps_requested_order(self, mock_get):
-        df = ms.stations(columns=["latitude", "name"])
-        assert list(df.columns) == ["latitude", "name"]
-
-    def test_columns_groups(self, mock_get):
-        df = ms.stations(columns=["id", "name", "identifiers"])
-        assert list(df.columns) == ["name", "identifiers_icao", "identifiers_wmo"]
-
-        df = ms.stations(columns=["names"])
-        assert list(df.columns) == ["names_de", "names_es"]
-
-    def test_unknown_column_raises(self, mock_get):
-        with pytest.raises(ValueError, match="identifiers_xyz"):
-            ms.stations(columns=["name", "identifiers_xyz"])
-
     def test_cached_and_returns_copy(self, mock_get, tmp_path):
         original_dir = config.cache_directory
         config.cache_enable = True
