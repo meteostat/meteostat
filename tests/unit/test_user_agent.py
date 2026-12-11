@@ -218,3 +218,24 @@ class TestUserAgentHeader:
                 pass
             headers = mock_get.call_args.kwargs["headers"]
             assert headers["User-Agent"] == "Global/1.0"
+
+    def test_meteostat_data_files_send_user_agent(self, monkeypatch):
+        """Meteostat's hourly, daily and monthly files go through the network service"""
+        import gzip
+
+        from meteostat import __version__
+        from meteostat.providers.meteostat import daily, hourly, monthly
+
+        monkeypatch.setattr(config, "user_agent", None)
+        content = gzip.compress(b"year,month\n2024,1\n")
+        for get_df, args in (
+            (hourly.get_df, ("10637", 2024)),
+            (daily.get_df, ("10637", 2024)),
+            (monthly.get_df, ("10637",)),
+        ):
+            with patch("requests.get") as mock_get:
+                mock_get.return_value = MagicMock(status_code=200, content=content)
+                get_df.__wrapped__(*args)
+                headers = mock_get.call_args.kwargs["headers"]
+                assert headers["User-Agent"] == f"meteostat/{__version__}"
+                assert headers["X-Meteostat-Version"] == __version__

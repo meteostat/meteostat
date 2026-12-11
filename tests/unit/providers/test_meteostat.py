@@ -14,9 +14,11 @@ The code is licensed under the MIT license.
 """
 
 from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
 import pytest
+import requests
 
 from meteostat.enumerations import Parameter as P
 from meteostat.providers.meteostat import (
@@ -25,6 +27,7 @@ from meteostat.providers.meteostat import (
     hourly,
     monthly,
     monthly_derived,
+    shared,
 )
 from meteostat.typing import ProviderRequest
 import meteostat as ms
@@ -34,8 +37,30 @@ from .conftest import FIXTURES
 METEOSTAT = FIXTURES / "meteostat"
 
 
+class FakeNetwork:
+    """Serves local files in place of HTTP requests and records the calls"""
+
+    def __init__(self):
+        self.calls: list[dict] = []
+
+    def get(self, url, params=None, headers=None, stream=None):
+        self.calls.append({"url": url, "headers": headers})
+        response = requests.Response()
+        response.url = url
+        path = Path(url)
+        if path.is_file():
+            response.status_code = 200
+            response._content = path.read_bytes()
+        else:
+            response.status_code = 404
+            response._content = b""
+        return response
+
+
 @pytest.fixture(autouse=True)
 def local_files(monkeypatch):
+    network = FakeNetwork()
+    monkeypatch.setattr(shared, "network_service", network)
     monkeypatch.setattr(
         hourly, "ENDPOINT", str(METEOSTAT / "hourly" / "{year}" / "{station}.csv.gz")
     )
@@ -45,6 +70,26 @@ def local_files(monkeypatch):
     monkeypatch.setattr(
         monthly, "ENDPOINT", str(METEOSTAT / "monthly" / "{station}.csv.gz")
     )
+    return network
+
+
+def test_files_are_loaded_through_network_service(local_files):
+    """Requests use the network service (User-Agent, proxies, retries)"""
+    hourly.get_df.__wrapped__("10637", 2024)
+    daily.get_df.__wrapped__("10637", 2024)
+    monthly.get_df.__wrapped__("10637")
+    assert [call["url"] for call in local_files.calls] == [
+        str(METEOSTAT / "hourly" / "2024" / "10637.csv.gz"),
+        str(METEOSTAT / "daily" / "2024" / "10637.csv.gz"),
+        str(METEOSTAT / "monthly" / "10637.csv.gz"),
+    ]
+
+
+def test_missing_file_returns_none(caplog):
+    """A 404 response means there is no data file: no data, logged as info"""
+    with caplog.at_level("INFO", logger="meteostat"):
+        assert hourly.get_df.__wrapped__("00000", 2024) is None
+    assert any("was not found" in r.message for r in caplog.records)
 
 
 def values(df: pd.DataFrame, time: datetime) -> pd.Series:
