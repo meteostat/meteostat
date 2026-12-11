@@ -21,8 +21,8 @@ from meteostat.utils.parsers import parse_year
 
 def normals(
     station: str | Station | Point | List[str | Station | Point] | pd.DataFrame,
-    start: int = 1961,
-    end: int = 1990,
+    start: int = 1991,
+    end: int = 2020,
     parameters: Optional[List[Parameter]] = None,
     providers: Optional[List[Provider]] = None,
     max_missing: int = 3,
@@ -37,9 +37,9 @@ def normals(
         Points are converted to virtual stations (with IDs like $0001, $0002, etc.) and only work
         with geo-location providers.
     start : int, optional
-        Start year for the data query. Defaults to 1961.
+        Start year for the data query. Defaults to 1991.
     end : int, optional
-        End year for the data query. Defaults to 1990.
+        End year for the data query. Defaults to 2020.
     parameters : List[Parameter], optional
         List of parameters to include in the data query. Defaults to a set of common parameters.
     providers : List[Provider], optional
