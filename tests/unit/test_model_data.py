@@ -109,3 +109,12 @@ class TestIsModelSource:
     )
     def test_sources(self, source, expected):
         assert provider_service.is_model_source(source) is expected
+
+    def test_model_mask(self):
+        sources = pd.Index(["dwd_hourly", "dwd_mosmix", "dwd_hourly", "era5"])
+        mask = provider_service.model_mask(sources)
+        assert mask.dtype == bool
+        assert mask.tolist() == [False, True, False, True]
+
+    def test_model_mask_empty(self):
+        assert provider_service.model_mask(pd.Index([], dtype=object)).size == 0

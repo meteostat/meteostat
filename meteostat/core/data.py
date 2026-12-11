@@ -110,8 +110,7 @@ class DataService:
             # Drop model data from providers which merge several sources
             if req.model is False:
                 sources = df.index.get_level_values("source")
-                is_model = sources.map(provider_service.is_model_source)
-                df = df[~is_model.to_numpy(dtype=bool)]
+                df = df[~provider_service.model_mask(sources)]
 
             # Filter DataFrame for requested parameters and time range
             df = self.filter_time(df, req.start, req.end)

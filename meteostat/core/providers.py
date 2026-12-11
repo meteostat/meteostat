@@ -9,6 +9,7 @@ from importlib import import_module
 from statistics import fmean
 from typing import List, Optional, TypeGuard
 
+import numpy as np
 import pandas as pd
 
 from meteostat.core.logger import logger
@@ -98,6 +99,17 @@ class ProviderService:
         ]
 
         return fmean(priorities)
+
+    def model_mask(self, sources: pd.Index) -> np.ndarray:
+        """
+        Get a boolean array which marks model data in an index of sources
+
+        Each distinct source is checked only once.
+        """
+        model_sources = [
+            source for source in sources.unique() if self.is_model_source(source)
+        ]
+        return np.asarray(sources.isin(model_sources), dtype=bool)
 
     def is_model_source(self, source: str) -> bool:
         """

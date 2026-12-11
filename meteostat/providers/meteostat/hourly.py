@@ -28,6 +28,14 @@ ENDPOINT = config.hourly_endpoint
 OBSERVATIONS_WINDOW = timedelta(days=3)
 
 
+def observed_times(df: pd.DataFrame) -> pd.Index:
+    """
+    Get the times of all observed (not modelled) rows
+    """
+    is_model = provider_service.model_mask(df.index.get_level_values("source"))
+    return df.index.get_level_values("time")[~is_model]
+
+
 def needs_recent(end: datetime, df: Optional[pd.DataFrame]) -> bool:
     """
     Check if real-time observations could add hours to the regular data
@@ -45,9 +53,7 @@ def needs_recent(end: datetime, df: Optional[pd.DataFrame]) -> bool:
     if df is None or df.empty:
         return True
 
-    sources = df.index.get_level_values("source")
-    is_model = sources.map(provider_service.is_model_source).to_numpy(dtype=bool)
-    observed = df.index.get_level_values("time")[~is_model]
+    observed = observed_times(df)
 
     return observed.empty or end > observed.max()
 
@@ -104,9 +110,7 @@ def get_recent(station: str, df: Optional[pd.DataFrame]) -> Optional[pd.DataFram
     recent = observations_to_hourly(raw).droplevel("station")
 
     if df is not None and not df.empty:
-        sources = df.index.get_level_values("source")
-        is_model = sources.map(provider_service.is_model_source)
-        observed = df.index.get_level_values("time")[~is_model.to_numpy(dtype=bool)]
+        observed = observed_times(df)
         recent = recent[~recent.index.get_level_values("time").isin(observed)]
 
     return recent if not recent.empty else None
