@@ -58,7 +58,10 @@ def hourly(
     parameters : List[Parameter], optional
         List of parameters to include in the data query. Defaults to a set of common parameters.
     providers : List[Provider], optional
-        List of data providers to use for the query. Defaults to the hourly provider.
+        List of data providers to use for the query. Defaults to Meteostat's hourly
+        data and real-time observations (``Provider.OBSERVATIONS``), which cover the
+        last few days. Data of providers listed first takes precedence over data of
+        the same source and time from providers listed later.
     model : bool, optional
         Include model, forecast and reanalysis data (e.g. DWD MOSMIX, ERA5),
         whether it comes from a provider directly or from Meteostat's
@@ -72,7 +75,7 @@ def hourly(
     if parameters is None:
         parameters = DEFAULT_PARAMETERS
     if providers is None:
-        providers = [Provider.HOURLY]
+        providers = [Provider.HOURLY, Provider.OBSERVATIONS]
 
     req = Request(
         granularity=Granularity.HOURLY,

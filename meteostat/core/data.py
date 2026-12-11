@@ -66,6 +66,21 @@ class DataService:
             )
 
     @staticmethod
+    def combine_duplicates(df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Combine rows of the same station, time and source
+
+        Different providers can return data of the same source and time (e.g.
+        Meteostat's validated hourly data and its real-time observations).
+        Values of providers listed first take precedence; missing values are
+        taken from providers listed later.
+        """
+        if not df.index.has_duplicates:
+            return df
+
+        return df.groupby(level=list(df.index.names), sort=False).first()
+
+    @staticmethod
     def concat_fragments(
         fragments: List[pd.DataFrame],
         parameters: List[Parameter],
@@ -83,7 +98,7 @@ class DataService:
                 return pd.DataFrame()
             df = schema_service.fill(df, parameters)
             df = schema_service.purge(df, parameters)
-            return df
+            return DataService.combine_duplicates(df)
         except ValueError:
             return pd.DataFrame()
 
