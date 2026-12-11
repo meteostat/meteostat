@@ -4,6 +4,8 @@ Test config module
 The code is licensed under the MIT license.
 """
 
+import pytest
+
 from meteostat.api.config import ConfigService
 
 
@@ -155,3 +157,53 @@ class TestConfigService:
         assert config.mylist == ["default"]
         # Valid env var should be loaded
         assert config.mystring == "valid_string"
+
+
+class OverrideConfig(ConfigService):
+    """A config to test override() on"""
+
+    myint: int = 0
+    mystr: str = "default"
+
+
+class TestConfigOverride:
+    """Test ConfigService.override()"""
+
+    def test_sets_and_restores_class_default(self):
+        config = OverrideConfig(prefix="TEST")
+        with config.override(myint=1, mystr="changed"):
+            assert config.myint == 1
+            assert config.mystr == "changed"
+        assert config.myint == 0
+        assert config.mystr == "default"
+        assert "myint" not in config.__dict__
+
+    def test_restores_previous_instance_value(self):
+        config = OverrideConfig(prefix="TEST")
+        config.myint = 5
+        with config.override(myint=1):
+            assert config.myint == 1
+        assert config.myint == 5
+
+    def test_nested(self):
+        config = OverrideConfig(prefix="TEST")
+        with config.override(myint=1):
+            with config.override(myint=2):
+                assert config.myint == 2
+            assert config.myint == 1
+        assert config.myint == 0
+
+    def test_restores_on_error(self):
+        config = OverrideConfig(prefix="TEST")
+        with pytest.raises(RuntimeError):
+            with config.override(myint=1):
+                raise RuntimeError
+        assert config.myint == 0
+
+    @pytest.mark.parametrize("key", ["unknown", "_SKIP_VALUE", "prefix", "load_env"])
+    def test_rejects_invalid_keys(self, key):
+        config = OverrideConfig(prefix="TEST")
+        with pytest.raises(KeyError):
+            with config.override(myint=1, **{key: 1}):
+                pass  # pragma: no cover
+        assert config.myint == 0

@@ -5,8 +5,6 @@ Provides the nearby() function for finding weather stations close to a
 geographical point, based on the Meteostat stations Parquet file.
 """
 
-from typing import Optional
-
 import numpy as np
 import pandas as pd
 
@@ -30,8 +28,6 @@ def nearby(
     point: Point,
     radius: int = 50000,
     limit: int = 100,
-    cache: bool = True,
-    user_agent: Optional[str] = None,
 ) -> pd.DataFrame:
     """
     Get weather stations ordered by distance to a point
@@ -44,19 +40,13 @@ def nearby(
         The maximum distance in meters (default: 50000)
     limit : int
         The maximum number of stations to return (default: 100)
-    cache : bool, optional
-        Use the local cache for this call. Defaults to True. The cache is
-        never used if ``config.cache_enable`` is False.
-    user_agent : str, optional
-        User-Agent sent with this call's HTTP requests to identify your
-        application. Defaults to ``config.user_agent``.
 
     Returns
     -------
     pd.DataFrame
         Stations indexed by ID, including a ``distance`` column (meters)
     """
-    df = stations(COLUMNS, cache=cache, user_agent=user_agent)
+    df = stations(COLUMNS)
 
     lat1 = np.radians(point.latitude)
     lon1 = np.radians(point.longitude)

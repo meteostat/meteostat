@@ -96,7 +96,7 @@ class Request:
     start: Optional[datetime] = None  # Start date of the query
     end: Optional[datetime] = None  # End date of the query
     timezone: Optional[str] = None  # Time zone of the query's data
-    model: bool = True  # Include model/forecast data
+    model: Optional[bool] = None  # Include model data (None = config setting)
 
 
 @dataclass
@@ -122,4 +122,3 @@ class ProviderRequest:
     parameters: List[Parameter]  # List of meteorological parameters to query
     start: Optional[datetime]  # Start date of the query
     end: Optional[datetime]  # End date of the query
-    model: bool = True  # Include model/forecast data

@@ -10,6 +10,7 @@ from typing import List, Optional, Union, cast
 
 import pandas as pd
 
+from meteostat.api.config import config
 from meteostat.api.timeseries import TimeSeries
 from meteostat.core.logger import logger
 from meteostat.core.parameters import parameter_service
@@ -106,6 +107,12 @@ class DataService:
             # Add source index column to DataFrame
             df = self._add_source(df, provider)
 
+            # Drop model data from providers which merge several sources
+            if req.model is False:
+                sources = df.index.get_level_values("source")
+                is_model = sources.map(provider_service.is_model_source)
+                df = df[~is_model.to_numpy(dtype=bool)]
+
             # Filter DataFrame for requested parameters and time range
             df = self.filter_time(df, req.start, req.end)
 
@@ -160,6 +167,10 @@ class DataService:
         logger.debug(
             "%s time series requested for %s station(s)", req.granularity, len(stations)
         )
+
+        # Resolve whether to include model data
+        if req.model is None:
+            req.model = config.include_model_data
 
         # Filter parameters
         req.parameters = parameter_service.filter_parameters(

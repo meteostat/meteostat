@@ -58,15 +58,13 @@ def _to_station(station_id: str, row: pd.Series) -> Station:
     )
 
 
-def get_stations(
-    station_ids: List[str], cache: bool = True, user_agent: Optional[str] = None
-) -> Dict[str, Station]:
+def get_stations(station_ids: List[str]) -> Dict[str, Station]:
     """
     Get meta data for multiple weather stations with a single file read
 
     Returns a mapping of station ID to Station. Unknown IDs are left out.
     """
-    df = stations(COLUMNS, cache=cache, user_agent=user_agent)
+    df = stations(COLUMNS)
     found = df.index.intersection(pd.Index(station_ids).unique())
 
     return {
@@ -74,9 +72,7 @@ def get_stations(
     }
 
 
-def station(
-    station_id: str, cache: bool = True, user_agent: Optional[str] = None
-) -> Optional[Station]:
+def station(station_id: str) -> Optional[Station]:
     """
     Get meta data for a specific weather station
 
@@ -87,12 +83,6 @@ def station(
     ----------
     station_id : str
         The Meteostat station ID (e.g. "10637")
-    cache : bool, optional
-        Use the local cache for this call. Defaults to True. The cache is
-        never used if ``config.cache_enable`` is False.
-    user_agent : str, optional
-        User-Agent sent with this call's HTTP requests to identify your
-        application. Defaults to ``config.user_agent``.
 
     Returns
     -------
@@ -104,6 +94,4 @@ def station(
     if not station_id:
         return None
 
-    return get_stations([station_id], cache=cache, user_agent=user_agent).get(
-        station_id
-    )
+    return get_stations([station_id]).get(station_id)

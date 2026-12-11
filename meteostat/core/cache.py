@@ -5,7 +5,6 @@ The Cache Service provides utilities for caching data on the local file system.
 """
 
 from contextlib import contextmanager, suppress
-from contextvars import ContextVar
 from functools import wraps
 from hashlib import md5
 import json
@@ -35,10 +34,6 @@ from meteostat.core.logger import logger
 P = ParamSpec("P")
 CacheableData = pd.DataFrame | dict | list | None
 T = TypeVar("T", bound=CacheableData)
-
-# Per-call cache switch (e.g. ms.hourly(..., cache=False)). A context variable
-# keeps it local to the current thread or asyncio task.
-_cache_enabled: ContextVar[bool] = ContextVar("meteostat_cache_enabled", default=True)
 
 
 @contextmanager
@@ -78,19 +73,6 @@ class CacheService:
     """
 
     _purged = False  # Flag to indicate if cache has been purged automatically
-
-    @contextmanager
-    def enabled(self, enable: bool = True) -> Generator[None, None, None]:
-        """
-        Enable or disable the cache for all calls inside the context.
-
-        The cache is only used if it's enabled here and in ``config.cache_enable``.
-        """
-        token = _cache_enabled.set(_cache_enabled.get() and enable)
-        try:
-            yield
-        finally:
-            _cache_enabled.reset(token)
 
     @staticmethod
     def _write_pickle(path: str, df: Optional[pd.DataFrame]) -> None:
@@ -286,7 +268,7 @@ class CacheService:
         def decorator(func: Callable[P, T]) -> _CachedFunc[P, T]:
             @wraps(func)
             def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
-                if not (config.cache_enable and _cache_enabled.get()):
+                if not config.cache_enable:
                     logger.debug(
                         "Omitting cache for %s from module %s with args=%s and kwargs=%s",
                         getattr(func, "__name__", repr(func)),

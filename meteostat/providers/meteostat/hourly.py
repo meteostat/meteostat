@@ -8,13 +8,12 @@ from typing import Optional
 import pandas as pd
 
 from meteostat.api.observations import observations
-from meteostat.providers.meteostat.shared import filter_model_data, handle_exceptions
+from meteostat.providers.meteostat.shared import handle_exceptions
 from meteostat.typing import ProviderRequest
 from meteostat.api.config import config
 from meteostat.core.cache import cache_service
 from meteostat.core.logger import logger
 from meteostat.core.providers import provider_service
-from meteostat.enumerations import Grade
 from meteostat.utils.data import (
     observations_to_hourly,
     reshape_by_source,
@@ -57,20 +56,6 @@ def get_df(station: str, year: int) -> Optional[pd.DataFrame]:
     return reshape_by_source(df)
 
 
-def _is_observation(source: str) -> bool:
-    """
-    Check if a source is an observation (i.e. not model or forecast data)
-    """
-    for provider_id in source.split(" "):
-        provider = provider_service.get_provider(provider_id)
-        if provider is not None and provider.grade in (
-            Grade.FORECAST,
-            Grade.ANALYSIS,
-        ):
-            return False
-    return True
-
-
 def get_recent(station: str, df: Optional[pd.DataFrame]) -> Optional[pd.DataFrame]:
     """
     Get hourly records from Meteostat's real-time observations
@@ -96,13 +81,13 @@ def get_recent(station: str, df: Optional[pd.DataFrame]) -> Optional[pd.DataFram
 
     if df is not None and not df.empty:
         sources = df.index.get_level_values("source")
-        observed = df.index.get_level_values("time")[sources.map(_is_observation)]
+        is_model = sources.map(provider_service.is_model_source)
+        observed = df.index.get_level_values("time")[~is_model.to_numpy(dtype=bool)]
         recent = recent[~recent.index.get_level_values("time").isin(observed)]
 
     return recent if not recent.empty else None
 
 
-@filter_model_data
 def fetch(req: ProviderRequest) -> Optional[pd.DataFrame]:
     """
     Fetch hourly weather data from Meteostat's central data repository

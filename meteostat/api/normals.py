@@ -26,9 +26,7 @@ def normals(
     parameters: Optional[List[Parameter]] = None,
     providers: Optional[List[Provider]] = None,
     max_missing: int = 3,
-    model: bool = True,
-    cache: bool = True,
-    user_agent: Optional[str] = None,
+    model: Optional[bool] = None,
 ) -> TimeSeries:
     """
     Access climate normals data.
@@ -50,13 +48,9 @@ def normals(
     max_missing : int, optional
         Maximum number of missing values allowed in a month to calculate the mean. Defaults to 3.
     model : bool, optional
-        Include model/forecast data. Defaults to True.
-    cache : bool, optional
-        Use the local cache for this call. Defaults to True. The cache is
-        never used if ``config.cache_enable`` is False.
-    user_agent : str, optional
-        User-Agent sent with this call's HTTP requests to identify your
-        application. Defaults to ``config.user_agent``.
+        Include model, forecast and reanalysis data (e.g. DWD MOSMIX, ERA5),
+        whether it comes from a provider directly or from Meteostat's
+        merged data. Defaults to ``config.include_model_data``.
 
     Returns
     -------
@@ -85,8 +79,6 @@ def normals(
         parameters=parameters,
         providers=providers,
         model=model,
-        cache=cache,
-        user_agent=user_agent,
     )
     df = ts.fetch(sources=True)
 

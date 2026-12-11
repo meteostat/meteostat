@@ -12,7 +12,7 @@ from typing import List, Optional, TypeGuard
 import pandas as pd
 
 from meteostat.core.logger import logger
-from meteostat.enumerations import Granularity, Priority, Provider
+from meteostat.enumerations import Grade, Granularity, Priority, Provider
 from meteostat.providers.index import DEFAULT_PROVIDERS
 from meteostat.typing import (
     ObservationsRequest,
@@ -21,6 +21,10 @@ from meteostat.typing import (
     Station,
     Request,
 )
+
+
+# Grades of model data, which can be excluded with model=False
+MODEL_GRADES = (Grade.FORECAST, Grade.ANALYSIS)
 
 
 def _as_datetime(value: Optional[date]) -> Optional[datetime]:
@@ -95,6 +99,20 @@ class ProviderService:
 
         return fmean(priorities)
 
+    def is_model_source(self, source: str) -> bool:
+        """
+        Check if a source string includes model data
+
+        Model data is data of forecast or (re)analysis grade (e.g. DWD
+        MOSMIX, ERA5). A combined source (e.g. "dwd_hourly dwd_mosmix")
+        includes model data if any of its providers does.
+        """
+        for provider_id in source.split(" "):
+            provider = self.get_provider(provider_id)
+            if provider is not None and provider.grade in MODEL_GRADES:
+                return True
+        return False
+
     def filter_providers(self, query: Request, station: Station) -> List[Provider]:
         """
         Get a filtered list of providers
@@ -104,6 +122,13 @@ class ProviderService:
             provider = self.get_provider(provider_id)
 
             if provider is None:
+                return False
+
+            # Filter out model data providers if model data is excluded
+            if query.model is False and provider.grade in MODEL_GRADES:
+                logger.info(
+                    "Skipping provider '%s' as model data is excluded", provider_id
+                )
                 return False
 
             # Filter out providers with diverging granularities
@@ -178,7 +203,6 @@ class ProviderService:
             start=req.start or _as_datetime(provider.start),
             end=req.end or _as_datetime(provider.end) or datetime.now(),
             parameters=req.parameters,
-            model=req.model,
         )
 
         module = import_module(provider.module)

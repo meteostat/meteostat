@@ -142,7 +142,7 @@ def get_df(latitude: float, longitude: float, elevation: int) -> Optional[pd.Dat
 
     if not user_agent:
         logger.warning(
-            "MET Norway requires a unique user agent as per their terms of service. Please pass user_agent to ms.hourly() or set config.metno_user_agent. For now, this provider is skipped."
+            "MET Norway requires a unique user agent as per their terms of service. Please set config.user_agent or config.metno_user_agent. For now, this provider is skipped."
         )
         return None
 

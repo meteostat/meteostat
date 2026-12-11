@@ -219,7 +219,7 @@ def fetch(req: ProviderRequest) -> Optional[pd.DataFrame]:
     if not user_agent:
         logger.warning(
             "Aviation Weather Center requires a user agent. "
-            "Please pass user_agent to ms.hourly() or set "
+            "Please set config.user_agent or "
             "config.aviationweather_user_agent. "
             "For now, this provider is skipped."
         )

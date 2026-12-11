@@ -12,7 +12,7 @@ import pandas as pd
 
 from meteostat.api.config import config
 from meteostat.core.cache import cache_service
-from meteostat.core.network import network_service, use_user_agent
+from meteostat.core.network import network_service
 from meteostat.enumerations import Parameter, Provider
 from meteostat.utils.data import filter_index, parse_station_ids
 
@@ -84,8 +84,6 @@ def _read_parquet(url: str) -> pd.DataFrame:
 def inventory(
     station: Optional[str | List[str]] = None,
     providers: Optional[List[Provider | str]] = None,
-    cache: bool = True,
-    user_agent: Optional[str] = None,
 ) -> Inventory:
     """
     Get the data inventory of weather stations
@@ -99,12 +97,6 @@ def inventory(
         One or more Meteostat station IDs. Defaults to all stations.
     providers : list of Provider, optional
         Only include these providers (default: all)
-    cache : bool, optional
-        Use the local cache for this call. Defaults to True. The cache is
-        never used if ``config.cache_enable`` is False.
-    user_agent : str, optional
-        User-Agent sent with this call's HTTP requests to identify your
-        application. Defaults to ``config.user_agent``.
 
     Returns
     -------
@@ -113,8 +105,7 @@ def inventory(
         provider and parameter and has the columns start, end and
         completeness (in percent).
     """
-    with cache_service.enabled(cache), use_user_agent(user_agent):
-        df = _read_parquet(config.inventory_parquet_endpoint)
+    df = _read_parquet(config.inventory_parquet_endpoint)
 
     df = filter_index(df, "station", parse_station_ids(station))
     df = filter_index(df, "provider", providers or None)

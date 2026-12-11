@@ -19,7 +19,7 @@ from meteostat.api.point import Point
 from meteostat.core.cache import atomic_write, cache_service
 from meteostat.api.config import config
 from meteostat.core.logger import logger
-from meteostat.core.network import network_service, use_user_agent
+from meteostat.core.network import network_service
 from meteostat.enumerations import Provider
 from meteostat.typing import Station
 
@@ -112,8 +112,6 @@ class Stations:
     def __call__(
         self,
         columns: Optional[List[str]] = None,
-        cache: bool = True,
-        user_agent: Optional[str] = None,
     ) -> pd.DataFrame:
         """
         Get the full list of weather stations
@@ -128,12 +126,6 @@ class Stations:
             index. Pass ``"names"`` or ``"identifiers"`` to include all
             translated names or identifiers, or pick single ones, e.g.
             ``"names_de"`` or ``"identifiers_wmo"``.
-        cache : bool, optional
-            Use the local cache for this call. Defaults to True. The cache is
-            never used if ``config.cache_enable`` is False.
-        user_agent : str, optional
-            User-Agent sent with this call's HTTP requests to identify your
-            application. Defaults to ``config.user_agent``.
 
         Returns
         -------
@@ -142,8 +134,7 @@ class Stations:
             region, latitude, longitude, elevation, timezone and
             identifiers_<key> (e.g. identifiers_wmo, identifiers_icao)
         """
-        with cache_service.enabled(cache), use_user_agent(user_agent):
-            df = _read_parquet(config.stations_parquet_endpoint)
+        df = _read_parquet(config.stations_parquet_endpoint)
 
         if columns is None:
             return df.copy()

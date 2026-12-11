@@ -10,7 +10,7 @@ from unittest.mock import patch, MagicMock
 import meteostat as ms
 
 from meteostat.api.config import config
-from meteostat.core.network import get_user_agent, use_user_agent
+from meteostat.core.network import get_user_agent
 from meteostat.providers.noaa import metar
 from meteostat.providers.metno import forecast
 
@@ -150,61 +150,28 @@ class TestUserAgent:
             config.aviationweather_user_agent = original_ua
 
 
-class TestUserAgentArgument:
-    """Test the per-call user_agent argument"""
+class TestUserAgentOverride:
+    """Test setting a User-Agent with config.override()"""
 
     def test_get_user_agent_falls_back_to_default(self):
         assert get_user_agent("Config/1.0") == "Config/1.0"
         assert get_user_agent() is None
 
-    def test_context_takes_precedence_and_resets(self):
-        with use_user_agent("Call/1.0"):
-            assert get_user_agent("Config/1.0") == "Call/1.0"
-        assert get_user_agent("Config/1.0") == "Config/1.0"
-
-    def test_none_keeps_outer_user_agent(self):
-        with use_user_agent("Outer/1.0"):
-            with use_user_agent(None):
-                assert get_user_agent() == "Outer/1.0"
-
-    def test_metar_provider_uses_user_agent_argument(self):
-        """ms.hourly(user_agent=...) works without config"""
-
-        original_ua = config.aviationweather_user_agent
-        try:
-            config.aviationweather_user_agent = None
+    def test_metar_provider_uses_overridden_user_agent(self):
+        """config.override(user_agent=...) satisfies the METAR provider"""
+        with config.override(aviationweather_user_agent=None, cache_enable=False):
             with patch.object(metar.network_service, "get") as mock_get:
                 mock_get.return_value = MagicMock(text="")
-                ms.hourly(
-                    ms.Station(id="TEST0", identifiers={"icao": "EDDF"}),
-                    datetime.now() - timedelta(hours=12),
-                    datetime.now(),
-                    providers=[ms.Provider.METAR],
-                    cache=False,
-                    user_agent="Arg/1.0",
-                )
+                with config.override(user_agent="Override/1.0"):
+                    ms.hourly(
+                        ms.Station(id="TEST0", identifiers={"icao": "EDDF"}),
+                        datetime.now() - timedelta(hours=12),
+                        datetime.now(),
+                        providers=[ms.Provider.METAR],
+                    )
                 assert mock_get.called
                 headers = mock_get.call_args.kwargs["headers"]
-                assert headers["User-Agent"] == "Arg/1.0"
-        finally:
-            config.aviationweather_user_agent = original_ua
-
-    def test_metno_provider_uses_user_agent_argument(self):
-        """MET Norway provider uses the per-call User-Agent"""
-        original_ua = config.metno_user_agent
-        try:
-            config.metno_user_agent = "Config/1.0"
-            with patch.object(forecast.network_service, "get") as mock_get:
-                mock_get.side_effect = RuntimeError("stop")
-                with use_user_agent("Arg/1.0"):
-                    try:
-                        forecast.get_df.__wrapped__(50.0, 8.0, 100)
-                    except Exception:
-                        pass
-                headers = mock_get.call_args.kwargs["headers"]
-                assert headers["User-Agent"] == "Arg/1.0"
-        finally:
-            config.metno_user_agent = original_ua
+                assert headers["User-Agent"] == "Override/1.0"
 
 
 class TestUserAgentHeader:
@@ -229,11 +196,6 @@ class TestUserAgentHeader:
         monkeypatch.setattr(config, "user_agent", "Global/1.0")
         assert self._sent_headers()["User-Agent"] == "Global/1.0"
 
-    def test_call_user_agent_beats_config(self, monkeypatch):
-        monkeypatch.setattr(config, "user_agent", "Global/1.0")
-        with use_user_agent("Call/1.0"):
-            assert self._sent_headers()["User-Agent"] == "Call/1.0"
-
     def test_explicit_header_is_kept(self, monkeypatch):
         monkeypatch.setattr(config, "user_agent", "Global/1.0")
         headers = self._sent_headers(headers={"User-Agent": "Provider/1.0"})
@@ -256,22 +218,3 @@ class TestUserAgentHeader:
                 pass
             headers = mock_get.call_args.kwargs["headers"]
             assert headers["User-Agent"] == "Global/1.0"
-
-    def test_stations_passes_user_agent(self):
-        """ms.stations(user_agent=...) identifies with the given User-Agent"""
-        from meteostat.api import stations as stations_module
-
-        seen = []
-
-        def fake_parquet(url):
-            seen.append(get_user_agent())
-            raise RuntimeError("stop")
-
-        with patch.object(
-            stations_module.network_service, "get_parquet", side_effect=fake_parquet
-        ):
-            try:
-                ms.stations(cache=False, user_agent="Call/1.0")
-            except RuntimeError:
-                pass
-        assert seen == ["Call/1.0"]

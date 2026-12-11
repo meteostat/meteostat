@@ -8,7 +8,8 @@ loaded from environment variables with the MS_ prefix.
 
 import os
 import json
-from typing import Any, List, Optional
+from contextlib import contextmanager
+from typing import Any, Generator, List, Optional
 
 from meteostat.core.logger import logger
 from meteostat.enumerations import TTL, Parameter
@@ -97,6 +98,49 @@ class ConfigService:
         self.prefix = prefix
         self.load_env()
 
+    @contextmanager
+    def override(self, **settings: Any) -> Generator[None, None, None]:
+        """
+        Change settings for all calls inside the context
+
+        The previous settings are restored when the context exits, also on
+        errors. Do everything which needs the settings inside the context,
+        including ``fetch()``: it may load data (e.g. station meta data
+        with ``location=True``).
+
+        The settings are global, so the override is not local to a thread
+        or asyncio task.
+
+        Examples
+        --------
+        >>> with ms.config.override(cache_enable=False, include_model_data=False):
+        ...     df = ms.hourly("10637", start, end).fetch()
+        """
+        for key in settings:
+            if (
+                key.startswith("_")
+                or key == "prefix"
+                or not hasattr(self, key)
+                or callable(getattr(self, key))
+            ):
+                raise KeyError(f"Configuration has no key '{key}'")
+
+        missing = object()
+        previous = {key: self.__dict__.get(key, missing) for key in settings}
+
+        for key, value in settings.items():
+            setattr(self, key, value)
+
+        try:
+            yield
+        finally:
+            for key, value in previous.items():
+                if value is missing:
+                    # Fall back to the class default
+                    delattr(self, key)
+                else:
+                    setattr(self, key, value)
+
     def get_env_name(self, key: str) -> str:
         """
         Get the environment variable name for a given key
@@ -134,6 +178,9 @@ class Config(ConfigService):
 
     # General settings
     block_large_requests: bool = True  # Block requests that include too many stations
+    # Include model data (forecast and reanalysis grade) by default. Override
+    # per call with the model argument of ms.hourly() and other time series.
+    include_model_data: bool = True
 
     # Cache settings
     cache_enable: bool = True
@@ -179,7 +226,6 @@ class Config(ConfigService):
     lapse_rate_parameters = [Parameter.TEMP, Parameter.TMIN, Parameter.TMAX]
 
     # [Provider] Meteostat settings
-    include_model_data: bool = True
     hourly_endpoint: str = "https://data.meteostat.net/hourly/{year}/{station}.csv.gz"
     daily_endpoint: str = "https://data.meteostat.net/daily/{year}/{station}.csv.gz"
     monthly_endpoint: str = "https://data.meteostat.net/monthly/{station}.csv.gz"
