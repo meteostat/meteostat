@@ -96,6 +96,7 @@ class Request:
     start: Optional[datetime] = None  # Start date of the query
     end: Optional[datetime] = None  # End date of the query
     timezone: Optional[str] = None  # Time zone of the query's data
+    model: Optional[bool] = None  # Include model data (None = config setting)
 
 
 @dataclass

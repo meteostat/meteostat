@@ -26,6 +26,7 @@ def normals(
     parameters: Optional[List[Parameter]] = None,
     providers: Optional[List[Provider]] = None,
     max_missing: int = 3,
+    model: Optional[bool] = None,
 ) -> TimeSeries:
     """
     Access climate normals data.
@@ -46,6 +47,10 @@ def normals(
         List of data providers to use for the query. Defaults to the monthly provider.
     max_missing : int, optional
         Maximum number of missing values allowed in a month to calculate the mean. Defaults to 3.
+    model : bool, optional
+        Include model, forecast and reanalysis data (e.g. DWD MOSMIX, ERA5),
+        whether it comes from a provider directly or from Meteostat's
+        merged data. Defaults to ``config.include_model_data``.
 
     Returns
     -------
@@ -73,6 +78,7 @@ def normals(
         parse_year(end, True),
         parameters=parameters,
         providers=providers,
+        model=model,
     )
     df = ts.fetch(sources=True)
 

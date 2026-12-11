@@ -2,12 +2,8 @@ import functools
 from typing import Optional, Callable, ParamSpec, TypeVar
 from urllib.error import HTTPError
 
-import pandas as pd
 
-from meteostat.api.config import config
 from meteostat.core.logger import logger
-from meteostat.core.providers import provider_service
-from meteostat.enumerations import Grade
 
 T = TypeVar("T")
 P = ParamSpec("P")
@@ -56,40 +52,5 @@ def handle_exceptions(func: Callable[P, Optional[T]]) -> Callable[P, Optional[T]
                 exc_info=True,
             )
         return None
-
-    return wrapper
-
-
-def filter_model_data(func: Callable[P, Optional[T]]) -> Callable[P, Optional[T]]:
-    """
-    Decorator to filter out model/forecast data based on configuration
-    """
-
-    @functools.wraps(func)
-    def wrapper(*args: P.args, **kwargs: P.kwargs) -> Optional[T]:
-        result = func(*args, **kwargs)
-
-        if (
-            not config.include_model_data
-            and isinstance(result, pd.DataFrame)
-            and result is not None
-        ):
-            logger.debug("Filtering out model/forecast data")
-
-            excluded_providers = [
-                provider.id
-                for provider in provider_service.providers
-                if provider.grade
-                in (
-                    Grade.FORECAST,
-                    Grade.ANALYSIS,
-                )
-            ]
-
-            mask = result.index.get_level_values("source").isin(excluded_providers)
-
-            result = result[~mask]
-
-        return result
 
     return wrapper

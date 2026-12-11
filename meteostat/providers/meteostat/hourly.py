@@ -7,7 +7,7 @@ from typing import Optional
 
 import pandas as pd
 
-from meteostat.providers.meteostat.shared import filter_model_data, handle_exceptions
+from meteostat.providers.meteostat.shared import handle_exceptions
 from meteostat.typing import ProviderRequest
 from meteostat.api.config import config
 from meteostat.core.cache import cache_service
@@ -45,7 +45,6 @@ def get_df(station: str, year: int) -> Optional[pd.DataFrame]:
     return reshape_by_source(df)
 
 
-@filter_model_data
 def fetch(req: ProviderRequest) -> Optional[pd.DataFrame]:
     """
     Fetch hourly weather data from Meteostat's central data repository
