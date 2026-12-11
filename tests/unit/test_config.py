@@ -4,6 +4,11 @@ Test config module
 The code is licensed under the MIT license.
 """
 
+import asyncio
+import threading
+
+import pytest
+
 from meteostat.api.config import ConfigService
 
 
@@ -155,3 +160,106 @@ class TestConfigService:
         assert config.mylist == ["default"]
         # Valid env var should be loaded
         assert config.mystring == "valid_string"
+
+
+class OverrideConfig(ConfigService):
+    """A config to test override() on"""
+
+    myint: int = 0
+    mystr: str = "default"
+
+
+class TestConfigOverride:
+    """Test ConfigService.override()"""
+
+    def test_sets_and_restores_class_default(self):
+        config = OverrideConfig(prefix="TEST")
+        with config.override(myint=1, mystr="changed"):
+            assert config.myint == 1
+            assert config.mystr == "changed"
+        assert config.myint == 0
+        assert config.mystr == "default"
+        assert "myint" not in config.__dict__
+
+    def test_restores_previous_instance_value(self):
+        config = OverrideConfig(prefix="TEST")
+        config.myint = 5
+        with config.override(myint=1):
+            assert config.myint == 1
+        assert config.myint == 5
+
+    def test_nested(self):
+        config = OverrideConfig(prefix="TEST")
+        with config.override(myint=1):
+            with config.override(myint=2):
+                assert config.myint == 2
+            assert config.myint == 1
+        assert config.myint == 0
+
+    def test_restores_on_error(self):
+        config = OverrideConfig(prefix="TEST")
+        with pytest.raises(RuntimeError):
+            with config.override(myint=1):
+                raise RuntimeError
+        assert config.myint == 0
+
+    def test_local_to_thread(self):
+        config = OverrideConfig(prefix="TEST")
+        entered = threading.Barrier(2)
+        seen = {}
+
+        def worker(name, value):
+            with config.override(myint=value):
+                entered.wait()
+                seen[name] = config.myint
+                entered.wait()
+
+        threads = [
+            threading.Thread(target=worker, args=("a", 1)),
+            threading.Thread(target=worker, args=("b", 2)),
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        assert seen == {"a": 1, "b": 2}
+        assert config.myint == 0
+        assert "myint" not in config.__dict__
+
+    def test_local_to_asyncio_task(self):
+        config = OverrideConfig(prefix="TEST")
+
+        async def task(value):
+            with config.override(myint=value):
+                await asyncio.sleep(0)
+                return config.myint
+
+        async def main():
+            return await asyncio.gather(task(1), task(2))
+
+        assert asyncio.run(main()) == [1, 2]
+        assert config.myint == 0
+
+    def test_global_change_visible_outside_override(self):
+        config = OverrideConfig(prefix="TEST")
+        with config.override(myint=1):
+            config.mystr = "global"
+        assert config.mystr == "global"
+
+    def test_rejects_assignment_of_overridden_setting(self):
+        config = OverrideConfig(prefix="TEST")
+        with config.override(myint=1):
+            with pytest.raises(AttributeError):
+                config.myint = 5
+            assert config.myint == 1
+        assert config.myint == 0
+        assert "myint" not in config.__dict__
+
+    @pytest.mark.parametrize("key", ["unknown", "_SKIP_VALUE", "prefix", "load_env"])
+    def test_rejects_invalid_keys(self, key):
+        config = OverrideConfig(prefix="TEST")
+        with pytest.raises(KeyError):
+            with config.override(myint=1, **{key: 1}):
+                pass  # pragma: no cover
+        assert config.myint == 0
