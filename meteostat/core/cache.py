@@ -4,13 +4,26 @@ Cache Service
 The Cache Service provides utilities for caching data on the local file system.
 """
 
+from contextlib import contextmanager, suppress
 from functools import wraps
 from hashlib import md5
 import json
 import os
+import tempfile
 from os.path import exists
 from time import time
-from typing import Any, Callable, Optional, ParamSpec, Protocol, TypeVar, cast
+from typing import (
+    IO,
+    Any,
+    Callable,
+    Generator,
+    Literal,
+    Optional,
+    ParamSpec,
+    Protocol,
+    TypeVar,
+    cast,
+)
 
 import pandas as pd
 
@@ -21,6 +34,27 @@ from meteostat.core.logger import logger
 P = ParamSpec("P")
 CacheableData = pd.DataFrame | dict | list | None
 T = TypeVar("T", bound=CacheableData)
+
+
+@contextmanager
+def atomic_write(path: str, mode: str = "wb") -> Generator[IO[Any], None, None]:
+    """
+    Write a file atomically
+
+    Data is written to a temporary file in the target directory, which then
+    replaces the target. Concurrent readers see either the previous or the
+    complete new file, never a partially written one.
+    """
+    fd, tmp_path = tempfile.mkstemp(dir=os.path.dirname(path) or ".", prefix=".tmp-")
+    try:
+        encoding = None if "b" in mode else "utf-8"
+        with os.fdopen(fd, mode, encoding=encoding) as file:
+            yield file
+        os.replace(tmp_path, path)
+    except BaseException:
+        with suppress(FileNotFoundError):
+            os.remove(tmp_path)
+        raise
 
 
 class _CachedFunc(Protocol[P, T]):
@@ -45,10 +79,8 @@ class CacheService:
         """
         Persist a DataFrame in Pickle format
         """
-        if df is None:
-            pd.DataFrame().to_pickle(path)
-        else:
-            df.to_pickle(path)
+        with atomic_write(path, "wb") as file:
+            (pd.DataFrame() if df is None else df).to_pickle(file)
 
     @staticmethod
     def _read_pickle(path: str) -> Optional[pd.DataFrame]:
@@ -63,7 +95,7 @@ class CacheService:
         """
         Persist data in JSON format
         """
-        with open(path, "w", encoding="utf-8") as file:
+        with atomic_write(path, "w") as file:
             json.dump(data, file)
 
     @staticmethod
@@ -98,10 +130,7 @@ class CacheService:
         """
         Create the cache directory if it doesn't exist
         """
-        cache_dir = config.cache_directory
-
-        if not os.path.exists(cache_dir):
-            os.makedirs(cache_dir)
+        os.makedirs(config.cache_directory, exist_ok=True)
 
     @staticmethod
     def get_cache_path(uid: str, filetype: str) -> str:
@@ -136,22 +165,30 @@ class CacheService:
             for file in os.listdir(cache_dir):
                 # Get full path
                 path = os.path.join(cache_dir, file)
-                # Check if file is older than TTL
-                if now - os.path.getmtime(path) > ttl and os.path.isfile(path):
-                    # Delete file
-                    os.remove(path)
+                # Delete file if older than TTL. Another thread or process
+                # may have replaced or removed it in the meantime.
+                with suppress(FileNotFoundError):
+                    if now - os.path.getmtime(path) > ttl and os.path.isfile(path):
+                        os.remove(path)
 
     def persist(self, path: str, data: CacheableData, data_type: str) -> None:
         """
         Persist any given data under a specific path
         """
-        # Create cache directory if it doesn't exist
-        self.create_cache_dir()
-        # Save data locally
-        if data_type == "json" and isinstance(data, (dict, list)):
-            self._write_json(path, data)
-        elif data_type == "pickle" and (isinstance(data, pd.DataFrame) or data is None):
-            self._write_pickle(path, data)
+        try:
+            # Create cache directory if it doesn't exist
+            self.create_cache_dir()
+            # Save data locally
+            if data_type == "json" and isinstance(data, (dict, list)):
+                self._write_json(path, data)
+            elif data_type == "pickle" and (
+                isinstance(data, pd.DataFrame) or data is None
+            ):
+                self._write_pickle(path, data)
+        except OSError:
+            # E.g. disk full, or the file is locked by a reader on Windows.
+            # Not caching is better than failing the call.
+            logger.warning("Could not write cache file %s", path, exc_info=True)
 
     def fetch(self, path: str, data_type: str) -> CacheableData:
         """
@@ -160,6 +197,24 @@ class CacheService:
         if data_type == "json":
             return self._read_json(path)
         return self._read_pickle(path)
+
+    def _read_cached(
+        self, path: str, ttl: int, data_format: str
+    ) -> CacheableData | Literal[False]:
+        """
+        Read a cached file if it exists and isn't stale (False otherwise)
+
+        A missing or unreadable file (e.g. removed by a concurrent purge or left
+        incomplete by a crashed process) is treated as a cache miss.
+        """
+        if ttl <= 0:
+            return False
+        try:
+            if exists(path) and not self.is_stale(path, ttl):
+                return self.fetch(path, data_format)
+        except Exception:  # pylint: disable=broad-exception-caught
+            logger.debug("Could not read cache file %s", path, exc_info=True)
+        return False
 
     def from_func(
         self,
@@ -174,11 +229,7 @@ class CacheService:
         """
         uid = self._func_to_uid(func, args, kwargs)  # Get UID for function call
         path = self.get_cache_path(uid, data_format)  # Get the local cache path
-        result = (
-            self.fetch(path, data_format)
-            if ttl > 0 and exists(path) and not self.is_stale(path, ttl)
-            else False
-        )
+        result = self._read_cached(path, ttl, data_format)
 
         cache_status = "is" if isinstance(result, pd.DataFrame) or result else "is not"
         logger.debug(

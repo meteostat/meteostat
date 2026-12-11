@@ -15,7 +15,7 @@ import pandas as pd
 from requests import Response
 from meteostat.api.inventory import Inventory
 from meteostat.api.point import Point
-from meteostat.core.cache import cache_service
+from meteostat.core.cache import atomic_write, cache_service
 from meteostat.api.config import config
 from meteostat.core.logger import logger
 from meteostat.core.network import network_service
@@ -81,7 +81,7 @@ class Stations:
         # Create cache directory if it doesn't exist
         cache_service.create_cache_dir()
 
-        with open(filepath, "wb") as file:
+        with atomic_write(filepath, "wb") as file:
             for chunk in response.iter_content(chunk_size=8192):
                 file.write(chunk)
 
