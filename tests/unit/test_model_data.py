@@ -92,6 +92,42 @@ class TestModelArgument:
         ms.normals(Station(id="10637"), model=False)
         assert monthly.call_args.kwargs["model"] is False
 
+    @pytest.mark.parametrize(
+        "func, provider, nested",
+        [
+            (
+                ms.daily,
+                Provider.DAILY_DERIVED,
+                "meteostat.providers.meteostat.daily_derived.hourly",
+            ),
+            (
+                ms.monthly,
+                Provider.MONTHLY_DERIVED,
+                "meteostat.providers.meteostat.monthly_derived.daily",
+            ),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "model, config_value, expected",
+        [(False, True, False), (True, False, True), (None, False, False)],
+    )
+    def test_derived_providers_pass_model(
+        self, mocker, func, provider, nested, model, config_value, expected
+    ):
+        nested_call = mocker.patch(
+            nested, return_value=mocker.MagicMock(fetch=lambda **_: None)
+        )
+        with ms.config.override(include_model_data=config_value):
+            func(
+                Station(id="10637", country="DE", timezone="Europe/Berlin"),
+                datetime(2024, 1, 1),
+                datetime(2024, 1, 31),
+                parameters=[ms.Parameter.TEMP],
+                providers=[provider],
+                model=model,
+            ).fetch()
+        assert nested_call.call_args.kwargs["model"] is expected
+
 
 class TestIsModelSource:
     """Test ProviderService.is_model_source()"""

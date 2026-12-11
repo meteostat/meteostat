@@ -74,6 +74,7 @@ def fetch(req: ProviderRequest) -> Optional[pd.DataFrame]:
         parse_month(req.end, is_end=True),
         parameters=source_cols,
         providers=[Provider.DAILY],
+        model=req.model,
     )
 
     df_daily = ts_daily.fetch(fill=True, sources=True)

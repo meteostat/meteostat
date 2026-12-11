@@ -213,6 +213,7 @@ class ProviderService:
             start=req.start or _as_datetime(provider.start),
             end=req.end or _as_datetime(provider.end) or datetime.now(),
             parameters=req.parameters,
+            model=req.model,
         )
 
         module = import_module(provider.module)

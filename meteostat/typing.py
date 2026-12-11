@@ -109,3 +109,4 @@ class ProviderRequest:
     parameters: List[Parameter]  # List of meteorological parameters to query
     start: Optional[datetime]  # Start date of the query
     end: Optional[datetime]  # End date of the query
+    model: Optional[bool] = None  # Include model data (None = config setting)

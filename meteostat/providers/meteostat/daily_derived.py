@@ -78,6 +78,7 @@ def fetch(req: ProviderRequest) -> Optional[pd.DataFrame]:
         parameters=source_cols,
         providers=[Provider.HOURLY],
         timezone=req.station.timezone,
+        model=req.model,
     )
 
     df_hourly = ts_hourly.fetch(fill=True, sources=True)
