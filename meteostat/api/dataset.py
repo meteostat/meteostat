@@ -30,12 +30,6 @@ class Dataset:
         """
         return len(self._df) if self._df is not None else 0
 
-    def __str__(self) -> str:
-        """
-        Return a stringified version of the DataFrame
-        """
-        return self._df.__str__() if self._df is not None else "Empty dataset"
-
     @property
     def parameters(self) -> List[Parameter]:
         """
