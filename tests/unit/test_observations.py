@@ -637,20 +637,34 @@ class TestObservationsMemory:
 
     def test_reloads_after_ttl(self, mock_get):
         with patch.object(file_provider.time, "monotonic", return_value=1000.0):
-            file_provider.get_df(config.observations_endpoint)
+            file_provider.get_df(config.observations_endpoint, reuse=True)
         with patch.object(
             file_provider.time,
             "monotonic",
             return_value=1000.0 + config.observations_ttl,
         ):
-            file_provider.get_df(config.observations_endpoint)
+            file_provider.get_df(config.observations_endpoint, reuse=True)
 
         assert mock_get.call_count == 2
 
     def test_fetch_all_stations_returns_copy(self, mock_get):
         req = ObservationsRequest()
-        df = _df(file_provider.fetch(req))
+        df = _df(file_provider.fetch(req, reuse=True))
         df["temp"] = 0.0
 
-        shared = file_provider.get_df(config.observations_endpoint)
+        shared = file_provider.get_df(config.observations_endpoint, reuse=True)
         assert (shared["temp"] != 0.0).any()
+
+    def test_observations_respect_disabled_cache(self, mock_get):
+        # The disable_cache fixture turns the cache off
+        ms.observations().fetch()
+        ms.observations().fetch()
+
+        assert mock_get.call_count == 2
+
+    def test_observations_reuse_copy_with_cache(self, mock_get, tmp_path):
+        with config.override(cache_enable=True, cache_directory=str(tmp_path)):
+            ms.observations().fetch()
+            ms.observations().fetch()
+
+        assert mock_get.call_count == 1

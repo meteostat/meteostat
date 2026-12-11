@@ -40,17 +40,21 @@ def load_df(url: str) -> pd.DataFrame:
     return df.set_index(INDEX).sort_index()
 
 
-def get_df(url: str) -> pd.DataFrame:
+def get_df(url: str, reuse: bool = False) -> pd.DataFrame:
     """
     Get the observations DataFrame, loading the file at most once per
     ``config.observations_ttl`` seconds and process
 
-    The file covers all stations, and the hourly provider asks for it once per
-    station. The in-memory copy also works if the disk cache is disabled, so a
-    request for many stations downloads the file only once.
+    The in-memory copy is skipped if the cache is disabled, unless ``reuse``
+    is set. The hourly provider sets it: the file covers all stations and it
+    asks for it once per station, so a request for many stations downloads
+    the file only once.
 
     Treat the result as read-only: it is shared between calls.
     """
+    if not (reuse or config.cache_enable):
+        return load_df(url)
+
     entry = _memory.get(url)
     if entry is not None and time.monotonic() - entry[0] < config.observations_ttl:
         return entry[1]
@@ -68,11 +72,14 @@ def clear_memory() -> None:
     _memory.clear()
 
 
-def fetch(req: ObservationsRequest) -> Optional[pd.DataFrame]:
+def fetch(req: ObservationsRequest, reuse: bool = False) -> Optional[pd.DataFrame]:
     """
     Fetch real-time observations of all or selected stations
+
+    Set ``reuse`` to use the in-memory copy of the file even if the cache is
+    disabled (see ``get_df()``).
     """
-    df = get_df(config.observations_endpoint)
+    df = get_df(config.observations_endpoint, reuse)
     filtered = filter_index(df, "station", req.station)
 
     # Never hand out the shared in-memory DataFrame itself

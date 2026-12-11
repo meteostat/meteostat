@@ -95,7 +95,7 @@ def get_recent(station: str, df: Optional[pd.DataFrame]) -> Optional[pd.DataFram
     """
     try:
         # Raw values are fine: the hourly data is validated later on
-        raw = observations.fetch(ObservationsRequest(station=[station]))
+        raw = observations.fetch(ObservationsRequest(station=[station]), reuse=True)
     except Exception:
         logger.warning(
             'Could not load real-time observations for station "%s"',
