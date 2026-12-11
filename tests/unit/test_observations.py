@@ -20,7 +20,7 @@ from meteostat.api.config import config
 from meteostat.providers.meteostat import hourly as hourly_provider
 from meteostat.providers.meteostat import observations as file_provider
 from meteostat.providers.noaa import metar_cycle
-from meteostat.typing import ProviderRequest
+from meteostat.typing import ObservationsRequest, ProviderRequest
 from meteostat.utils.data import observations_to_hourly
 
 ROWS = [
@@ -60,7 +60,9 @@ def _response(status: int, content: bytes = b"") -> MagicMock:
 def disable_cache():
     original = config.cache_enable
     config.cache_enable = False
+    file_provider.clear_memory()
     yield
+    file_provider.clear_memory()
     config.cache_enable = original
 
 
@@ -550,3 +552,105 @@ class TestHourlyProvider:
             hourly_provider.fetch(req)
 
         observations.assert_not_called()
+
+    def test_fetch_skips_observations_if_regular_data_covers_request(self):
+        df = _csv_df([("2026-12-09 23:00", "dwd_hourly", 1.0)])
+        req = ProviderRequest(
+            station=ms.Station(id="10637"),
+            parameters=[ms.Parameter.TEMP],
+            start=datetime(2026, 12, 9),
+            end=datetime(2026, 12, 9, 23),
+        )
+
+        with (
+            patch.object(hourly_provider, "get_df", return_value=df),
+            patch.object(hourly_provider, "datetime", wraps=datetime) as dt,
+            patch.object(hourly_provider, "observations") as observations,
+        ):
+            dt.now.return_value = datetime(2026, 12, 10, 12)
+            hourly_provider.fetch(req)
+
+        observations.assert_not_called()
+
+    def test_fetch_skips_observations_if_disabled(self):
+        req = ProviderRequest(
+            station=ms.Station(id="10637"),
+            parameters=[ms.Parameter.TEMP],
+            start=datetime(2026, 12, 9),
+            end=datetime(2026, 12, 9, 23),
+        )
+
+        with (
+            config.override(hourly_observations=False),
+            patch.object(hourly_provider, "get_df", return_value=None),
+            patch.object(hourly_provider, "datetime", wraps=datetime) as dt,
+            patch.object(hourly_provider, "observations") as observations,
+        ):
+            dt.now.return_value = datetime(2026, 12, 9, 21)
+            hourly_provider.fetch(req)
+
+        observations.assert_not_called()
+
+
+class TestNeedsRecent:
+    """Test when the hourly provider asks for real-time observations"""
+
+    NOW = datetime(2026, 12, 10, 12)
+
+    def _needs(self, end: datetime, df: Optional[pd.DataFrame]) -> bool:
+        with patch.object(hourly_provider, "datetime", wraps=datetime) as dt:
+            dt.now.return_value = self.NOW
+            return hourly_provider.needs_recent(end, df)
+
+    def test_outside_window(self):
+        assert not self._needs(datetime(2026, 12, 6), None)
+
+    def test_without_regular_data(self):
+        assert self._needs(datetime(2026, 12, 10, 23), None)
+
+    def test_ends_after_regular_data(self):
+        df = _csv_df([("2026-12-10 08:00", "dwd_hourly", 1.0)])
+        assert self._needs(datetime(2026, 12, 10, 23), df)
+
+    def test_covered_by_regular_data(self):
+        df = _csv_df([("2026-12-10 08:00", "dwd_hourly", 1.0)])
+        assert not self._needs(datetime(2026, 12, 10, 8), df)
+
+    def test_model_data_does_not_count(self):
+        df = _csv_df(
+            [
+                ("2026-12-10 08:00", "dwd_hourly", 1.0),
+                ("2026-12-10 23:00", "dwd_mosmix", 2.0),
+            ]
+        )
+        assert self._needs(datetime(2026, 12, 10, 23), df)
+
+
+class TestObservationsMemory:
+    """Test the in-memory copy of the observations file"""
+
+    def test_downloads_once_for_many_stations(self, mock_get):
+        for station in ["10637", "10635", "10637"]:
+            hourly_provider.get_recent(station, None)
+
+        assert mock_get.call_count == 1
+
+    def test_reloads_after_ttl(self, mock_get):
+        with patch.object(file_provider.time, "monotonic", return_value=1000.0):
+            file_provider.get_df(config.observations_endpoint)
+        with patch.object(
+            file_provider.time,
+            "monotonic",
+            return_value=1000.0 + config.observations_ttl,
+        ):
+            file_provider.get_df(config.observations_endpoint)
+
+        assert mock_get.call_count == 2
+
+    def test_fetch_all_stations_returns_copy(self, mock_get):
+        req = ObservationsRequest()
+        df = _df(file_provider.fetch(req))
+        df["temp"] = 0.0
+
+        shared = file_provider.get_df(config.observations_endpoint)
+        assert (shared["temp"] != 0.0).any()

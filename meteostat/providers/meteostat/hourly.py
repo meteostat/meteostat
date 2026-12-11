@@ -28,6 +28,30 @@ ENDPOINT = config.hourly_endpoint
 OBSERVATIONS_WINDOW = timedelta(days=3)
 
 
+def needs_recent(end: datetime, df: Optional[pd.DataFrame]) -> bool:
+    """
+    Check if real-time observations could add hours to the regular data
+
+    That's the case if the request ends within the observations window and
+    after the last observed (not modelled) hour in the regular data.
+    """
+    if not config.hourly_observations:
+        return False
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    if end < now - OBSERVATIONS_WINDOW:
+        return False
+
+    if df is None or df.empty:
+        return True
+
+    sources = df.index.get_level_values("source")
+    is_model = sources.map(provider_service.is_model_source).to_numpy(dtype=bool)
+    observed = df.index.get_level_values("time")[~is_model]
+
+    return observed.empty or end > observed.max()
+
+
 def get_ttl(_station: str, year: int) -> int:
     """
     Get TTL based on year
@@ -102,8 +126,7 @@ def fetch(req: ProviderRequest) -> Optional[pd.DataFrame]:
     df = safe_concat(df_yearly)
 
     # Fill the most recent hours with real-time observations
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    if req.end >= now - OBSERVATIONS_WINDOW:
+    if needs_recent(req.end, df):
         df = safe_concat([df, get_recent(req.station.id, df)])
 
     return df

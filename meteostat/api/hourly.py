@@ -64,6 +64,14 @@ def hourly(
         whether it comes from a provider directly or from Meteostat's
         merged data. Defaults to ``config.include_model_data``.
 
+    Notes
+    -----
+    The default provider fills the hours after the end of Meteostat's regular
+    hourly data with real-time observations. If a request ends within the
+    last three days, after the regular data, this downloads the observations
+    file of all stations (a few MB) once per ``config.observations_ttl``
+    seconds. Disable it with ``config.hourly_observations = False``.
+
     Returns
     -------
     TimeSeries

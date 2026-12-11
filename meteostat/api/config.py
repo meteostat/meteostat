@@ -214,6 +214,10 @@ class Config(ConfigService):
     # Real-time observations settings
     observations_endpoint: str = "https://data.meteostat.net/observations.parquet"
     observations_ttl: int = 60 * 10  # The file is regenerated every few minutes
+    # Fill the latest hours of Meteostat's hourly data (Provider.HOURLY) with
+    # real-time observations. Needs the observations file, which covers all
+    # stations (a few MB), if the regular hourly data ends before the request.
+    hourly_observations: bool = True
 
     # [Provider] METAR cycle settings
     metar_cycle_endpoint: str = (
