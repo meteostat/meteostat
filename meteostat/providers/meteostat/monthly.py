@@ -8,7 +8,7 @@ import pandas as pd
 
 from meteostat.api.config import config
 from meteostat.enumerations import TTL
-from meteostat.providers.meteostat.shared import handle_exceptions
+from meteostat.providers.meteostat.shared import handle_exceptions, read_csv_gz
 from meteostat.typing import ProviderRequest
 from meteostat.core.cache import cache_service
 from meteostat.utils.data import reshape_by_source
@@ -24,7 +24,7 @@ def get_df(station: str) -> Optional[pd.DataFrame]:
     """
     file_url = ENDPOINT.format(station=station)
 
-    df = pd.read_csv(file_url, sep=",", compression="gzip")
+    df = read_csv_gz(file_url)
 
     time_cols = df.columns[0:2]
     df["date"] = (

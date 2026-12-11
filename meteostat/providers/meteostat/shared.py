@@ -1,9 +1,12 @@
 import functools
+from io import BytesIO
 from typing import Optional, Callable, ParamSpec, TypeVar
-from urllib.error import HTTPError
 
+import pandas as pd
+from requests import HTTPError
 
 from meteostat.core.logger import logger
+from meteostat.core.network import network_service
 
 T = TypeVar("T")
 P = ParamSpec("P")
@@ -36,7 +39,9 @@ def handle_exceptions(func: Callable[P, Optional[T]]) -> Callable[P, Optional[T]
         try:
             return func(*args, **kwargs)
         except HTTPError as error:
-            status_code = error.code
+            status_code = (
+                error.response.status_code if error.response is not None else None
+            )
             if status_code == 404:
                 logger.info(
                     f"Data file for {_get_station_year_info(args)} was not found"
@@ -54,3 +59,17 @@ def handle_exceptions(func: Callable[P, Optional[T]]) -> Callable[P, Optional[T]
         return None
 
     return wrapper
+
+
+def read_csv_gz(url: str) -> pd.DataFrame:
+    """
+    Download a gzipped CSV file through the network service and parse it
+
+    Unlike ``pd.read_csv(url)``, the request uses the Meteostat
+    configuration (User-Agent, proxies, timeout and retries).
+    Raises ``requests.HTTPError`` on HTTP errors.
+    """
+    response = network_service.get(url)
+    response.raise_for_status()
+
+    return pd.read_csv(BytesIO(response.content), sep=",", compression="gzip")
