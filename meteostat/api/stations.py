@@ -213,6 +213,23 @@ class Stations:
         params: Optional[tuple | dict] = None,
     ) -> pd.DataFrame:
         """
+        Execute a SQL query against the stations database and return the
+        result as a DataFrame
+
+        .. deprecated::
+            Will be removed in Meteostat 3. Use ``ms.stations()`` and filter
+            the DataFrame with pandas instead.
+        """
+        _deprecated("query", "ms.stations()")
+        return self._query(sql, index_col=index_col, params=params)
+
+    def _query(
+        self,
+        sql: str,
+        index_col: Optional[str | list] = None,
+        params: Optional[tuple | dict] = None,
+    ) -> pd.DataFrame:
+        """
         Execute a SQL query and return the result as a DataFrame
         """
         conn = self.connect()
@@ -231,7 +248,7 @@ class Stations:
             Will be removed in Meteostat 3. Use ``ms.station()`` instead.
         """
         _deprecated("meta", "ms.station()")
-        result = self.query(
+        result = self._query(
             """
             SELECT 
                 `stations`.*,
@@ -250,7 +267,7 @@ class Stations:
 
         meta = result.to_dict("records")[0]
 
-        identifiers = self.query(
+        identifiers = self._query(
             "SELECT `key`, `value` FROM `identifiers` WHERE `station` LIKE ?",
             params=(station,),
         ).to_dict("records")
@@ -291,7 +308,7 @@ class Stations:
             # Add the providers to the params
             params += tuple(providers)
 
-        df = self.query(
+        df = self._query(
             query, index_col=["station", "provider", "parameter"], params=params
         )
 
@@ -307,7 +324,7 @@ class Stations:
             Will be removed in Meteostat 3. Use ``ms.nearby()`` instead.
         """
         _deprecated("nearby", "ms.nearby()")
-        return self.query(
+        return self._query(
             """
             SELECT
                 `id`,

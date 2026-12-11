@@ -65,5 +65,6 @@ def test_stations_inventory(mock_stations_database):
 
 
 def test_stations_query(mock_stations_database):
-    df = stations.query("SELECT id FROM stations WHERE country = 'US'")
+    with pytest.warns(DeprecationWarning, match=r"ms\.stations\(\)"):
+        df = stations.query("SELECT id FROM stations WHERE country = 'US'")
     assert len(df) == 2701

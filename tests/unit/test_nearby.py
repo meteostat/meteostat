@@ -185,16 +185,30 @@ class TestStationsList:
 
 
 class TestDeprecations:
-    """Stations.meta() and Stations.nearby() are deprecated for Meteostat 3"""
+    """Stations.meta(), Stations.nearby() and Stations.query() are deprecated for Meteostat 3"""
 
     def test_meta_warns(self):
         stations = Stations()
-        with patch.object(stations, "query", return_value=pd.DataFrame()):
+        with patch.object(stations, "_query", return_value=pd.DataFrame()):
             with pytest.warns(DeprecationWarning, match=r"ms\.station\(\)"):
                 stations.meta("10637")
 
     def test_nearby_warns(self):
         stations = Stations()
-        with patch.object(stations, "query", return_value=pd.DataFrame()):
+        with patch.object(stations, "_query", return_value=pd.DataFrame()):
             with pytest.warns(DeprecationWarning, match=r"ms\.nearby\(\)"):
                 stations.nearby(FRANKFURT)
+
+    def test_query_warns(self):
+        stations = Stations()
+        with patch.object(stations, "_query", return_value=pd.DataFrame()):
+            with pytest.warns(DeprecationWarning, match=r"ms\.stations\(\)"):
+                stations.query("SELECT id FROM stations")
+
+    def test_deprecated_methods_warn_once(self):
+        """meta() runs SQL internally but must not also warn about query()"""
+        stations = Stations()
+        with patch.object(stations, "_query", return_value=pd.DataFrame()):
+            with pytest.warns(DeprecationWarning) as record:
+                stations.meta("10637")
+        assert len(record) == 1
