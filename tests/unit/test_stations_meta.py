@@ -7,11 +7,13 @@ The code is licensed under the MIT license.
 from unittest.mock import patch
 
 import pandas as pd
+import pytest
 
 from meteostat.api.stations import Stations
 from meteostat.typing import Station
 
 
+@pytest.mark.filterwarnings("ignore::DeprecationWarning")
 class TestStationsMeta:
     """Test Stations.meta() method for handling non-existent stations"""
 
@@ -19,7 +21,7 @@ class TestStationsMeta:
         """meta() should return None for a non-existent station ID"""
         stations = Stations()
 
-        with patch.object(stations, "query", return_value=pd.DataFrame()):
+        with patch.object(stations, "_query", return_value=pd.DataFrame()):
             result = stations.meta("NONEXISTENT_STATION_12345")
             assert result is None
 
@@ -27,7 +29,7 @@ class TestStationsMeta:
         """meta("") should return None, not raise IndexError"""
         stations = Stations()
 
-        with patch.object(stations, "query", return_value=pd.DataFrame()):
+        with patch.object(stations, "_query", return_value=pd.DataFrame()):
             result = stations.meta("")
             assert result is None
 
@@ -35,7 +37,7 @@ class TestStationsMeta:
         """User typo in station ID should return None"""
         stations = Stations()
 
-        with patch.object(stations, "query", return_value=pd.DataFrame()):
+        with patch.object(stations, "_query", return_value=pd.DataFrame()):
             result = stations.meta("99999")
             assert result is None
 
@@ -55,7 +57,7 @@ class TestStationsMeta:
 
         with patch.object(
             stations,
-            "query",
+            "_query",
             side_effect=[
                 station_df,
                 pd.DataFrame({"key": [], "value": []}),
