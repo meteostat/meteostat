@@ -16,6 +16,7 @@ from meteostat.core.logger import logger
 from meteostat.enumerations import Grade, Granularity, Priority, Provider
 from meteostat.providers.index import DEFAULT_PROVIDERS
 from meteostat.typing import (
+    ObservationsRequest,
     ProviderRequest,
     ProviderSpec,
     Station,
@@ -72,6 +73,7 @@ class ProviderService:
             Granularity.DAILY: 100,
             Granularity.MONTHLY: 200,
             Granularity.NORMALS: 300,
+            Granularity.OBSERVATIONS: 0,
         }
 
         provider = self.get_provider(provider_id)
@@ -219,6 +221,25 @@ class ProviderService:
         df = module.fetch(query)
 
         return df
+
+    def fetch_observations(
+        self, provider_id: Provider | str, req: ObservationsRequest
+    ) -> Optional[pd.DataFrame]:
+        """
+        Fetch raw real-time observations from a given provider
+        """
+        provider = self.get_provider(provider_id)
+
+        if provider is None or provider.granularity is not Granularity.OBSERVATIONS:
+            logger.error("Provider '%s' does not support observations", provider_id)
+            return None
+
+        if not provider.module:
+            logger.info("Skipping provider '%s' as it has no fetch module", provider_id)
+            return None
+
+        module = import_module(provider.module)
+        return module.fetch(req)
 
 
 provider_service = ProviderService(providers=DEFAULT_PROVIDERS)

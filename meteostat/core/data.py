@@ -16,8 +16,8 @@ from meteostat.core.logger import logger
 from meteostat.core.parameters import parameter_service
 from meteostat.core.providers import provider_service
 from meteostat.core.schema import schema_service
-from meteostat.enumerations import Parameter, Provider
-from meteostat.typing import Station, Request
+from meteostat.enumerations import Granularity, Parameter, Provider
+from meteostat.typing import ObservationsRequest, Station, Request
 from meteostat.utils.data import safe_concat, stations_to_df
 from meteostat.utils.guards import request_size_guard
 
@@ -207,6 +207,69 @@ class DataService:
 
         # Return time series
         return ts
+
+    @staticmethod
+    def _fetch_observations_provider(
+        provider: Provider, req: ObservationsRequest
+    ) -> Optional[pd.DataFrame]:
+        """
+        Fetch raw observations from a single provider
+        """
+        try:
+            df = provider_service.fetch_observations(provider, req)
+        except Exception:
+            logger.error(
+                'Could not fetch observations from provider "%s"',
+                provider,
+                exc_info=True,
+            )
+            return None
+
+        return df if df is not None and not df.empty else None
+
+    def fetch_observations(self, req: ObservationsRequest) -> Optional[pd.DataFrame]:
+        """
+        Load raw real-time observations from different providers
+
+        If several providers return the same report (station, time and
+        source), the first provider's report is used.
+        """
+        frames = [
+            self._fetch_observations_provider(provider, req)
+            for provider in req.providers
+        ]
+        df = safe_concat(frames)
+
+        if df is None:
+            return None
+
+        df = df[~df.index.duplicated(keep="first")]
+
+        if req.parameters is None:
+            # Keep all known parameters (in the order of the parameter specs).
+            # Observations share the parameter specs of hourly data.
+            parameters = [
+                spec.id
+                for spec in parameter_service.parameters
+                if spec.granularity is Granularity.HOURLY and spec.id in df.columns
+            ]
+        else:
+            # Keep the requested parameters, like time series. Requested
+            # parameters without data are all-NaN.
+            parameters = parameter_service.filter_parameters(
+                Granularity.HOURLY, req.parameters
+            )
+            if not parameters:
+                return None
+            df = schema_service.fill(df.copy(), parameters)
+
+            # Drop reports without a value for any requested parameter, so
+            # their sources don't show up in the attribution
+            df = df[df[parameters].notna().any(axis=1)]
+            if df.empty:
+                return None
+
+        return df[parameters].astype("float64").sort_index()
 
 
 data_service = DataService()

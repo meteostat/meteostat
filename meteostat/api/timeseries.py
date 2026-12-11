@@ -6,26 +6,27 @@ A class to handle meteorological time series data.
 
 from copy import copy
 from datetime import datetime
-from itertools import chain
 from math import floor
 from statistics import mean
-from typing import List, Optional
+from typing import Optional
 
 import pandas as pd
 
+from meteostat.api.dataset import Dataset
 from meteostat.core.parameters import parameter_service
 from meteostat.core.validator import Validator
-from meteostat.core.providers import provider_service
 from meteostat.core.schema import schema_service
 from meteostat.enumerations import Parameter, Granularity, UnitSystem
-from meteostat.typing import License
 from meteostat.utils.data import fill_df, localize, squash_df
 
 
-class TimeSeries:
+class TimeSeries(Dataset):
     """
     TimeSeries class which provides features which are
     used across all granularities
+
+    The data is loaded when the object is created (e.g. by ``ms.hourly()``).
+    ``fetch()`` returns it as a DataFrame without sending new requests.
     """
 
     granularity: Granularity
@@ -33,9 +34,6 @@ class TimeSeries:
     start: Optional[datetime] = None
     end: Optional[datetime] = None
     timezone: Optional[str] = None
-
-    _df: Optional[pd.DataFrame] = None
-    _multi_station: bool = False
 
     def __init__(
         self,
@@ -64,12 +62,6 @@ class TimeSeries:
             if self.end is None:
                 self.end = df.index.get_level_values("time").max()
 
-    def __len__(self) -> int:
-        """
-        Return number of rows in DataFrame
-        """
-        return len(self._df) if self._df is not None else 0
-
     def __str__(self) -> str:
         """
         Return a stringified version of the DataFrame
@@ -91,13 +83,6 @@ class TimeSeries:
             if self.granularity is Granularity.DAILY
             else floor(diff.total_seconds() / 3600) + 1
         ) * len(self.stations)
-
-    @property
-    def parameters(self) -> List[Parameter]:
-        """
-        Get parameters
-        """
-        return self._df.columns.to_list() if self._df is not None else []
 
     @property
     def freq(self) -> Optional[str]:
@@ -124,67 +109,6 @@ class TimeSeries:
 
         return None
 
-    @property
-    def empty(self) -> bool:
-        """
-        Is the time series empty?
-        """
-        return True if self._df is None else self._df.empty
-
-    @property
-    def providers(self) -> List[str]:
-        """
-        Get included providers
-        """
-        if self._df is None:
-            return []
-        providers: List[str] = (
-            self._df.index.get_level_values("source").unique().to_list()
-        )
-        return list(
-            set(chain.from_iterable([provider.split(" ") for provider in providers]))
-        )
-
-    @property
-    def licenses(self) -> List[License]:
-        """
-        Get licenses
-        """
-        providers = [
-            provider
-            for provider_id in self.providers
-            if (provider := provider_service.get_provider(provider_id)) is not None
-        ]
-
-        return [
-            provider.license for provider in providers if provider.license is not None
-        ]
-
-    @property
-    def attribution(self) -> str:
-        """
-        Attribution string
-        """
-        attributions = [
-            "Meteostat",
-            *set(
-                [
-                    license.attribution
-                    for license in self.licenses
-                    if license.attribution
-                ]
-            ),
-        ]
-
-        return ", ".join(attributions)
-
-    @property
-    def commercial(self) -> bool:
-        """
-        Is commercial use allowed?
-        """
-        return all(license.commercial for license in self.licenses)
-
     def fetch(
         self,
         squash: bool = True,
@@ -197,6 +121,10 @@ class TimeSeries:
     ) -> Optional[pd.DataFrame]:
         """
         Fetch the time series data as a DataFrame.
+
+        Returns the data loaded when the time series was created, shaped
+        by the options below. No new requests are sent, so ``fetch()`` can
+        be called repeatedly with different options.
 
         Parameters
         ----------

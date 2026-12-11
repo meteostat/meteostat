@@ -247,3 +247,51 @@ def order_source_columns(columns: pd.Index) -> List[str]:
             ordered_columns.append(f"{col}_source")
 
     return ordered_columns
+
+
+def squash_latest(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Reduce raw observations to the latest value of each parameter per station
+
+    For each parameter, the most recent hour with a value is used. Each
+    observation is assigned to the next full hour (e.g. 08:50 to 09:00,
+    09:00 to 09:00). If several
+    sources reported a value in that hour, the source with the highest
+    priority wins. Among readings of that source, the latest one is used.
+
+    Returns the raw rows (station, time, source) which hold at least one
+    latest value. All other values in these rows are missing.
+    """
+    parameters = list(df.columns)
+
+    # One row per non-missing value
+    long = (
+        df.melt(var_name="parameter", ignore_index=False)
+        .dropna(subset=["value"])
+        .reset_index()
+    )
+
+    if long.empty:
+        return df.iloc[0:0]
+
+    priorities = {
+        source: provider_service.get_source_priority(source)
+        for source in long["source"].unique()
+    }
+    long["hour"] = long["time"].dt.ceil("h")
+    long["priority"] = long["source"].map(priorities)
+
+    latest = long.sort_values(
+        ["hour", "priority", "time"], ascending=False
+    ).drop_duplicates(["station", "parameter"])
+
+    result = latest.pivot(
+        index=["station", "time", "source"], columns="parameter", values="value"
+    )
+    result.columns.name = None
+
+    return (
+        result.reindex(columns=[p for p in parameters if p in result.columns])
+        .astype("float64")
+        .sort_index()
+    )

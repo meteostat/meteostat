@@ -33,6 +33,55 @@ PROVIDER_HOURLY = ProviderSpec(
     module="meteostat.providers.meteostat.hourly",
 )
 
+PROVIDER_OBSERVATIONS = ProviderSpec(
+    id=Provider.OBSERVATIONS,
+    name="Meteostat Real-Time Observations",
+    granularity=Granularity.OBSERVATIONS,
+    priority=Priority.NONE,
+    grade=None,
+    license=None,
+    parameters=[
+        Parameter.TEMP,
+        Parameter.RHUM,
+        Parameter.PRCP,
+        Parameter.SNWD,
+        Parameter.WDIR,
+        Parameter.WSPD,
+        Parameter.WPGT,
+        Parameter.PRES,
+        Parameter.TSUN,
+        Parameter.CLDC,
+        Parameter.COCO,
+    ],
+    start=date.today() - timedelta(days=3),
+    module="meteostat.providers.meteostat.observations",
+)
+
+PROVIDER_METAR_CYCLE = ProviderSpec(
+    id=Provider.METAR_CYCLE,
+    name="METAR Cycles",
+    granularity=Granularity.OBSERVATIONS,
+    priority=Priority.NONE,
+    grade=Grade.OBSERVATION,
+    license=License(
+        commercial=True,
+    ),
+    parameters=[
+        Parameter.TEMP,
+        Parameter.RHUM,
+        Parameter.PRCP,
+        Parameter.SNWD,
+        Parameter.WDIR,
+        Parameter.WSPD,
+        Parameter.WPGT,
+        Parameter.PRES,
+        Parameter.CLDC,
+        Parameter.COCO,
+    ],
+    start=date.today() - timedelta(days=1),
+    module="meteostat.providers.noaa.metar_cycle",
+)
+
 PROVIDER_DAILY = ProviderSpec(
     id=Provider.DAILY,
     name="Meteostat Daily",
@@ -638,6 +687,8 @@ PROVIDER_REANALYSIS = ProviderSpec(
 
 DEFAULT_PROVIDERS = [
     PROVIDER_HOURLY,
+    PROVIDER_OBSERVATIONS,
+    PROVIDER_METAR_CYCLE,
     PROVIDER_DAILY,
     PROVIDER_DAILY_DERIVED,
     PROVIDER_MONTHLY,

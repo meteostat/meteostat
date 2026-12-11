@@ -10,7 +10,7 @@ import pandas as pd
 
 from meteostat.core.providers import ProviderService
 from meteostat.enumerations import Granularity, Grade, Parameter, Priority, Provider
-from meteostat.typing import ProviderSpec, Request, Station
+from meteostat.typing import ObservationsRequest, ProviderSpec, Request, Station
 
 
 def _make_station() -> Station:
@@ -72,3 +72,27 @@ class TestFetchData:
 
         assert isinstance(df, pd.DataFrame)
         assert not df.empty
+
+
+class TestFetchObservations:
+    """Test fetch_observations() guards"""
+
+    def test_returns_none_for_non_observation_provider(self):
+        service = ProviderService(providers=[])
+
+        assert service.fetch_observations("unknown", ObservationsRequest()) is None
+
+    def test_returns_none_for_provider_without_module(self):
+        provider = ProviderSpec(
+            id="realtime",
+            name="Metadata-only provider",
+            granularity=Granularity.OBSERVATIONS,
+            priority=Priority.LOWEST,
+            grade=Grade.OBSERVATION,
+            license=None,
+            parameters=[Parameter.TEMP],
+            start=date(2026, 1, 1),
+        )
+        service = ProviderService(providers=[provider])
+
+        assert service.fetch_observations("realtime", ObservationsRequest()) is None
