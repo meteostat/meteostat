@@ -9,13 +9,14 @@ import os
 from typing import List, Optional
 from io import BytesIO
 import sqlite3
+from time import time
 
 import pandas as pd
 
 from requests import Response
 from meteostat.api.inventory import Inventory
 from meteostat.api.point import Point
-from meteostat.core.cache import cache_service
+from meteostat.core.cache import atomic_write, cache_service
 from meteostat.api.config import config
 from meteostat.core.logger import logger
 from meteostat.core.network import network_service
@@ -72,7 +73,8 @@ class Stations:
         filepath = config.stations_db_file
         ttl = config.stations_db_ttl
 
-        if os.path.exists(filepath) and not cache_service.is_stale(filepath, ttl):
+        # The database isn't cached data, so config.cache_ttl doesn't apply
+        if os.path.exists(filepath) and time() - os.path.getmtime(filepath) <= ttl:
             return filepath
 
         # Download the database file
@@ -81,7 +83,7 @@ class Stations:
         # Create cache directory if it doesn't exist
         cache_service.create_cache_dir()
 
-        with open(filepath, "wb") as file:
+        with atomic_write(filepath, "wb") as file:
             for chunk in response.iter_content(chunk_size=8192):
                 file.write(chunk)
 
