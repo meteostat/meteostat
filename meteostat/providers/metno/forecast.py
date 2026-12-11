@@ -6,7 +6,7 @@ import pandas as pd
 from meteostat.api.config import config
 from meteostat.enumerations import TTL, Parameter
 from meteostat.core.logger import logger
-from meteostat.core.network import network_service
+from meteostat.core.network import get_user_agent, network_service
 from meteostat.typing import ProviderRequest
 from meteostat.utils.conversions import percentage_to_okta
 from meteostat.core.cache import cache_service
@@ -134,7 +134,7 @@ def map_data(record: dict[str, Any]) -> dict[str, Any]:
 @cache_service.cache(TTL.HOUR, "pickle")
 def get_df(latitude: float, longitude: float, elevation: int) -> Optional[pd.DataFrame]:
     endpoint = config.metno_forecast_endpoint
-    user_agent = config.metno_user_agent
+    user_agent = get_user_agent(config.metno_user_agent)
 
     if not endpoint:
         logger.warning("MET Norway forecast endpoint is not configured.")
@@ -142,7 +142,7 @@ def get_df(latitude: float, longitude: float, elevation: int) -> Optional[pd.Dat
 
     if not user_agent:
         logger.warning(
-            "MET Norway requires a unique user agent as per their terms of service. Please use config to specify your user agent. For now, this provider is skipped."
+            "MET Norway requires a unique user agent as per their terms of service. Please set config.user_agent or config.metno_user_agent. For now, this provider is skipped."
         )
         return None
 
