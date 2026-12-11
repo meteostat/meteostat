@@ -236,6 +236,10 @@ class Config(ConfigService):
     inventory_parquet_endpoint: str = "https://data.meteostat.net/inventory.parquet"
     inventory_parquet_ttl: int = TTL.DAY
 
+    # [Provider] Meteostat real-time observations settings
+    observations_endpoint: str = "https://data.meteostat.net/observations.parquet"
+    observations_ttl: int = 60 * 10  # The file is regenerated every few minutes
+
     # Interpolation settings
     lapse_rate_parameters = [Parameter.TEMP, Parameter.TMIN, Parameter.TMAX]
 

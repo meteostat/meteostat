@@ -109,6 +109,7 @@ class Provider(StrEnum):
     GSA_MONTHLY = "gsa_monthly"
     ERA5 = "era5"
 
+    OBSERVATIONS = "observations"
     HOURLY = "hourly"
     DAILY = "daily"
     DAILY_DERIVED = "daily_derived"
