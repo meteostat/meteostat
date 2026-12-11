@@ -12,4 +12,4 @@ POINT = ms.Point(50.1155, 8.6842, 113)  # Try with your location
 # Get nearby weather stations
 stations = ms.nearby(POINT, limit=4)
 
-print(stations)
+print(stations[["name", "distance"]])

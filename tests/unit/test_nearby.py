@@ -92,16 +92,11 @@ class TestNearby:
         mock_get.assert_called_once_with("https://data.meteostat.net/stations.parquet")
         assert list(df.index) == ["10640", "10637", "10635"]
         assert df.index.name == "id"
-        assert list(df.columns) == [
-            "name",
-            "country",
-            "region",
-            "latitude",
-            "longitude",
-            "elevation",
-            "timezone",
-            "distance",
-        ]
+        # Same columns as ms.stations(), plus distance
+        assert list(df.columns) == [*ms.stations().columns, "distance"]
+        assert "names_de" in df.columns
+        assert "identifiers_icao" in df.columns
+        assert df.loc["10637", "identifiers_icao"] == "EDDF"
         assert df["distance"].is_monotonic_increasing
         assert (df["distance"] <= 50000).all()
         # Frankfurt Airport is ~9.4 km from the city centre

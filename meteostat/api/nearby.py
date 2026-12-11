@@ -13,16 +13,6 @@ from meteostat.api.stations import stations
 
 EARTH_RADIUS = 6371000  # Mean earth radius in meters
 
-COLUMNS = [
-    "name",
-    "country",
-    "region",
-    "latitude",
-    "longitude",
-    "elevation",
-    "timezone",
-]
-
 
 def nearby(
     point: Point,
@@ -44,9 +34,10 @@ def nearby(
     Returns
     -------
     pd.DataFrame
-        Stations indexed by ID, including a ``distance`` column (meters)
+        Stations indexed by ID, with the same columns as ``ms.stations()``
+        plus a ``distance`` column (meters)
     """
-    df = stations()[COLUMNS]
+    df = stations()
 
     lat1 = np.radians(point.latitude)
     lon1 = np.radians(point.longitude)
