@@ -196,7 +196,7 @@ class TestMetaDataArguments:
         stations = mocker.patch(
             "meteostat.api.nearby.stations",
             return_value=pd.DataFrame(
-                columns=["latitude", "longitude"], dtype="float64"
+                columns=pd.Index(["latitude", "longitude"]), dtype="float64"
             ),
         )
         ms.nearby(ms.Point(50, 8), cache=False)

@@ -5,8 +5,9 @@ and their use in the default hourly provider
 The code is licensed under the MIT license.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
+from typing import Optional, cast
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
@@ -37,7 +38,7 @@ COLUMNS = ["station", "time", "source", "temp", "rhum", "prcp", "wspd", "coco"]
 
 
 def _parquet_bytes(rows=ROWS) -> bytes:
-    df = pd.DataFrame(rows, columns=COLUMNS)
+    df = pd.DataFrame(rows, columns=pd.Index(COLUMNS))
     df["time"] = pd.to_datetime(df["time"])
     df["rhum"] = df["rhum"].astype("UInt8")
     df["coco"] = df["coco"].astype("UInt8")
@@ -71,11 +72,20 @@ def _patch_file(rows=ROWS):
     )
 
 
-def _pick(df: pd.DataFrame, parameter: str, station=None):
+def _df(df: Optional[pd.DataFrame]) -> pd.DataFrame:
+    """
+    A DataFrame returned by fetch() which mustn't be None
+    """
+    assert df is not None
+    return df
+
+
+def _pick(df: Optional[pd.DataFrame], parameter: str, station=None):
     """
     The only value of a parameter in fetch(latest=True) output, along with
     its time and source
     """
+    df = _df(df)
     if station is not None:
         df = df.xs(station, level="station")
     values = df[parameter].dropna()
@@ -99,7 +109,7 @@ class TestObservations:
 
     def test_all_stations(self, mock_get):
         obs = ms.observations()
-        df = obs.fetch()
+        df = _df(obs.fetch())
 
         mock_get.assert_called_once_with(
             "https://data.meteostat.net/observations.parquet"
@@ -111,14 +121,14 @@ class TestObservations:
         assert all(dtype == "float64" for dtype in df.dtypes)
 
     def test_single_station(self, mock_get):
-        df = ms.observations("10635").fetch()
+        df = _df(ms.observations("10635").fetch())
 
         # Like time series, single-station queries have no station level
         assert list(df.index.names) == ["time", "source"]
         assert len(df) == 1
 
     def test_multiple_stations(self, mock_get):
-        df = ms.observations(["10635", "10637"]).fetch()
+        df = _df(ms.observations(["10635", "10637"]).fetch())
         assert len(df) == len(ROWS)
         assert "station" in df.index.names
 
@@ -159,37 +169,53 @@ class TestObservations:
                 "10637",
                 providers=[ms.Provider.OBSERVATIONS, ms.Provider.METAR_CYCLE],
             ).fetch()
+            assert df is not None
 
         assert df.loc[(pd.Timestamp("2026-12-09 19:20"), "metar"), "temp"] == 4.2
         assert df.loc[(pd.Timestamp("2026-12-09 19:50"), "metar"), "temp"] == 4.4
         assert len(df) == 7
+
+    def test_str(self, mock_get):
+        assert "10635" in str(ms.observations("10635"))
+        assert str(ms.observations("XXXXX")) == "Empty observations"
+        assert ms.observations("XXXXX").providers == []
 
     def test_clean(self):
         rows = [*ROWS, ("10635", "2026-12-09 19:20", "metar", 1.5, 150, None, 5, None)]
         with _patch_file(rows):
             obs = ms.observations("10635")
 
-        assert obs.fetch(clean=False)["rhum"].max() == 150
-        assert obs.fetch()["rhum"].max() == 80
+        assert _df(obs.fetch(clean=False))["rhum"].max() == 150
+        assert _df(obs.fetch())["rhum"].max() == 80
 
         # Invalid values never win "latest"
         assert _pick(obs.fetch(latest=True), "rhum")[0] == 80
 
+    def test_latest_without_valid_values(self):
+        rows = [("10635", "2026-12-09 19:20", "metar", None, 150, None, None, None)]
+        with _patch_file(rows):
+            obs = ms.observations("10635")
+
+        assert obs.fetch(latest=True, clean=False) is not None
+        assert obs.fetch(latest=True) is None
+
     def test_units(self, mock_get):
-        df = ms.observations("10637").fetch(latest=True, units=ms.UnitSystem.IMPERIAL)
+        df = _df(
+            ms.observations("10637").fetch(latest=True, units=ms.UnitSystem.IMPERIAL)
+        )
         value, time, _ = _pick(df, "temp")
         assert value == pytest.approx(39.6)
         assert time == datetime(2026, 12, 9, 19, 20)
 
     def test_humanize(self, mock_get):
-        df = ms.observations("10637").fetch(latest=True, humanize=True)
+        df = _df(ms.observations("10637").fetch(latest=True, humanize=True))
         assert isinstance(df["coco"].dropna().iloc[0], str)
 
     def test_timezone(self, mock_get):
         obs = ms.observations("10637", timezone="Europe/Berlin")
         assert obs.timezone == "Europe/Berlin"
 
-        df = obs.fetch()
+        df = _df(obs.fetch())
         assert str(df.index.get_level_values("time").tz) == "Europe/Berlin"
         assert df.index.get_level_values("time").max() == pd.Timestamp(
             "2026-12-09 20:20", tz="Europe/Berlin"
@@ -207,7 +233,7 @@ class TestObservations:
         assert value == 4.2
 
     def test_without_timezone_times_are_naive_utc(self, mock_get):
-        df = ms.observations("10637").fetch(latest=True)
+        df = _df(ms.observations("10637").fetch(latest=True))
         assert df.index.get_level_values("time").tz is None
 
     def test_unknown_timezone_raises(self, mock_get):
@@ -215,11 +241,18 @@ class TestObservations:
             ms.observations("10637", timezone="Mars/Base")
         mock_get.assert_not_called()
 
+    def test_utcnow(self):
+        now = observations_module._utcnow()
+        assert now.tzinfo is None
+        assert abs(datetime.now(timezone.utc).replace(tzinfo=None) - now) < timedelta(
+            seconds=5
+        )
+
     def test_max_age(self, mock_get):
         now = datetime(2026, 12, 9, 19, 30)
         with patch.object(observations_module, "_utcnow", return_value=now):
-            df = ms.observations("10637", max_age=timedelta(minutes=45)).fetch()
-            seconds = ms.observations("10637", max_age=45 * 60).fetch()
+            df = _df(ms.observations("10637", max_age=timedelta(minutes=45)).fetch())
+            seconds = _df(ms.observations("10637", max_age=45 * 60).fetch())
 
         times = df.index.get_level_values("time")
         assert times.min() == pd.Timestamp("2026-12-09 18:50")
@@ -230,7 +263,7 @@ class TestObservations:
         """Parameters without a value within max_age are left out"""
         now = datetime(2026, 12, 9, 19, 30)
         with patch.object(observations_module, "_utcnow", return_value=now):
-            df = ms.observations(max_age=timedelta(minutes=20)).fetch(latest=True)
+            df = _df(ms.observations(max_age=timedelta(minutes=20)).fetch(latest=True))
 
         assert df.index.get_level_values("station").unique().tolist() == ["10637"]
         assert _pick(df, "temp", "10637")[0] == 4.2
@@ -253,6 +286,7 @@ class TestObservations:
         df = ms.observations(
             "10637", parameters=[ms.Parameter.WSPD, ms.Parameter.TEMP]
         ).fetch()
+        assert df is not None
 
         # Same column order as time series
         assert list(df.columns) == ["temp", "wspd"]
@@ -260,7 +294,7 @@ class TestObservations:
 
     def test_parameters_drop_reports_without_values(self, mock_get):
         obs = ms.observations(parameters=[ms.Parameter.PRCP])
-        df = obs.fetch()
+        df = _df(obs.fetch())
 
         assert list(df.columns) == ["prcp"]
         assert df.index.get_level_values("source").unique().tolist() == ["dwd_poi"]
@@ -271,6 +305,7 @@ class TestObservations:
         df = ms.observations(
             "10637", parameters=[ms.Parameter.TEMP, ms.Parameter.PRES]
         ).fetch()
+        assert df is not None
 
         assert list(df.columns) == ["temp", "pres"]
         assert df["pres"].isna().all()
@@ -282,14 +317,20 @@ class TestObservations:
         assert obs.fetch() is None
 
     def test_parameters_unsupported_are_ignored(self, mock_get):
-        df = ms.observations("10637", parameters=["temp", "foo"]).fetch()
+        df = _df(
+            ms.observations(
+                "10637", parameters=[ms.Parameter.TEMP, cast(ms.Parameter, "foo")]
+            ).fetch()
+        )
         assert list(df.columns) == ["temp"]
 
     def test_parameters_empty(self, mock_get):
         assert ms.observations("10637", parameters=[]).empty
 
     def test_parameters_latest(self, mock_get):
-        df = ms.observations("10637", parameters=[ms.Parameter.COCO]).fetch(latest=True)
+        df = _df(
+            ms.observations("10637", parameters=[ms.Parameter.COCO]).fetch(latest=True)
+        )
 
         assert list(df.columns) == ["coco"]
         assert len(df) == 1
@@ -303,7 +344,7 @@ class TestObservations:
         with patch.object(
             observations_module, "stations", return_value=meta
         ) as stations:
-            df = ms.observations(["10637"]).fetch(latest=True, location=True)
+            df = _df(ms.observations(["10637"]).fetch(latest=True, location=True))
 
         stations.assert_called_once_with(columns=["latitude", "longitude", "elevation"])
         assert (df["latitude"] == 50.05).all()
@@ -312,8 +353,11 @@ class TestObservations:
 class TestToHourly:
     """Test aggregation of raw observations to hourly records"""
 
+    def test_empty(self):
+        assert observations_to_hourly(pd.DataFrame()).empty
+
     def test_assigns_next_full_hour(self, mock_get):
-        df = observations_to_hourly(ms.observations(["10637"]).fetch())
+        df = observations_to_hourly(_df(ms.observations(["10637"]).fetch()))
         metar = df.xs("metar", level="source").droplevel("station")
 
         # 17:50 -> 18:00, 18:20 + 18:50 -> 19:00, 19:20 -> 20:00
@@ -324,7 +368,7 @@ class TestToHourly:
         ]
 
     def test_latest_non_missing_value_per_column(self, mock_get):
-        df = observations_to_hourly(ms.observations(["10637"]).fetch())
+        df = observations_to_hourly(_df(ms.observations(["10637"]).fetch()))
         row = df.loc[("10637", datetime(2026, 12, 9, 19), "metar")]
 
         assert row["temp"] == 4.5  # 18:50
@@ -332,7 +376,7 @@ class TestToHourly:
         assert row["rhum"] == 93  # 18:20, as 18:50 is missing
 
     def test_sources_are_kept_apart(self, mock_get):
-        df = observations_to_hourly(ms.observations(["10637"]).fetch())
+        df = observations_to_hourly(_df(ms.observations(["10637"]).fetch()))
         row = df.loc[("10637", datetime(2026, 12, 9, 19), "dwd_poi")]
         assert row["temp"] == 4.1
 
@@ -341,7 +385,7 @@ class TestLatest:
     """Test ms.observations(latest=True)"""
 
     def test_layout(self, mock_get):
-        df = ms.observations().fetch(latest=True)
+        df = _df(ms.observations().fetch(latest=True))
 
         assert df.index.names == ["station", "time", "source"]
         assert df.columns.tolist() == ["temp", "rhum", "prcp", "wspd", "coco"]
@@ -355,24 +399,26 @@ class TestLatest:
         assert (df.xs("10637", level="station").notna().sum() == 1).all()
 
     def test_single_station_drops_station_level(self, mock_get):
-        df = ms.observations("10637").fetch(latest=True)
+        df = _df(ms.observations("10637").fetch(latest=True))
         assert df.index.names == ["time", "source"]
 
     def test_one_row_per_station(self, mock_get):
-        flat = ms.observations().fetch(latest=True).groupby(level="station").first()
+        flat = (
+            _df(ms.observations().fetch(latest=True)).groupby(level="station").first()
+        )
         assert flat.index.tolist() == ["10635", "10637"]
         assert flat.loc["10637", "temp"] == 4.2
         assert flat.loc["10637", "coco"] == 7
 
     def test_latest_hour_wins_over_priority(self, mock_get):
-        df = ms.observations("10637").fetch(latest=True)
+        df = _df(ms.observations("10637").fetch(latest=True))
 
         # The METAR from 19:20 belongs to the 20:00 hour, which is more recent
         # than the higher-priority DWD POI observation from 19:00
         assert _pick(df, "temp") == (4.2, datetime(2026, 12, 9, 19, 20), "metar")
 
     def test_missing_values_are_skipped(self, mock_get):
-        df = ms.observations("10637").fetch(latest=True)
+        df = _df(ms.observations("10637").fetch(latest=True))
 
         # Only reported by DWD POI
         assert _pick(df, "coco") == (7, datetime(2026, 12, 9, 19), "dwd_poi")
@@ -385,7 +431,7 @@ class TestLatest:
             ("10637", "2026-12-09 18:50", "metar", 4.5, 90, None, 10.0, None),
             ("10637", "2026-12-09 19:00", "dwd_poi", 4.1, 95, None, None, None),
         ]
-        df = pd.DataFrame(rows, columns=COLUMNS)
+        df = pd.DataFrame(rows, columns=pd.Index(COLUMNS))
         df["time"] = pd.to_datetime(df["time"])
         buffer = BytesIO()
         df.to_parquet(buffer, engine="pyarrow", index=False)
@@ -395,7 +441,7 @@ class TestLatest:
             "get",
             return_value=_response(200, buffer.getvalue()),
         ):
-            df = ms.observations("10637").fetch(latest=True)
+            df = _df(ms.observations("10637").fetch(latest=True))
 
         # Both belong to the 19:00 hour; DWD POI has a higher priority than
         # METAR even though the METAR value is the most recent reading
@@ -409,7 +455,7 @@ class TestLatest:
         assert "prcp" not in df.columns
 
     def test_multiple_stations(self, mock_get):
-        df = ms.observations(["10635", "10637"]).fetch(latest=True)
+        df = _df(ms.observations(["10635", "10637"]).fetch(latest=True))
         assert _pick(df, "temp", "10635")[0] == 1.0
         assert _pick(df, "temp", "10637")[0] == 4.2
 
@@ -454,6 +500,12 @@ class TestHourlyProvider:
 
     def test_unknown_station(self, mock_get):
         assert hourly_provider.get_recent("XXXXX", None) is None
+
+    def test_observations_error_returns_none(self):
+        with patch.object(
+            hourly_provider, "observations", side_effect=RuntimeError("boom")
+        ):
+            assert hourly_provider.get_recent("10637", None) is None
 
     def test_network_error_returns_none(self):
         with patch.object(

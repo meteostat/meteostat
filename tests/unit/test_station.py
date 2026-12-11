@@ -77,6 +77,17 @@ class TestStation:
         ):
             assert ms.station("10637").name == "Frankfurt Flughafen"
 
+    @pytest.mark.parametrize(
+        "name, expected",
+        [("Frankfurt", "Frankfurt"), ({}, None), (None, None)],
+    )
+    def test_name_formats(self, name, expected):
+        payload = {**SAMPLE, "name": name}
+        with patch.object(
+            station_module.network_service, "get", return_value=_response(200, payload)
+        ):
+            assert ms.station("10637").name == expected
+
     def test_not_found_returns_none(self):
         with patch.object(
             station_module.network_service, "get", return_value=_response(404)

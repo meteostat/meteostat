@@ -4,7 +4,7 @@ Test the METAR cycle provider
 The code is licensed under the MIT license.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
@@ -153,7 +153,66 @@ class TestMetarCycle:
             df = metar_cycle.get_df(NOW)
 
         # Only the 06Z cycle
+        assert df is not None
         assert len(df) == 3
+
+    def test_all_cycles_failed(self):
+        with patch.object(
+            metar_cycle.network_service, "get", return_value=_response(status=500)
+        ):
+            assert metar_cycle.get_df(NOW) is None
+
+    def test_no_known_stations(self):
+        with (
+            patch.object(metar_cycle.network_service, "get", side_effect=_get),
+            patch.object(metar_cycle, "get_stations", return_value=STATIONS.iloc[0:0]),
+        ):
+            assert metar_cycle.get_df(NOW) is None
+
+    def test_cycle_without_reports(self):
+        with patch.object(
+            metar_cycle.network_service, "get", return_value=_response("\n")
+        ):
+            assert metar_cycle.get_cycle("https://example.com/00Z.TXT") is None
+
+    def test_parse_cycle_skips_invalid_timestamps(self):
+        content = "not a date\nEDDF 100650Z CAVOK 06/05 Q1015\n2026/12/10 06:50\nEDDM\n"
+        assert list(metar_cycle.parse_cycle(content)) == [
+            (datetime(2026, 12, 10, 6, 50), "EDDM")
+        ]
+
+    def test_parse_metar_previous_month(self):
+        # The 30th, issued on the 1st, is in the previous month
+        report = metar_cycle.parse_metar(
+            "EDDF 302350Z CAVOK 06/05 Q1015", datetime(2026, 12, 1, 0, 5)
+        )
+        assert report is not None
+        assert report.time == datetime(2026, 11, 30, 23, 50)
+
+    def test_parse_metar_without_valid_date(self):
+        # December 31st is too far ahead, November 31st doesn't exist
+        assert (
+            metar_cycle.parse_metar(
+                "EDDF 312350Z CAVOK 06/05 Q1015", datetime(2026, 12, 1, 0, 5)
+            )
+            is None
+        )
+
+    def test_parse_metar_parser_error(self):
+        with patch.object(
+            metar_cycle.Metar, "Metar", side_effect=metar_cycle.Metar.ParserError()
+        ):
+            assert metar_cycle.parse_metar("EDDF", datetime(2026, 12, 10, 7)) is None
+
+    def test_map_report_invalid(self):
+        assert metar_cycle.map_report("@@@@", datetime(2026, 12, 10, 7)) is None
+
+    def test_utcnow(self):
+        now = metar_cycle._utcnow()
+        assert now.tzinfo is None
+        assert abs(datetime.now(timezone.utc).replace(tzinfo=None) - now) < timedelta(
+            seconds=5
+        )
 
     def test_fetch_selected_stations(self):
         with (

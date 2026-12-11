@@ -28,7 +28,9 @@ ROWS = [
 def _parquet_bytes() -> bytes:
     df = pd.DataFrame(
         ROWS,
-        columns=["station", "provider", "parameter", "start", "end", "completeness"],
+        columns=pd.Index(
+            ["station", "provider", "parameter", "start", "end", "completeness"]
+        ),
     )
     df["start"] = pd.to_datetime(df["start"]).dt.date
     df["end"] = pd.to_datetime(df["end"]).dt.date
@@ -73,6 +75,7 @@ class TestInventory:
 
     def test_all_stations(self, mock_get):
         inventory = ms.inventory()
+        assert inventory.df is not None
 
         mock_get.assert_called_once_with("https://data.meteostat.net/inventory.parquet")
         assert isinstance(inventory, ms.Inventory)
@@ -83,6 +86,7 @@ class TestInventory:
 
     def test_single_station(self, mock_get):
         inventory = ms.inventory("10637")
+        assert inventory.df is not None
 
         assert len(inventory.df) == 3
         assert inventory.start == date(1934, 5, 1)
@@ -91,17 +95,24 @@ class TestInventory:
 
     def test_multiple_stations(self, mock_get):
         inventory = ms.inventory(["10637", "72503"])
+        assert inventory.df is not None
         assert len(inventory.df) == len(ROWS)
 
     def test_providers(self, mock_get):
         inventory = ms.inventory(providers=[ms.Provider.HOURLY])
+        assert inventory.df is not None
         assert set(inventory.df.index.get_level_values("provider")) == {"hourly"}
         assert len(inventory.df) == 3
 
     def test_station_and_providers(self, mock_get):
         inventory = ms.inventory("10637", providers=[ms.Provider.DWD_HOURLY])
+        assert inventory.df is not None
         assert len(inventory.df) == 1
         assert inventory.end == date(2026, 12, 7)
+
+    @pytest.mark.parametrize("value", [None, float("nan"), pd.NaT])
+    def test_missing_date(self, value):
+        assert inventory_module._to_date(value) is None
 
     def test_unknown_station(self, mock_get):
         inventory = ms.inventory("XXXXX")

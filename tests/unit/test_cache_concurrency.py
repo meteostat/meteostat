@@ -145,3 +145,13 @@ class TestFailureHandling:
         os.utime(cache_dir / "old.json", (0, 0))
         mocker.patch("os.remove", side_effect=FileNotFoundError)
         cache_service.purge(60)
+
+    def test_purge_keeps_fresh_files(self, cache_dir):
+        (cache_dir / "fresh.json").write_text("{}")
+        cache_service.purge(60)
+        assert (cache_dir / "fresh.json").exists()
+
+    def test_persist_skips_unsupported_data(self, cache_dir):
+        path = str(cache_dir / "data.pickle")
+        cache_service.persist(path, {"value": 1}, "pickle")
+        assert not os.path.exists(path)
