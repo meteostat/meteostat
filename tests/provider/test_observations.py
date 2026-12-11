@@ -47,3 +47,15 @@ def test_latest_observations():
     assert time > _utcnow() - timedelta(hours=6)
     assert isinstance(source, str)
     assert obs.attribution.startswith("Meteostat")
+
+
+def test_observations_parameters():
+    """
+    Only the requested parameters are returned
+    """
+    obs = ms.observations("10637", parameters=[ms.Parameter.TEMP, ms.Parameter.PRES])
+    df = obs.fetch()
+
+    assert df is not None, "No observations for 10637"
+    assert list(df.columns) == ["temp", "pres"]
+    assert df[["temp", "pres"]].notna().any(axis=1).all()

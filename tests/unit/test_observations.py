@@ -249,6 +249,52 @@ class TestObservations:
             ms.observations("10637", max_age=0)
         mock_get.assert_not_called()
 
+    def test_parameters(self, mock_get):
+        df = ms.observations(
+            "10637", parameters=[ms.Parameter.WSPD, ms.Parameter.TEMP]
+        ).fetch()
+
+        # Same column order as time series
+        assert list(df.columns) == ["temp", "wspd"]
+        assert len(df) == 6
+
+    def test_parameters_drop_reports_without_values(self, mock_get):
+        obs = ms.observations(parameters=[ms.Parameter.PRCP])
+        df = obs.fetch()
+
+        assert list(df.columns) == ["prcp"]
+        assert df.index.get_level_values("source").unique().tolist() == ["dwd_poi"]
+        assert obs.providers == ["dwd_poi"]
+        assert obs.attribution == "Meteostat, Deutscher Wetterdienst"
+
+    def test_parameters_without_data_are_filled(self, mock_get):
+        df = ms.observations(
+            "10637", parameters=[ms.Parameter.TEMP, ms.Parameter.PRES]
+        ).fetch()
+
+        assert list(df.columns) == ["temp", "pres"]
+        assert df["pres"].isna().all()
+        assert df["pres"].dtype == "float64"
+
+    def test_parameters_only_without_data(self, mock_get):
+        obs = ms.observations("10637", parameters=[ms.Parameter.PRES])
+        assert obs.empty
+        assert obs.fetch() is None
+
+    def test_parameters_unsupported_are_ignored(self, mock_get):
+        df = ms.observations("10637", parameters=["temp", "foo"]).fetch()
+        assert list(df.columns) == ["temp"]
+
+    def test_parameters_empty(self, mock_get):
+        assert ms.observations("10637", parameters=[]).empty
+
+    def test_parameters_latest(self, mock_get):
+        df = ms.observations("10637", parameters=[ms.Parameter.COCO]).fetch(latest=True)
+
+        assert list(df.columns) == ["coco"]
+        assert len(df) == 1
+        assert _pick(df, "coco")[0] == 7
+
     def test_location(self, mock_get):
         meta = pd.DataFrame(
             {"latitude": [50.05], "longitude": [8.6], "elevation": [111]},

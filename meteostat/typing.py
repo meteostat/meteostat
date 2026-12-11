@@ -107,6 +107,7 @@ class ObservationsRequest:
 
     station: Optional[List[str]] = None  # Station IDs to query (None = all)
     providers: List[Provider] = field(default_factory=list)  # Providers to query
+    parameters: Optional[List[Parameter]] = None  # Parameters (None = all)
     timezone: Optional[str] = None  # Time zone of the returned times
     multi_station: bool = True  # Keep the station index level in raw output
 

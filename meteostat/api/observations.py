@@ -21,7 +21,7 @@ from meteostat.core.cache import cache_service
 from meteostat.core.data import data_service
 from meteostat.core.network import use_user_agent
 from meteostat.core.schema import schema_service
-from meteostat.enumerations import Granularity, Provider, UnitSystem
+from meteostat.enumerations import Granularity, Parameter, Provider, UnitSystem
 from meteostat.typing import ObservationsRequest
 from meteostat.utils.data import localize, squash_latest
 from meteostat.utils.parsers import parse_station_ids
@@ -147,6 +147,7 @@ def _utcnow() -> datetime:
 def observations(
     station: Optional[Union[str, List[str]]] = None,
     timezone: Optional[str] = None,
+    parameters: Optional[List[Parameter]] = None,
     providers: Optional[List[Provider]] = None,
     max_age: Optional[Union[int, timedelta]] = None,
     cache: bool = True,
@@ -167,6 +168,10 @@ def observations(
     timezone : str, optional
         Time zone of the returned times (e.g. "Europe/Berlin"). If None,
         times are naive and in UTC.
+    parameters : list of Parameter, optional
+        The parameters to include (like in ``ms.hourly()``). Reports
+        without a value for any of them are left out, also from
+        ``.attribution``. Defaults to all parameters the providers return.
     providers : list of Provider, optional
         The observation providers to use. Defaults to Meteostat's real-time
         observations file (``Provider.OBSERVATIONS``), which covers the last
@@ -203,6 +208,7 @@ def observations(
     req = ObservationsRequest(
         station=parse_station_ids(station),
         providers=providers or [Provider.OBSERVATIONS],
+        parameters=parameters,
         timezone=timezone,
         multi_station=not isinstance(station, str),
     )

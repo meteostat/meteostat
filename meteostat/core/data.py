@@ -235,13 +235,29 @@ class DataService:
 
         df = df[~df.index.duplicated(keep="first")]
 
-        # Only keep known parameters (in the order of the parameter specs).
-        # Observations share the parameter specs of hourly data.
-        parameters = [
-            spec.id
-            for spec in parameter_service.parameters
-            if spec.granularity is Granularity.HOURLY and spec.id in df.columns
-        ]
+        if req.parameters is None:
+            # Keep all known parameters (in the order of the parameter specs).
+            # Observations share the parameter specs of hourly data.
+            parameters = [
+                spec.id
+                for spec in parameter_service.parameters
+                if spec.granularity is Granularity.HOURLY and spec.id in df.columns
+            ]
+        else:
+            # Keep the requested parameters, like time series. Requested
+            # parameters without data are all-NaN.
+            parameters = parameter_service.filter_parameters(
+                Granularity.HOURLY, req.parameters
+            )
+            if not parameters:
+                return None
+            df = schema_service.fill(df.copy(), parameters)
+
+            # Drop reports without a value for any requested parameter, so
+            # their sources don't show up in the attribution
+            df = df[df[parameters].notna().any(axis=1)]
+            if df.empty:
+                return None
 
         return df[parameters].astype("float64").sort_index()
 
