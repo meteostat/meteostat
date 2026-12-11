@@ -15,7 +15,7 @@ from meteostat.api.monthly import DEFAULT_PARAMETERS, monthly
 from meteostat.api.timeseries import TimeSeries
 from meteostat.typing import Station
 from meteostat.api.point import Point
-from meteostat.utils.data import reshape_by_source
+from meteostat.utils.data import aggregate_sources, reshape_by_source
 from meteostat.utils.parsers import parse_year
 
 
@@ -93,8 +93,7 @@ def normals(
         agg_funcs = {}
         for col in df.columns:
             if col.endswith("_source"):
-                # For source columns, concatenate unique values
-                agg_funcs[col] = lambda x: ", ".join(x.dropna().unique())
+                agg_funcs[col] = aggregate_sources
             elif col == "txmx":
                 # For temperature maximum, use max function
                 agg_funcs[col] = lambda x: x.max() if not x.isna().all() else np.nan

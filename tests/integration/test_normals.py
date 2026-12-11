@@ -1,5 +1,6 @@
 import meteostat as ms
 from meteostat.enumerations import UnitSystem
+from meteostat.core.providers import provider_service
 
 
 def test_normals(mock_monthly_fetch, mock_stations_database):
@@ -158,3 +159,15 @@ def test_normals_empty_property(
     )
     ts_empty = ms.normals("10637", 2005, 2015)
     assert ts_empty.empty is True
+
+
+def test_normals_providers(mock_monthly_fetch, mock_stations_database):
+    """
+    It labels sources the same way as other granularities
+    """
+    ts = ms.normals("10637", 1961, 2020)
+    sources = ts._df.index.get_level_values("source").unique()
+
+    assert ts.providers
+    assert all(provider_service.get_provider(p) for p in ts.providers)
+    assert all(len(s.split()) == len(set(s.split())) for s in sources)
