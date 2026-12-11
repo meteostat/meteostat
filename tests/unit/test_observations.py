@@ -53,9 +53,9 @@ def _response(status: int, content: bytes = b"") -> MagicMock:
 def disable_cache():
     original = config.cache_enable
     config.cache_enable = False
-    observations.get_df.clear()
+    observations._get_df.cache_clear()
     yield
-    observations.get_df.clear()
+    observations._get_df.cache_clear()
     config.cache_enable = original
 
 
@@ -138,10 +138,13 @@ class TestFetch:
         mock_get.assert_called_once()
 
     def test_reloads_after_ttl(self, mock_get):
-        with patch("meteostat.utils.memory.time.monotonic", return_value=1000.0):
+        with patch(
+            "meteostat.providers.meteostat.observations.time.monotonic",
+            return_value=1000.0,
+        ):
             _fetch()
         with patch(
-            "meteostat.utils.memory.time.monotonic",
+            "meteostat.providers.meteostat.observations.time.monotonic",
             return_value=1000.0 + config.observations_ttl,
         ):
             _fetch()
@@ -153,3 +156,14 @@ class TestFetch:
         df["temp"] = 0.0
 
         assert (_fetch()["temp"] != 0.0).all()
+
+    def test_ttl_zero_always_reloads(self, mock_get):
+        original = config.observations_ttl
+        config.observations_ttl = 0
+        try:
+            _fetch()
+            _fetch()
+        finally:
+            config.observations_ttl = original
+
+        assert mock_get.call_count == 2

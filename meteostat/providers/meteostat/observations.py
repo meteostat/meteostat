@@ -9,6 +9,8 @@ hourly records.
 The code is licensed under the MIT license.
 """
 
+import time
+from functools import lru_cache
 from typing import Optional
 
 import pandas as pd
@@ -17,7 +19,6 @@ from meteostat.api.config import config
 from meteostat.core.cache import cache_service
 from meteostat.core.network import network_service
 from meteostat.typing import ProviderRequest
-from meteostat.utils.memory import memoize
 
 INDEX = ["station", "time", "source"]
 
@@ -37,16 +38,30 @@ def load_df(url: str) -> Optional[pd.DataFrame]:
     return df.set_index(INDEX).sort_index()
 
 
-@memoize(lambda: config.observations_ttl)
+@lru_cache(maxsize=1)
+def _get_df(url: str, period: int) -> Optional[pd.DataFrame]:
+    """
+    Keep the observations file in memory for one period of
+    ``config.observations_ttl`` seconds
+    """
+    return load_df(url)
+
+
 def get_df(url: str) -> Optional[pd.DataFrame]:
     """
     Get the observations file, loading it at most once per
     ``config.observations_ttl`` seconds
 
     The file covers all stations, so a request for many stations loads it
-    only once (also if the cache is disabled).
+    only once (also if the cache is disabled). Treat the returned DataFrame
+    as read-only: it is shared between calls.
     """
-    return load_df(url)
+    ttl = config.observations_ttl
+
+    if ttl <= 0:
+        return load_df(url)
+
+    return _get_df(url, int(time.monotonic() // ttl))
 
 
 def to_hourly(df: pd.DataFrame) -> pd.DataFrame:

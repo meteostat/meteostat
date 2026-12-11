@@ -616,8 +616,8 @@ PROVIDER_ERA5 = ProviderSpec(
     id=Provider.ERA5,
     name="ERA5-Land",
     granularity=Granularity.HOURLY,
-    priority=Priority.LOWEST
-    - 3,  # ERA5-Land showed the highest bias compared to forecasts
+    # ERA5-Land showed the highest bias compared to forecasts
+    priority=Priority.LOWEST - 3,
     grade=Grade.ANALYSIS,
     license=License(
         commercial=True,
@@ -643,8 +643,8 @@ PROVIDER_REANALYSIS = ProviderSpec(
     id="reanalysis",
     name="ERA5-Land (Bias-Corrected)",
     granularity=Granularity.HOURLY,
-    priority=Priority.LOWEST
-    - 2,  # Bias-corrected ERA5-Land is slightly more reliable than raw ERA5-Land
+    # Bias-corrected ERA5-Land is slightly more reliable than raw ERA5-Land
+    priority=Priority.LOWEST - 2,
     grade=Grade.ANALYSIS,
     license=License(
         commercial=True,
