@@ -247,6 +247,15 @@ class TestConfigOverride:
             config.mystr = "global"
         assert config.mystr == "global"
 
+    def test_rejects_assignment_of_overridden_setting(self):
+        config = OverrideConfig(prefix="TEST")
+        with config.override(myint=1):
+            with pytest.raises(AttributeError):
+                config.myint = 5
+            assert config.myint == 1
+        assert config.myint == 0
+        assert "myint" not in config.__dict__
+
     @pytest.mark.parametrize("key", ["unknown", "_SKIP_VALUE", "prefix", "load_env"])
     def test_rejects_invalid_keys(self, key):
         config = OverrideConfig(prefix="TEST")

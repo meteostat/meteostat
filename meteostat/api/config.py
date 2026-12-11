@@ -114,6 +114,16 @@ class ConfigService:
                 return overrides[name]
         return object.__getattribute__(self, name)
 
+    def __setattr__(self, name: str, value: Any) -> None:
+        """
+        Refuse to assign a setting of an active override() in the current context
+        """
+        if not name.startswith("_") and name in self._overrides.get():
+            raise AttributeError(
+                f"Can't assign '{name}' while it is set by config.override()"
+            )
+        object.__setattr__(self, name, value)
+
     @contextmanager
     def override(self, **settings: Any) -> Generator[None, None, None]:
         """
@@ -126,8 +136,13 @@ class ConfigService:
 
         The override is local to the current thread or asyncio task, so
         concurrent overrides don't affect each other. New threads don't see
-        it. Inside the context, an overridden setting can't be changed by
-        assignment.
+        it. Inside the context, assigning an overridden setting raises an
+        ``AttributeError``.
+
+        Endpoint settings which providers read once at import (e.g.
+        ``hourly_endpoint``, ``daily_endpoint``, ``monthly_endpoint``,
+        ``aviationweather_endpoint`` and ``dwd_ftp_host``) aren't affected
+        by override(). Set them through environment variables instead.
 
         Examples
         --------
