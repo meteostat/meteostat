@@ -9,6 +9,7 @@ import os
 from typing import List, Optional
 from io import BytesIO
 import sqlite3
+from time import time
 
 import pandas as pd
 
@@ -72,7 +73,8 @@ class Stations:
         filepath = config.stations_db_file
         ttl = config.stations_db_ttl
 
-        if os.path.exists(filepath) and not cache_service.is_stale(filepath, ttl):
+        # The database isn't cached data, so config.cache_ttl doesn't apply
+        if os.path.exists(filepath) and time() - os.path.getmtime(filepath) <= ttl:
             return filepath
 
         # Download the database file
