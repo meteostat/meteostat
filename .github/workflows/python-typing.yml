@@ -1,12 +1,22 @@
-name: Typing
+name: Python Typing
 
 on:
   push:
     branches:
       - main
       - next
+    paths:
+      - "python/**"
+      - ".github/workflows/python-typing.yml"
   pull_request:
+    paths:
+      - "python/**"
+      - ".github/workflows/python-typing.yml"
   workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: python
 
 jobs:
   ruff:
