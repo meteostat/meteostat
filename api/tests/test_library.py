@@ -85,6 +85,29 @@ def test_daily_without_data(calls):
     assert calls[0][2]["model"] is True
 
 
+@pytest.mark.parametrize(
+    "start, end",
+    [(date(2024, 9, 1), None), (None, date(2000, 12, 31))],
+)
+def test_monthly_open_period(calls, start, end):
+    request = TimeSeriesRequest("monthly", ["temp"], start, end)
+    LibraryTimeSeriesSource().station("10637", request)
+
+    _, args, _ = calls[0]
+    # The library only limits the period if both bounds are given
+    assert args[1] is not None and args[2] is not None
+    assert args[1] == (start or date(1700, 1, 1))
+    if end is None:
+        assert args[2] >= date.today()
+
+
+def test_monthly_without_period(calls):
+    request = TimeSeriesRequest("monthly", ["temp"])
+    LibraryTimeSeriesSource().station("10637", request)
+
+    assert calls[0][1][1:] == (None, None)
+
+
 def test_point(calls):
     request = TimeSeriesRequest(
         "hourly",

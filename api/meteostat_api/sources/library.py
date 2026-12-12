@@ -12,7 +12,7 @@ import time
 import unicodedata
 from collections.abc import Callable
 from dataclasses import asdict
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 import meteostat as ms
@@ -35,6 +35,9 @@ EARTH_RADIUS = 6371000  # Mean earth radius in meters
 
 # Wait after a failed reload before trying again (seconds)
 RELOAD_RETRY_DELAY = 300
+
+# Earlier than any monthly data
+MONTHLY_START = date(1700, 1, 1)
 
 
 def configure_user_agent(version: str) -> None:
@@ -425,10 +428,18 @@ class LibraryTimeSeriesSource:
                 model=request.model,
             )
         if granularity == "monthly":
+            start, end = request.start, request.end
+            # The library only limits the period if both start and end are
+            # given, so an open end is the end of the current month and an
+            # open start the beginning of the data
+            if start is not None and end is None:
+                end = date.today().replace(day=28) + timedelta(days=4)
+            if end is not None and start is None:
+                start = MONTHLY_START
             return ms.monthly(
                 target,
-                request.start,  # type: ignore[arg-type]
-                request.end,  # type: ignore[arg-type]
+                start,  # type: ignore[arg-type]
+                end,  # type: ignore[arg-type]
                 parameters=parameters,
                 model=request.model,
             )
