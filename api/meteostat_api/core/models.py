@@ -385,3 +385,77 @@ class NormalsResponse(DataResponse):
 
     meta: NormalsMeta
     data: list[DataRow]
+
+
+class Location(Model):
+    """
+    The location of point data (coordinates rounded to 3 decimals)
+    """
+
+    latitude: float = Field(examples=[50.11])
+    longitude: float = Field(examples=[8.68])
+    elevation: int | None = Field(description="Meters, if given", examples=[112])
+
+
+class StationRef(Model):
+    """
+    A weather station used for point data
+    """
+
+    id: str = Field(examples=["10637"])
+    name: str | None = Field(examples=["Frankfurt Airport"])
+    distance: int = Field(description="Distance in meters", examples=[7310])
+
+
+class PointMeta(DataMeta):
+    """
+    Meta data of point data
+    """
+
+    location: Location
+    stations: list[StationRef] = Field(description="The weather stations used")
+
+
+class PointNormalsMeta(NormalsMeta):
+    """
+    Meta data of climate normals for a point
+    """
+
+    location: Location
+    stations: list[StationRef] = Field(description="The weather stations used")
+
+
+class PointTimeSeriesResponse(Response):
+    """
+    A time series for a point
+    """
+
+    meta: PointMeta
+    data: list[DataRow]
+
+
+class PointNormalsResponse(Response):
+    """
+    Climate normals for a point
+    """
+
+    meta: PointNormalsMeta
+    data: list[DataRow]
+
+
+class TimeSeriesResult(Response):
+    """
+    A time series for a weather station or a point
+    """
+
+    meta: PointMeta | DataMeta
+    data: list[DataRow]
+
+
+class NormalsResult(Response):
+    """
+    Climate normals for a weather station or a point
+    """
+
+    meta: PointNormalsMeta | NormalsMeta
+    data: list[DataRow]
