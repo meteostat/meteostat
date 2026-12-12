@@ -1,12 +1,22 @@
-name: Lint
+name: Python Lint
 
 on:
   push:
     branches:
       - main
       - next
+    paths:
+      - "python/**"
+      - ".github/workflows/python-lint.yml"
   pull_request:
+    paths:
+      - "python/**"
+      - ".github/workflows/python-lint.yml"
   workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: python
 
 jobs:
   ruff:

@@ -1,0 +1,59 @@
+name: Release
+
+# release-please opens one release PR per component (see
+# release-please-config.json). Merging a release PR creates the tag and the
+# GitHub release, then publishes the component:
+#
+#   python/  →  v<version>      →  PyPI
+#   api/     →  api-v<version>  →  ghcr.io/meteostat/api
+#
+# Releases created with GITHUB_TOKEN don't trigger other workflows, so
+# publishing is called from here.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    name: Release PRs and tags
+    runs-on: ubuntu-latest
+    outputs:
+      python_release: ${{ steps.release.outputs['python--release_created'] }}
+      python_tag: ${{ steps.release.outputs['python--tag_name'] }}
+      api_release: ${{ steps.release.outputs['api--release_created'] }}
+      api_tag: ${{ steps.release.outputs['api--tag_name'] }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  python:
+    name: Publish Python package
+    needs: release-please
+    if: ${{ needs.release-please.outputs.python_release == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/python-publish.yml
+    with:
+      tag: ${{ needs.release-please.outputs.python_tag }}
+    secrets: inherit
+
+  api:
+    name: Publish API image
+    needs: release-please
+    if: ${{ needs.release-please.outputs.api_release == 'true' }}
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/api-publish.yml
+    with:
+      tag: ${{ needs.release-please.outputs.api_tag }}

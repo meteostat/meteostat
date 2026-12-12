@@ -1,4 +1,4 @@
-name: Provider Tests
+name: Python Provider Tests
 
 on:
   schedule:
@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
   issues: write
+
+defaults:
+  run:
+    working-directory: python
 
 jobs:
   provider-tests:

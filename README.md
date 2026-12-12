@@ -18,12 +18,12 @@
     <img src="https://media.meteostat.net/icon.svg" alt="Meteostat Logo" width="80" height="80">
   </a>
 
-  <h3 align="center">Meteostat Python Package</h3>
+  <h3 align="center">Meteostat</h3>
 
   <p align="center">
-    Access and analyze historical weather and climate data with Python.
+    Access and analyze historical weather and climate data.
     <p>
-      <a href="https://meteostat.net/docs/python"><strong>Explore the docs »</strong></a>
+      <a href="https://meteostat.net/docs"><strong>Explore the docs »</strong></a>
     </p>
     <p>
       <a href="https://meteostat.net">Visit Website</a>
@@ -35,47 +35,13 @@
   </p>
 </div>
 
-## 📚 Installation
+## 🧩 Components
 
-The Meteostat Python package is available through [PyPI](https://pypi.org/project/meteostat/):
+Meteostat consists of these open source components. The Python package and JSON API live in this repository; the others have their own repositories.
 
-```sh
-pip install meteostat
-```
-
-## 🚀 Usage
-
-Let's plot 2018 temperature data for Frankfurt, Germany:
-
-```python
-from datetime import date
-import matplotlib.pyplot as plt
-import meteostat as ms
-
-# Specify location and time range
-POINT = ms.Point(50.1155, 8.6842, 113)  # Try with your location
-START = date(2018, 1, 1)
-END = date(2018, 12, 31)
-
-# Get nearby weather stations
-stations = ms.nearby(POINT, limit=4)
-
-# Get daily data & perform interpolation
-ts = ms.daily(stations, START, END)
-df = ms.interpolate(ts, POINT).fetch()
-
-# Plot line chart including average, minimum and maximum temperature
-df.plot(y=[ms.Parameter.TEMP, ms.Parameter.TMIN, ms.Parameter.TMAX])
-plt.show()
-```
-
-Take a look at the expected output:
-
-![2018 temperature data for Frankfurt, Germany][product-screenshot]
-
-## 🤝 Contributing
-
-Please read our [contributing guidelines](https://meteostat.net/docs/python/contributing) for details on how to contribute to the Meteostat Python library.
+<p align="center">
+  <a href="python"><img src=".github/assets/components/python.svg" alt="Python Package" width="33%" align="top"></a><a href="https://rapidapi.com/meteostat/api/meteostat"><img src=".github/assets/components/api.svg" alt="JSON API" width="33%" align="top"></a><a href="https://github.com/meteostat/cli"><img src=".github/assets/components/cli.svg" alt="CLI" width="33%" align="top"></a><a href="https://github.com/meteostat/webapp"><img src=".github/assets/components/webapp.svg" alt="Webapp" width="33%" align="top"></a><a href="https://github.com/meteostat/webapp/tree/main/docs"><img src=".github/assets/components/docs.svg" alt="Documentation" width="33%" align="top"></a><a href="https://github.com/meteostat/weather-stations"><img src=".github/assets/components/weather-stations.svg" alt="Weather Stations" width="33%" align="top"></a>
+</p>
 
 ## 🌟 Featured In
 
@@ -88,23 +54,25 @@ Meteostat has been featured and used by various media outlets and organizations,
 
 Join the growing community of users and researchers relying on Meteostat for their weather data needs.
 
+## 🤝 Contributing
+
+Please read our [contributing guidelines](CONTRIBUTING.md).
+
 ## 📄 License
 
-Meteostat is licensed under the [**MIT License**](https://github.com/meteostat/meteostat/blob/main/LICENSE). Data provided by Meteostat is generally licensed under the [**Creative Commons Attribution 4.0 International (CC BY 4.0)**](https://creativecommons.org/licenses/by/4.0) license. Please refer to the [documentation](https://meteostat.net/docs/license) for more information.
+Meteostat is licensed under the [**MIT License**](LICENSE). Data provided by Meteostat is generally licensed under the [**Creative Commons Attribution 4.0 International (CC BY 4.0)**](https://creativecommons.org/licenses/by/4.0) license. Please refer to the [documentation](https://meteostat.net/docs/license) for more information.
 
 
 <!-- MARKDOWN LINKS & IMAGES -->
-<!-- https://www.markdownguide.org/basic-syntax/#reference-style-links -->
 [downloads-shield]: https://img.shields.io/pypi/dm/meteostat
 [downloads-url]: https://pypi.org/project/meteostat/
 [coverage-shield]: https://codecov.io/gh/meteostat/meteostat/branch/main/graph/badge.svg
 [coverage-url]: https://codecov.io/gh/meteostat/meteostat
-[provider-tests-shield]: https://github.com/meteostat/meteostat/actions/workflows/provider-tests.yml/badge.svg
-[provider-tests-url]: https://github.com/meteostat/meteostat/actions/workflows/provider-tests.yml
+[provider-tests-shield]: https://github.com/meteostat/meteostat/actions/workflows/python-provider-tests.yml/badge.svg
+[provider-tests-url]: https://github.com/meteostat/meteostat/actions/workflows/python-provider-tests.yml
 [issues-shield]: https://img.shields.io/github/issues/meteostat/meteostat.svg
 [issues-url]: https://github.com/meteostat/meteostat/issues
 [license-shield]: https://img.shields.io/github/license/meteostat/meteostat.svg
 [license-url]: https://github.com/meteostat/meteostat?tab=readme-ov-file#-license
-[product-screenshot]: https://meteostat.net/assets/content/example-f08336a8.png
 [stars-shield]: https://img.shields.io/github/stars/meteostat/meteostat.svg
 [stars-url]: https://github.com/meteostat/meteostat/stargazers

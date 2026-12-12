@@ -1,19 +1,11 @@
 ## Repository
 
 - https://github.com/meteostat/meteostat
+- Monorepo:
+  - `python/`: Meteostat Python library (see `python/AGENTS.md`), released as `v<version>` to PyPI
+  - `api/`: Meteostat API (FastAPI), released as `api-v<version>` to `ghcr.io/meteostat/api`
+- Each folder is a separate Poetry project; run commands from inside the folder
 - Use `gh` CLI to access issues, workflows, and more
 - Use Conventional Commits (ONLY `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `style`, `test` types allowed)
-
-## Documentation
-
-- https://github.com/meteostat/docs
-- Use Context7 MCP server (library: `dev_meteostat_net`) for documentation beyond the codebase
-
-## Testing
-
-- Use `pytest` for testing
-- Test levels:
-  - Unit tests: Individual functions and methods (mocked dependencies & data)
-  - Integration tests: Interactions between components (mocked data)
-  - Provider tests: Chronological data fetching to ensure compatibility with external APIs (real data)
-- EVERY provider MUST have a corresponding provider test
+  - Keep each commit within one package where possible: release-please builds each package's version and changelog from the commits that touch its folder
+- Naming: always "Meteostat API" (env prefix `MS_API_`), never "Meteostat Server"
