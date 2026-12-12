@@ -18,6 +18,19 @@ from meteostat_api.core.models import dump
 CSV = "text/csv"
 JSON = "application/json"
 
+# OpenAPI documentation of CSV responses
+CSV_RESPONSE: dict[int | str, dict[str, Any]] = {
+    200: {
+        "content": {
+            CSV: {
+                "schema": {"type": "string"},
+                "example": "time,temp,prcp\n2024-01-01,7.3,2.1\n",
+            }
+        },
+        "description": "JSON, or CSV when requested with `Accept: text/csv`",
+    }
+}
+
 
 def _media_ranges(accept: str) -> list[tuple[str, float]]:
     """
