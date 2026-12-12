@@ -24,12 +24,25 @@ FROM python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PATH="/opt/venv/bin:$PATH"
+    PATH="/opt/venv/bin:$PATH" \
+    MS_CACHE_DIRECTORY=/cache
 
 COPY --from=builder /opt/venv /opt/venv
 
-RUN useradd --create-home meteostat
+# The library's cache. Mount a volume to share it between containers or
+# keep it across restarts; it can be deleted at any time.
+RUN useradd --create-home meteostat \
+    && mkdir -p /cache \
+    && chown meteostat:meteostat /cache
+VOLUME /cache
+
 USER meteostat
+WORKDIR /app
 
 EXPOSE 8080
+
+# Readiness: /health returns 200 once stations and inventory are loaded
+HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=3 \
+    CMD ["python", "-c", "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2).status == 200 else 1)"]
+
 CMD ["uvicorn", "meteostat_api.main:app", "--host", "0.0.0.0", "--port", "8080"]
