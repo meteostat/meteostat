@@ -5,7 +5,7 @@ MCP server factory
 from fastmcp import FastMCP
 
 from meteostat_api.core.context import Context
-from meteostat_api.mcp import meta, stations, timeseries
+from meteostat_api.mcp import latest, meta, stations, timeseries
 from meteostat_api.version import VERSION
 
 INSTRUCTIONS = """\
@@ -32,4 +32,5 @@ def create_mcp(context: Context) -> FastMCP:
     meta.register(mcp, context)
     stations.register(mcp, context)
     timeseries.register(mcp, context)
+    latest.register(mcp, context)
     return mcp

@@ -71,7 +71,8 @@ Sources = Annotated[
 Timezone = Annotated[
     str | None,
     Field(
-        description="Hourly only: IANA time zone of start/end and of the "
-        "returned times, e.g. 'Europe/Berlin' (default: UTC)"
+        description="IANA time zone of the returned times (and, for hourly "
+        "data, of start/end), e.g. 'Europe/Berlin' (default: UTC). Hourly "
+        "and latest data only."
     ),
 ]
