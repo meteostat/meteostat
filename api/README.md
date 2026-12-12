@@ -26,6 +26,16 @@ All errors use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem detail
 
 ## Endpoints
 
+### Meta Information
+
+```
+GET /parameters
+GET /providers
+```
+
+- `/parameters` lists every meteorological parameter with name, unit, data type and the granularities that offer it. This defines the allowed values of `parameters`. Takes `units` (`metric`, `si` or `imperial`).
+- `/providers` lists the data providers with name, license, data quality grade (`record`, `observation`, `analysis` or `forecast`; analysis and forecast are model data) and coverage (period and countries).
+
 ### Health
 
 ```
@@ -37,6 +47,13 @@ Readiness check. Returns `200` with `{"status": "ok"}` once the instance can ser
 ## MCP Server
 
 The Meteostat API also serves an [MCP](https://modelcontextprotocol.io) server, built with [FastMCP](https://gofastmcp.com), at `/mcp` (Streamable HTTP, stateless). It runs in the same process as the HTTP API and can be turned off with `MS_API_MCP=false`.
+
+The tools are written by hand on top of the same core as the HTTP API and return the same `meta`/`data` structure (as structured content, with an output schema):
+
+| Tool              | HTTP equivalent   |
+| ----------------- | ----------------- |
+| `list_parameters` | `GET /parameters` |
+| `list_providers`  | `GET /providers`  |
 
 Errors are returned as tool errors with the same `detail` text as the HTTP API. Unexpected errors never expose exception details.
 
