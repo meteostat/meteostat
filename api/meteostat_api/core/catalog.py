@@ -1,0 +1,68 @@
+"""
+Catalog
+
+Meteorological parameters, granularities and unit systems, based on the
+Meteostat Python library's definitions.
+"""
+
+from meteostat import Granularity
+from meteostat import UnitSystem as Units
+from meteostat.api.daily import DEFAULT_PARAMETERS as DAILY_DEFAULTS
+from meteostat.api.hourly import DEFAULT_PARAMETERS as HOURLY_DEFAULTS
+from meteostat.api.monthly import DEFAULT_PARAMETERS as MONTHLY_DEFAULTS
+from meteostat.core.parameters import parameter_service
+from meteostat.typing import ParameterSpec
+
+
+# Parameters per granularity: the library's default parameters. They define
+# the allowed values (and the default) of ``parameters``.
+PARAMETERS: dict[Granularity, list[str]] = {
+    Granularity.HOURLY: [str(p) for p in HOURLY_DEFAULTS],
+    Granularity.DAILY: [str(p) for p in DAILY_DEFAULTS],
+    Granularity.MONTHLY: [str(p) for p in MONTHLY_DEFAULTS],
+    # Climate normals are computed from monthly data
+    Granularity.NORMALS: [str(p) for p in MONTHLY_DEFAULTS],
+}
+
+# Unit labels in other unit systems, by metric unit. Units which aren't
+# listed are the same in all unit systems. Matches the library's conversions
+# (meteostat.utils.conversions.CONVERSION_MAPPINGS).
+UNIT_LABELS: dict[str, dict[Units, str]] = {
+    "°C": {Units.IMPERIAL: "°F", Units.SI: "K"},
+    "mm": {Units.IMPERIAL: "in"},
+    "cm": {Units.IMPERIAL: "in"},
+    "m": {Units.IMPERIAL: "ft"},
+    "km/h": {Units.IMPERIAL: "mph", Units.SI: "m/s"},
+}
+
+
+def parameter_spec(parameter: str, granularity: Granularity) -> ParameterSpec | None:
+    """
+    Get the library's definition of a parameter
+    """
+    return parameter_service.get_parameter(parameter, granularity)  # type: ignore[arg-type]
+
+
+def unit(parameter: str, granularity: Granularity, units: Units) -> str | None:
+    """
+    Get the unit of a parameter in a unit system
+    """
+    spec = parameter_spec(parameter, granularity)
+    if spec is None or spec.unit is None:
+        return None
+    metric = str(spec.unit)
+    return UNIT_LABELS.get(metric, {}).get(units, metric)
+
+
+def units_of(
+    parameters: list[str], granularity: Granularity, units: Units
+) -> dict[str, str]:
+    """
+    Get the units of several parameters, leaving out unitless ones
+    """
+    result = {}
+    for parameter in parameters:
+        label = unit(parameter, granularity, units)
+        if label is not None:
+            result[parameter] = label
+    return result
