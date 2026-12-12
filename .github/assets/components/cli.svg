@@ -1,0 +1,20 @@
+<!-- Icon: lucide-static square-terminal (ISC License) -->
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="150" viewBox="0 0 240 150" role="img" aria-label="CLI">
+  <style>
+    .card { fill: #f6f8fa; stroke: #d0d7de; }
+    .icon { stroke: #0678be; }
+    .label { fill: #1f2328; }
+    @media (prefers-color-scheme: dark) {
+      .card { fill: #151b23; stroke: #3d444d; }
+      .icon { stroke: #4aa3df; }
+      .label { fill: #f0f6fc; }
+    }
+  </style>
+  <rect class="card" x="4" y="4" width="232" height="142" stroke-width="1"/>
+  <g class="icon" transform="translate(96 28) scale(2)" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m7 11 2-2-2-2" />
+    <path d="M11 13h4" />
+    <rect width="18" height="18" x="3" y="3" rx="2" ry="2" />
+  </g>
+  <text class="label" x="120" y="116" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="19" font-weight="600">CLI</text>
+</svg>

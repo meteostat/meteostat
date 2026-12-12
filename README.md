@@ -35,14 +35,13 @@
   </p>
 </div>
 
-## 📦 Packages
+## 🧩 Components
 
-This repository contains Meteostat's open source software:
+Meteostat consists of these open source components. The Python package and JSON API live in this repository; the others have their own repositories.
 
-| Folder              | Package                                    | Published as                                         | Tags            |
-| ------------------- | ------------------------------------------ | ---------------------------------------------------- | --------------- |
-| [`python`](python)  | Meteostat Python library                   | [`meteostat`](https://pypi.org/project/meteostat/) on PyPI | `v<version>`    |
-| [`api`](api)        | Meteostat API (RESTful JSON API, concept)  | `ghcr.io/meteostat/api` Docker image                 | `api-v<version>` |
+<p align="center">
+  <a href="python"><img src=".github/assets/components/python.svg" alt="Python Package" width="33%" align="top"></a><a href="api"><img src=".github/assets/components/api.svg" alt="JSON API" width="33%" align="top"></a><a href="https://github.com/meteostat/cli"><img src=".github/assets/components/cli.svg" alt="CLI" width="33%" align="top"></a><a href="https://github.com/meteostat/webapp"><img src=".github/assets/components/webapp.svg" alt="Webapp" width="33%" align="top"></a><a href="https://github.com/meteostat/docs"><img src=".github/assets/components/docs.svg" alt="Documentation" width="33%" align="top"></a><a href="https://github.com/meteostat/weather-stations"><img src=".github/assets/components/weather-stations.svg" alt="Weather Stations" width="33%" align="top"></a>
+</p>
 
 ## 🌟 Featured In
 
