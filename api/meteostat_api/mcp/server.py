@@ -4,6 +4,7 @@ MCP server factory
 
 from fastmcp import FastMCP
 
+from meteostat_api.core.context import Context
 from meteostat_api.version import VERSION
 
 INSTRUCTIONS = """\
@@ -14,13 +15,17 @@ nearby weather stations).
 """
 
 
-def create_mcp() -> FastMCP:
+def create_mcp(context: Context) -> FastMCP:
     """
     Create the Meteostat MCP server
+
+    Tools get the data sources and settings from ``context``, the same
+    object the HTTP API uses.
     """
-    return FastMCP(
+    mcp = FastMCP(
         "Meteostat",
         instructions=INSTRUCTIONS,
         version=VERSION,
         mask_error_details=True,
     )
+    return mcp
