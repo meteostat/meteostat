@@ -1,16 +1,16 @@
 <!-- Icon: lucide-static braces (ISC License) -->
 <svg xmlns="http://www.w3.org/2000/svg" width="240" height="150" viewBox="0 0 240 150" role="img" aria-label="JSON API">
   <style>
-    .card { fill: #f6f8fa; stroke: #d0d7de; }
+    .card { fill: #f6f8fa; }
     .icon { stroke: #0678be; }
     .label { fill: #1f2328; }
     @media (prefers-color-scheme: dark) {
-      .card { fill: #151b23; stroke: #3d444d; }
+      .card { fill: #151b23; }
       .icon { stroke: #4aa3df; }
       .label { fill: #f0f6fc; }
     }
   </style>
-  <rect class="card" x="4" y="4" width="232" height="142" stroke-width="1"/>
+  <rect class="card" x="2" y="2" width="236" height="146"/>
   <g class="icon" transform="translate(96 28) scale(2)" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
     <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1" />
     <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1" />
