@@ -44,29 +44,16 @@ This repository contains Meteostat's open source software:
 | [`python`](python)  | Meteostat Python library                   | [`meteostat`](https://pypi.org/project/meteostat/) on PyPI | `v<version>`    |
 | [`api`](api)        | Meteostat API (RESTful JSON API, concept)  | `ghcr.io/meteostat/api` Docker image                 | `api-v<version>` |
 
-## 🐍 Python Library
+## 🌟 Featured In
 
-```sh
-pip install meteostat
-```
+Meteostat has been featured and used by various media outlets and organizations, including:
 
-```python
-from datetime import date
-import meteostat as ms
+- [Towards Data Science](https://towardsdatascience.com/get-temperature-data-by-location-with-python-52ed872dd621/)
+- [ZEIT ONLINE](https://www.zeit.de/digital/internet/2022-03/desinformation-russland-ukraine-fotos-fake-news-falschinformation-echtheit)
+- [Deutsche Presse-Agentur (dpa)](https://dpa-factchecking.com/germany/230103-99-92282/)
+- [heise online](https://www.heise.de/news/Open-Source-Projekt-zu-Klimadaten-Meteostat-Python-Library-1-0-erschienen-4985015.html)
 
-POINT = ms.Point(50.1155, 8.6842, 113)
-stations = ms.nearby(POINT, limit=4)
-ts = ms.daily(stations, date(2018, 1, 1), date(2018, 12, 31))
-df = ms.interpolate(ts, POINT).fetch()
-```
-
-See the [library README](python/README.md) and the [documentation](https://meteostat.net/docs/python) for more.
-
-## 🚀 Releases
-
-Each package is released on its own. [release-please](https://github.com/googleapis/release-please) reads the [Conventional Commits](https://www.conventionalcommits.org) that touch a package's folder and opens a release PR for it. Merging the release PR creates the package's tag and GitHub release and publishes it.
-
-Configuration: [`release-please-config.json`](release-please-config.json), [`.release-please-manifest.json`](.release-please-manifest.json) and [`.github/workflows/release.yml`](.github/workflows/release.yml).
+Join the growing community of users and researchers relying on Meteostat for their weather data needs.
 
 ## 🤝 Contributing
 
