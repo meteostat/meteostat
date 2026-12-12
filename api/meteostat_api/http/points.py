@@ -38,21 +38,10 @@ from meteostat_api.http.responses import respond
 
 router = APIRouter(tags=["Points"], responses=ERROR_RESPONSES)
 
-INTERPOLATION = """
-
-Interpolated from up to `MS_API_POINT_STATIONS` (default 5) weather stations
-within `MS_API_POINT_RADIUS` (default 50 km) using the library's
-interpolation. Coordinates are rounded to 3 decimals; `meta.location` has the
-rounded coordinates and `meta.stations` the nearby stations interpolated
-from, with their distance.
-"""
-
 
 @router.get(
     "/point/hourly",
     response_model=PointTimeSeriesResponse,
-    description="Times are returned as ISO 8601 datetimes with offset in "
-    "`timezone`." + INTERPOLATION,
 )
 def point_hourly(
     context: ContextDep,
@@ -69,6 +58,14 @@ def point_hourly(
 ) -> Response:
     """
     Get hourly data for a point
+
+    Times are returned as ISO 8601 datetimes with offset in `timezone`.
+
+    Interpolated from up to `MS_API_POINT_STATIONS` (default 5) weather
+    stations within `MS_API_POINT_RADIUS` (default 50 km) using the
+    library's interpolation. Coordinates are rounded to 3 decimals:
+    `meta.location` has the rounded coordinates and `meta.stations` the
+    stations used, with their distance in meters.
     """
     return respond(
         points.point_timeseries(
@@ -91,7 +88,6 @@ def point_hourly(
 @router.get(
     "/point/daily",
     response_model=PointTimeSeriesResponse,
-    description=INTERPOLATION.strip(),
 )
 def point_daily(
     context: ContextDep,
@@ -108,6 +104,12 @@ def point_daily(
 ) -> Response:
     """
     Get daily data for a point
+
+    Interpolated from up to `MS_API_POINT_STATIONS` (default 5) weather
+    stations within `MS_API_POINT_RADIUS` (default 50 km) using the
+    library's interpolation. Coordinates are rounded to 3 decimals:
+    `meta.location` has the rounded coordinates and `meta.stations` the
+    stations used, with their distance in meters.
     """
     return respond(
         points.point_timeseries(
@@ -130,7 +132,6 @@ def point_daily(
 @router.get(
     "/point/monthly",
     response_model=PointTimeSeriesResponse,
-    description=INTERPOLATION.strip(),
 )
 def point_monthly(
     context: ContextDep,
@@ -147,6 +148,12 @@ def point_monthly(
 ) -> Response:
     """
     Get monthly data for a point
+
+    Interpolated from up to `MS_API_POINT_STATIONS` (default 5) weather
+    stations within `MS_API_POINT_RADIUS` (default 50 km) using the
+    library's interpolation. Coordinates are rounded to 3 decimals:
+    `meta.location` has the rounded coordinates and `meta.stations` the
+    stations used, with their distance in meters.
     """
     return respond(
         points.point_timeseries(
@@ -169,8 +176,6 @@ def point_monthly(
 @router.get(
     "/point/normals",
     response_model=PointNormalsResponse,
-    description="One row per month (`time` 1-12), with `meta.period` and "
-    "`meta.completeness` like the station endpoint." + INTERPOLATION,
 )
 def point_normals(
     context: ContextDep,
@@ -185,6 +190,15 @@ def point_normals(
 ) -> Response:
     """
     Get climate normals for a point
+
+    One row per month (`time` 1-12), with `meta.period` and
+    `meta.completeness` like the station endpoint.
+
+    Interpolated from up to `MS_API_POINT_STATIONS` (default 5) weather
+    stations within `MS_API_POINT_RADIUS` (default 50 km) using the
+    library's interpolation. Coordinates are rounded to 3 decimals:
+    `meta.location` has the rounded coordinates and `meta.stations` the
+    stations used, with their distance in meters.
     """
     return respond(
         points.point_normals(
