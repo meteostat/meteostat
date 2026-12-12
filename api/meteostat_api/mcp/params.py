@@ -76,3 +76,30 @@ Timezone = Annotated[
         "returned times, e.g. 'Europe/Berlin' (default: UTC)"
     ),
 ]
+
+OptionalStationId = Annotated[
+    str | None,
+    Field(
+        description="Meteostat station ID, e.g. '10637' (Frankfurt Airport); use "
+        "find_stations to look it up. Alternatively, give lat/lon for any "
+        "location."
+    ),
+]
+
+Lat = Annotated[
+    float | None,
+    Field(
+        description="Latitude of a location, instead of station; data is "
+        "computed from nearby weather stations"
+    ),
+]
+
+Lon = Annotated[float | None, Field(description="Longitude of a location")]
+
+Elevation = Annotated[
+    int | None,
+    Field(
+        description="Elevation of the location in meters (optional, improves "
+        "temperatures in hilly terrain)"
+    ),
+]
