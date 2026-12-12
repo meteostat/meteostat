@@ -287,3 +287,53 @@ def normals_period(start: int | str | None, end: int | str | None) -> Period:
     end_year = _year(end, "end")
     _order(start_year, end_year)
     return Period(start_year, end_year)
+
+
+def latitude(value: float | None, name: str = "lat") -> float | None:
+    """
+    Validate a latitude (-90 to 90)
+    """
+    if value is None:
+        return None
+    if not -90 <= value <= 90:
+        raise ValidationError.param(
+            name, f"Invalid value '{value}' for '{name}'. Must be between -90 and 90"
+        )
+    return float(value)
+
+
+def longitude(value: float | None, name: str = "lon") -> float | None:
+    """
+    Validate a longitude (-180 to 180)
+    """
+    if value is None:
+        return None
+    if not -180 <= value <= 180:
+        raise ValidationError.param(
+            name,
+            f"Invalid value '{value}' for '{name}'. Must be between -180 and 180",
+        )
+    return float(value)
+
+
+def integer(
+    value: int | None,
+    name: str,
+    default: int,
+    minimum: int | None = None,
+    maximum: int | None = None,
+) -> int:
+    """
+    Validate an integer within limits
+    """
+    if value is None:
+        return default
+    if minimum is not None and value < minimum:
+        raise ValidationError.param(
+            name, f"Invalid value '{value}' for '{name}'. Must be at least {minimum}"
+        )
+    if maximum is not None and value > maximum:
+        raise ValidationError.param(
+            name, f"Invalid value '{value}' for '{name}'. Must be at most {maximum}"
+        )
+    return int(value)

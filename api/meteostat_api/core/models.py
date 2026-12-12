@@ -158,3 +158,101 @@ class ProvidersResponse(Response):
 
     meta: EmptyMeta
     data: list[Provider]
+
+
+class InventoryRow(Model):
+    """
+    Data availability of a station for one provider and parameter
+    """
+
+    provider: str = Field(examples=["dwd_hourly"])
+    parameter: str = Field(examples=["temp"])
+    start: str | None = Field(
+        description="First date (YYYY-MM-DD)", examples=["1949-01-01"]
+    )
+    end: str | None = Field(
+        description="Last date (YYYY-MM-DD)", examples=["2026-12-09"]
+    )
+    completeness: int | None = Field(
+        description="Share of available data in percent (0-100)", examples=[98]
+    )
+
+
+class Station(Model):
+    """
+    A weather station
+
+    Fields which aren't requested through ``fields`` are left out.
+    """
+
+    id: str = Field(description="Meteostat station ID", examples=["10637"])
+    name: str | None = Field(
+        default=None, description="English name", examples=["Frankfurt Airport"]
+    )
+    names: dict[str, str] | None = Field(
+        default=None,
+        description="Names by language (ISO 639-1); only included through `fields`",
+        examples=[{"en": "Frankfurt Airport", "de": "Frankfurt Flughafen"}],
+    )
+    country: str | None = Field(
+        default=None, description="ISO 3166-1 alpha-2 country code", examples=["DE"]
+    )
+    region: str | None = Field(
+        default=None,
+        description="Region code (ISO 3166-2 subdivision, without country)",
+        examples=["HE"],
+    )
+    latitude: float | None = Field(default=None, examples=[50.05])
+    longitude: float | None = Field(default=None, examples=[8.6])
+    elevation: int | None = Field(default=None, description="Meters", examples=[111])
+    timezone: str | None = Field(default=None, examples=["Europe/Berlin"])
+    identifiers: dict[str, str] | None = Field(
+        default=None,
+        description="Identifiers, e.g. wmo, icao, national",
+        examples=[{"wmo": "10637", "icao": "EDDF"}],
+    )
+    distance: int | None = Field(
+        default=None,
+        description="Distance in meters; only when searching around a point",
+        examples=[7310],
+    )
+    inventory: list[InventoryRow] | None = Field(
+        default=None, description="MCP only: the station's inventory, if requested"
+    )
+
+
+class StationListMeta(Model):
+    """
+    Meta data of a station search
+    """
+
+    total: int = Field(description="Total number of matches", examples=[1])
+    limit: int = Field(examples=[10])
+    offset: int = Field(examples=[0])
+
+
+class StationListResponse(Response):
+    """
+    Weather stations
+    """
+
+    meta: StationListMeta
+    data: list[Station]
+
+
+class StationResponse(Response):
+    """
+    A weather station
+    """
+
+    meta: EmptyMeta
+    data: Station
+
+
+class InventoryResponse(Response):
+    """
+    A weather station's inventory
+    """
+
+    meta: EmptyMeta
+    data: list[InventoryRow]
