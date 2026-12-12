@@ -107,8 +107,25 @@ def respond(
     Serialize a core response as JSON, or as CSV if allowed and requested
     """
     body = dump(response)
+    headers = cache_headers(response.max_age)
     if csv_allowed and wants_csv(request):
         data = body.get("data") or []
         columns = response.columns if isinstance(response, DataResponse) else None
-        return Response(to_csv(data, columns), media_type=f"{CSV}; charset=utf-8")
-    return JSONResponse(body)
+        return Response(
+            to_csv(data, columns), media_type=f"{CSV}; charset=utf-8", headers=headers
+        )
+    return JSONResponse(body, headers=headers)
+
+
+NO_STORE = {"Cache-Control": "no-store"}
+
+
+def cache_headers(max_age: int | None) -> dict[str, str]:
+    """
+    Cache-Control header for a caching hint of the core
+    """
+    if max_age is None:
+        return {}
+    if max_age <= 0:
+        return dict(NO_STORE)
+    return {"Cache-Control": f"public, max-age={max_age}"}

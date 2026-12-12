@@ -138,9 +138,10 @@ def create_app(
         Readiness check: passes (200) once the instance can serve requests,
         returns 503 while it's starting
         """
+        headers = {"Cache-Control": "no-store"}
         if app.state.ready:
-            return JSONResponse({"status": "ok"})
-        return JSONResponse({"status": "starting"}, status_code=503)
+            return JSONResponse({"status": "ok"}, headers=headers)
+        return JSONResponse({"status": "starting"}, status_code=503, headers=headers)
 
     if mcp_app:
         app.mount(MCP_PATH, mcp_app)
