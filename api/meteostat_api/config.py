@@ -1,0 +1,98 @@
+"""
+Settings
+
+The Meteostat API is configured through environment variables with the
+prefix ``MS_API_``, e.g. ``MS_API_HOURLY_MAX_DAYS=60``. The Meteostat Python
+library reads its own ``MS_`` variables (e.g. ``MS_CACHE_DIRECTORY``).
+"""
+
+import os
+from collections.abc import Mapping
+from dataclasses import dataclass, fields
+from typing import Any, Self
+
+PREFIX = "MS_API_"
+
+# The observations file covers the last three days
+LATEST_MAX_AGE_LIMIT = 3 * 24 * 60 * 60
+
+_TRUE = {"1", "true", "yes", "on"}
+_FALSE = {"0", "false", "no", "off"}
+
+
+def _parse(name: str, value: str, kind: type) -> Any:
+    """
+    Parse the value of an environment variable
+    """
+    value = value.strip()
+    if kind is bool:
+        if value.lower() in _TRUE:
+            return True
+        if value.lower() in _FALSE:
+            return False
+        raise ValueError(f"{PREFIX}{name.upper()} must be true or false")
+    try:
+        return kind(value)
+    except ValueError:
+        raise ValueError(
+            f"{PREFIX}{name.upper()} must be a number, got '{value}'"
+        ) from None
+
+
+@dataclass(frozen=True)
+class Settings:
+    """
+    Meteostat API settings
+    """
+
+    # Maximum date range of hourly data in days
+    hourly_max_days: int = 30
+    # Maximum date range of daily data in days
+    daily_max_days: int = 3650
+    # Maximum age of /latest values in seconds (at most three days)
+    latest_max_age: int = 10800
+    # Minimum length of climate normals periods in years
+    normals_min_years: int = 10
+    # Search radius for the stations of point data in meters
+    point_radius: int = 50000
+    # Maximum number of stations used for point data
+    point_stations: int = 5
+    # Interpolation: maximum distance (m) and elevation difference (m) for
+    # using the nearest station's values directly
+    point_distance_threshold: int = 5000
+    point_elevation_threshold: int = 50
+    # Interpolation: weight of the elevation difference in the effective
+    # distance, and power of the inverse distance weighting
+    point_elevation_weight: float = 10.0
+    point_power: float = 2.0
+    # Interpolation: lapse rate (°C per 1000 m) and the minimum elevation
+    # difference (m) at which temperatures are adjusted
+    point_lapse_rate: float = 6.5
+    point_lapse_rate_threshold: int = 50
+    # Serve the MCP server at /mcp
+    mcp: bool = True
+
+    def __post_init__(self) -> None:
+        for field in fields(self):
+            value = getattr(self, field.name)
+            if field.type in (int, float) and value < 0:
+                raise ValueError(f"{PREFIX}{field.name.upper()} must not be negative")
+        for name in ("hourly_max_days", "daily_max_days", "point_stations"):
+            if getattr(self, name) < 1:
+                raise ValueError(f"{PREFIX}{name.upper()} must be at least 1")
+        if self.latest_max_age > LATEST_MAX_AGE_LIMIT:
+            # The observations file doesn't cover more than three days
+            object.__setattr__(self, "latest_max_age", LATEST_MAX_AGE_LIMIT)
+
+    @classmethod
+    def from_env(cls, environ: Mapping[str, str] | None = None) -> Self:
+        """
+        Read settings from ``MS_API_*`` environment variables
+        """
+        environ = os.environ if environ is None else environ
+        values: dict[str, Any] = {}
+        for field in fields(cls):
+            raw = environ.get(f"{PREFIX}{field.name.upper()}")
+            if raw is not None and raw.strip() != "":
+                values[field.name] = _parse(field.name, raw, field.type)  # type: ignore[arg-type]
+        return cls(**values)
