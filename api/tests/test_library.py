@@ -9,6 +9,7 @@ import meteostat as ms
 import pandas as pd
 import pytest
 
+from meteostat_api.core import catalog
 from meteostat_api.sources import Interpolation, PointRequest, TimeSeriesRequest
 from meteostat_api.sources.library import (
     LibraryObservationSource,
@@ -117,3 +118,7 @@ def test_observations(calls):
     _, _, kwargs = calls[0]
     assert kwargs["providers"] == [ms.Provider.OBSERVATIONS]
     assert list(df.columns) == ["temp", "temp_source"]
+
+
+def test_default_normals_period():
+    assert catalog.DEFAULT_NORMALS_PERIOD == (1991, 2020)

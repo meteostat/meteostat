@@ -1,0 +1,368 @@
+"""
+Time series: hourly, daily and monthly data and climate normals
+
+The functions here are shared by station and point data.
+"""
+
+import math
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import pandas as pd
+
+from meteostat_api.core import catalog, validation
+from meteostat_api.core.catalog import Granularity, Units
+from meteostat_api.core.context import Context
+from meteostat_api.core.errors import ValidationError
+from meteostat_api.core.meta import data_meta, providers_of
+from meteostat_api.core.models import (
+    DataMeta,
+    DataRow,
+    NormalsMeta,
+    NormalsResponse,
+    Period,
+    TimeSeriesResponse,
+)
+from meteostat_api.core.stations import require_station
+from meteostat_api.core.validation import ListValue
+from meteostat_api.sources import TimeSeriesData, TimeSeriesRequest
+
+# Granularities of time series (normals have their own functions)
+SERIES = (Granularity.HOURLY, Granularity.DAILY, Granularity.MONTHLY)
+
+# Decimal places of returned values (after unit conversion)
+DECIMALS = 3
+
+
+def parse_granularity(value: Granularity | str | None) -> Granularity:
+    """
+    Validate the granularity of a time series
+    """
+    if isinstance(value, Granularity) and value in SERIES:
+        return value
+    allowed = [str(g) for g in SERIES]
+    text = str(value or "").strip().lower()
+    if text not in allowed:
+        raise ValidationError.param(
+            "granularity",
+            f"Invalid granularity '{value}'. Allowed values: {', '.join(allowed)}",
+        )
+    return Granularity(text)
+
+
+@dataclass(frozen=True)
+class Options:
+    """
+    Validated options of a time series request
+    """
+
+    granularity: Granularity
+    parameters: list[str]
+    units: Units
+    model: bool
+    timezone: str
+    sources: bool
+    request: TimeSeriesRequest
+
+
+def options(
+    context: Context,
+    granularity: Granularity,
+    start: str | None,
+    end: str | None,
+    parameters: ListValue = None,
+    units: str | None = None,
+    model: bool | None = None,
+    timezone: str | None = None,
+    sources: bool | None = None,
+) -> Options:
+    """
+    Validate the arguments of a time series request
+    """
+    settings = context.settings
+    selected = validation.parameters(parameters, granularity)
+    system = validation.units(units)
+    include_model = model is not False
+    include_sources = bool(sources)
+    if granularity is Granularity.HOURLY:
+        tz = validation.timezone(timezone)
+        period = validation.hourly_period(start, end, tz, settings.hourly_max_days)
+    else:
+        if timezone is not None and timezone.strip():
+            raise ValidationError.param(
+                "timezone", "'timezone' is only supported for hourly data"
+            )
+        tz = "UTC"
+        if granularity is Granularity.DAILY:
+            period = validation.daily_period(start, end, settings.daily_max_days)
+        else:
+            period = validation.monthly_period(start, end)
+    return Options(
+        granularity=granularity,
+        parameters=selected,
+        units=system,
+        model=include_model,
+        timezone=tz,
+        sources=include_sources,
+        request=TimeSeriesRequest(
+            granularity=str(granularity),
+            parameters=selected,
+            start=period.start,
+            end=period.end,
+            model=include_model,
+        ),
+    )
+
+
+def _time_formatter(granularity: Granularity, tz: str) -> Callable[[Any], str | int]:
+    if granularity is Granularity.HOURLY:
+        zone = ZoneInfo(tz)
+
+        def hourly(value: Any) -> str:
+            stamp = pd.Timestamp(value)
+            if stamp.tzinfo is None:
+                stamp = stamp.tz_localize("UTC")
+            return stamp.tz_convert(zone).isoformat()
+
+        return hourly
+    if granularity is Granularity.DAILY:
+        return lambda value: pd.Timestamp(value).strftime("%Y-%m-%d")
+    if granularity is Granularity.MONTHLY:
+        return lambda value: pd.Timestamp(value).strftime("%Y-%m")
+    return lambda value: int(value)
+
+
+def _clean(value: Any) -> Any:
+    """
+    Convert a DataFrame value to a JSON-compatible Python value
+    """
+    if value is None or value is pd.NA:
+        return None
+    if hasattr(value, "item"):
+        value = value.item()
+    if isinstance(value, float) and math.isnan(value):
+        return None
+    return value
+
+
+def _value_converter(
+    parameter: str, granularity: Granularity, units: Units
+) -> Callable[[Any], Any]:
+    convert = catalog.converter(parameter, granularity, units)
+    integer = catalog.is_integer(parameter, granularity) and convert is None
+
+    def value(raw: Any) -> Any:
+        raw = _clean(raw)
+        if raw is None:
+            return None
+        if convert is not None:
+            raw = convert(raw)
+            if raw is None:
+                return None
+        if integer:
+            return int(round(raw))
+        return round(float(raw), DECIMALS)
+
+    return value
+
+
+def rows(
+    df: pd.DataFrame | None,
+    granularity: Granularity,
+    parameters: list[str],
+    units: Units,
+    tz: str = "UTC",
+    sources: bool = False,
+) -> list[DataRow]:
+    """
+    Convert a metric DataFrame (with source columns) to data rows in a unit
+    system. Every row has every requested parameter (null if missing).
+    """
+    if df is None or df.empty:
+        return []
+    df = df.sort_index()
+    time = _time_formatter(granularity, tz)
+    converters = {p: _value_converter(p, granularity, units) for p in parameters}
+    columns = {p: df[p].tolist() if p in df.columns else None for p in parameters}
+    source_columns = {
+        p: df[f"{p}_source"].tolist() if f"{p}_source" in df.columns else None
+        for p in parameters
+    }
+    result = []
+    for i, index in enumerate(df.index):
+        values: dict[str, Any] = {"time": time(index)}
+        origin: dict[str, str] = {}
+        for parameter in parameters:
+            column = columns[parameter]
+            value = converters[parameter](column[i]) if column is not None else None
+            values[parameter] = value
+            source_column = source_columns[parameter]
+            if sources and value is not None and source_column is not None:
+                source = _clean(source_column[i])
+                if source:
+                    origin[parameter] = str(source)
+        if sources:
+            values["sources"] = origin
+        result.append(DataRow(**values))
+    return result
+
+
+def _selected(df: pd.DataFrame | None, parameters: list[str]) -> pd.DataFrame | None:
+    """
+    Only the requested parameters and their sources
+    """
+    if df is None or df.empty:
+        return None
+    columns = [c for p in parameters for c in (p, f"{p}_source") if c in df.columns]
+    return df[columns]
+
+
+def meta(
+    df: pd.DataFrame | None,
+    granularity: Granularity,
+    parameters: list[str],
+    units: Units,
+) -> DataMeta:
+    """
+    Meta data of a time series: units and the contributing providers
+    """
+    return data_meta(parameters, granularity, units, providers_of(df))
+
+
+def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
+    """
+    Build a time series response from source data
+    """
+    df = _selected(data.df, opts.parameters)
+    return TimeSeriesResponse(
+        meta=meta(df, opts.granularity, opts.parameters, opts.units),
+        data=rows(
+            df,
+            opts.granularity,
+            opts.parameters,
+            opts.units,
+            opts.timezone,
+            opts.sources,
+        ),
+    )
+
+
+def station_timeseries(
+    context: Context,
+    station: str,
+    granularity: Granularity | str,
+    start: str | None = None,
+    end: str | None = None,
+    parameters: ListValue = None,
+    units: str | None = None,
+    model: bool | None = None,
+    timezone: str | None = None,
+    sources: bool | None = None,
+) -> TimeSeriesResponse:
+    """
+    Get a weather station's hourly, daily or monthly data
+    """
+    granularity = parse_granularity(granularity)
+    record = require_station(context, station)
+    opts = options(
+        context, granularity, start, end, parameters, units, model, timezone, sources
+    )
+    data = context.sources.timeseries.station(record.id, opts.request)
+    return response(opts, data)
+
+
+@dataclass(frozen=True)
+class NormalsOptions:
+    """
+    Validated options of a climate normals request
+    """
+
+    parameters: list[str]
+    units: Units
+    request: TimeSeriesRequest
+    # The requested period, None for the library's default
+    period: tuple[int, int] | None
+
+
+def normals_options(
+    start: int | str | None,
+    end: int | str | None,
+    parameters: ListValue = None,
+    units: str | None = None,
+) -> NormalsOptions:
+    """
+    Validate the arguments of a climate normals request
+    """
+    selected = validation.parameters(parameters, Granularity.NORMALS)
+    system = validation.units(units)
+    period = validation.normals_period(start, end)
+    requested = (
+        (int(period.start), int(period.end))  # type: ignore[arg-type]
+        if period.start is not None
+        else None
+    )
+    used = requested or catalog.DEFAULT_NORMALS_PERIOD
+    return NormalsOptions(
+        parameters=selected,
+        units=system,
+        period=requested,
+        request=TimeSeriesRequest(
+            granularity=str(Granularity.NORMALS),
+            parameters=selected,
+            start=used[0],
+            end=used[1],
+        ),
+    )
+
+
+def too_short(context: Context, period: tuple[int, int] | None) -> bool:
+    """
+    Whether a custom period is shorter than the configured minimum
+    """
+    if period is None:
+        return False
+    return period[1] - period[0] + 1 < context.settings.normals_min_years
+
+
+def normals_response(
+    opts: NormalsOptions, data: TimeSeriesData | None
+) -> NormalsResponse:
+    """
+    Build a climate normals response (``data`` is None below the minimum
+    period length)
+    """
+    df = _selected(data.df, opts.parameters) if data else None
+    base = meta(df, Granularity.NORMALS, opts.parameters, opts.units)
+    return NormalsResponse(
+        meta=NormalsMeta(
+            **base.model_dump(),
+            period=Period(start=opts.request.start, end=opts.request.end),
+            completeness=(data.completeness or 0) if data else 0,
+        ),
+        data=rows(df, Granularity.NORMALS, opts.parameters, opts.units),
+    )
+
+
+def station_normals(
+    context: Context,
+    station: str,
+    start: int | str | None = None,
+    end: int | str | None = None,
+    parameters: ListValue = None,
+    units: str | None = None,
+) -> NormalsResponse:
+    """
+    Get a weather station's climate normals
+
+    Without ``start`` and ``end``, the library's default reference period
+    applies. Periods shorter than ``MS_API_NORMALS_MIN_YEARS`` return no
+    data.
+    """
+    record = require_station(context, station)
+    opts = normals_options(start, end, parameters, units)
+    if too_short(context, opts.period):
+        return normals_response(opts, None)
+    data = context.sources.timeseries.station(record.id, opts.request)
+    return normals_response(opts, data)

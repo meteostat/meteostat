@@ -5,7 +5,11 @@ Meteorological parameters, granularities and unit systems, based on the
 Meteostat Python library's definitions.
 """
 
-from meteostat import Granularity
+import inspect
+from collections.abc import Callable
+from typing import Any
+
+from meteostat import Granularity, normals
 from meteostat import UnitSystem as Units
 from meteostat.api.daily import DEFAULT_PARAMETERS as DAILY_DEFAULTS
 from meteostat.api.hourly import DEFAULT_PARAMETERS as HOURLY_DEFAULTS
@@ -14,6 +18,7 @@ from meteostat.core.parameters import parameter_service
 from meteostat.core.providers import provider_service
 from meteostat.enumerations import Grade
 from meteostat.typing import ParameterSpec, ProviderSpec
+from meteostat.utils.conversions import CONVERSION_MAPPINGS
 
 
 # Parameters per granularity: the library's default parameters. They define
@@ -25,6 +30,10 @@ PARAMETERS: dict[Granularity, list[str]] = {
     # Climate normals are computed from monthly data
     Granularity.NORMALS: [str(p) for p in MONTHLY_DEFAULTS],
 }
+
+# The library's default reference period of climate normals
+_NORMALS = inspect.signature(normals).parameters
+DEFAULT_NORMALS_PERIOD = (int(_NORMALS["start"].default), int(_NORMALS["end"].default))
 
 # Unit labels in other unit systems, by metric unit. Units which aren't
 # listed are the same in all unit systems. Matches the library's conversions
@@ -101,3 +110,25 @@ def provider(provider_id: str) -> ProviderSpec | None:
     Get a data provider by ID
     """
     return provider_service.get_provider(provider_id)
+
+
+def converter(
+    parameter: str, granularity: Granularity, units: Units
+) -> Callable[[Any], Any] | None:
+    """
+    The library's function which converts a metric value of a parameter to
+    another unit system, if any
+    """
+    spec = parameter_spec(parameter, granularity)
+    if spec is None or spec.unit is None or units is Units.METRIC:
+        return None
+    mapping = CONVERSION_MAPPINGS.get(spec.unit, {})
+    return mapping.get(units)
+
+
+def is_integer(parameter: str, granularity: Granularity) -> bool:
+    """
+    Whether a parameter's values are integers (in metric units)
+    """
+    spec = parameter_spec(parameter, granularity)
+    return spec is not None and data_type(spec.dtype) == "integer"
