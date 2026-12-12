@@ -77,6 +77,20 @@ Example row with `sources=true`:
  "sources": {"temp": "metar", "prcp": "dwd_hourly"}}
 ```
 
+### Caching
+
+Responses include `Cache-Control` headers based on the granularity and on how recent the requested data is:
+
+| Response                                   | `max-age`                         |
+| ------------------------------------------ | --------------------------------- |
+| `/parameters`, `/providers`, stations      | 1 day                             |
+| Inventory                                  | 6 hours                           |
+| Hourly data (until the last 3 days / last 5 weeks / older) | 10 minutes / 1 hour / 1 day |
+| Daily data (until the last 3 days / last 5 weeks / older)  | 1 hour / 6 hours / 1 day    |
+| Monthly data (open-ended or recent / older) | 6 hours / 1 day                  |
+| Climate normals                            | 7 days                            |
+| Errors and `/health`                       | `no-store`                        |
+
 ## Endpoints
 
 ### Weather Stations
@@ -307,6 +321,16 @@ poetry run pytest
 Unit tests run offline, with small extracts of the Meteostat datasets in `tests/data`.
 
 It depends on the released `meteostat` package from PyPI. To develop against the library in `../python`, run `poetry run pip install -e ../python`.
+
+### Workers
+
+The Meteostat API never changes the library's global configuration per request, and the library writes cache files atomically, so several workers can share one cache directory (`MS_CACHE_DIRECTORY`):
+
+```sh
+uvicorn meteostat_api.main:app --workers 4
+```
+
+Uvicorn also reads the number of workers from `WEB_CONCURRENCY`. Each worker keeps its own copy of the stations and inventory in memory and reports readiness on its own.
 
 ### Docker
 
