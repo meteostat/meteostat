@@ -346,3 +346,64 @@ class NormalsResponse(Response):
 
     meta: NormalsMeta
     data: list[DataRow]
+
+
+class LatestSource(Model):
+    """
+    Time and provider of a latest value
+    """
+
+    time: str = Field(
+        description="Hour of the value (ISO 8601 datetime with offset)",
+        examples=["2024-01-01T12:00:00+00:00"],
+    )
+    source: str = Field(description="Provider(s) of the value", examples=["metar"])
+
+
+class LatestRow(_Row):
+    """
+    The newest value of each parameter
+
+    ``time`` is the newest hour used. Parameters without a value within the
+    maximum age are left out.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+        json_schema_extra={
+            "additionalProperties": {"type": ["number", "integer"]},
+            "examples": [
+                {
+                    "time": "2024-01-01T12:00:00+00:00",
+                    "temp": 3.1,
+                    "rhum": 87,
+                    "sources": {
+                        "temp": {
+                            "time": "2024-01-01T12:00:00+00:00",
+                            "source": "metar",
+                        },
+                        "rhum": {
+                            "time": "2024-01-01T11:00:00+00:00",
+                            "source": "dwd_poi",
+                        },
+                    },
+                }
+            ],
+        },
+    )
+
+    time: str = Field(
+        description="The newest hour used (ISO 8601 datetime with offset)"
+    )
+    sources: dict[str, LatestSource] | None = Field(
+        default=None, description="Time and provider of each value (with sources=true)"
+    )
+
+
+class LatestResponse(Response):
+    """
+    The latest observations: ``data`` is null if there's no recent data
+    """
+
+    meta: DataMeta
+    data: LatestRow | None

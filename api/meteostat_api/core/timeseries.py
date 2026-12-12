@@ -116,7 +116,7 @@ def options(
     )
 
 
-def _time_formatter(granularity: Granularity, tz: str) -> Callable[[Any], str | int]:
+def time_formatter(granularity: Granularity, tz: str) -> Callable[[Any], str | int]:
     if granularity is Granularity.HOURLY:
         zone = ZoneInfo(tz)
 
@@ -134,7 +134,7 @@ def _time_formatter(granularity: Granularity, tz: str) -> Callable[[Any], str | 
     return lambda value: int(value)
 
 
-def _clean(value: Any) -> Any:
+def clean(value: Any) -> Any:
     """
     Convert a DataFrame value to a JSON-compatible Python value
     """
@@ -147,14 +147,14 @@ def _clean(value: Any) -> Any:
     return value
 
 
-def _value_converter(
+def value_converter(
     parameter: str, granularity: Granularity, units: Units
 ) -> Callable[[Any], Any]:
     convert = catalog.converter(parameter, granularity, units)
     integer = catalog.is_integer(parameter, granularity) and convert is None
 
     def value(raw: Any) -> Any:
-        raw = _clean(raw)
+        raw = clean(raw)
         if raw is None:
             return None
         if convert is not None:
@@ -183,8 +183,8 @@ def rows(
     if df is None or df.empty:
         return []
     df = df.sort_index()
-    time = _time_formatter(granularity, tz)
-    converters = {p: _value_converter(p, granularity, units) for p in parameters}
+    time = time_formatter(granularity, tz)
+    converters = {p: value_converter(p, granularity, units) for p in parameters}
     columns = {p: df[p].tolist() if p in df.columns else None for p in parameters}
     source_columns = {
         p: df[f"{p}_source"].tolist() if f"{p}_source" in df.columns else None
@@ -200,7 +200,7 @@ def rows(
             values[parameter] = value
             source_column = source_columns[parameter]
             if sources and value is not None and source_column is not None:
-                source = _clean(source_column[i])
+                source = clean(source_column[i])
                 if source:
                     origin[parameter] = str(source)
         if sources:
