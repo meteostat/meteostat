@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from meteostat_api.core import catalog, validation
+from meteostat_api.core import caching, catalog, validation
 from meteostat_api.core.catalog import Granularity, Units
 from meteostat_api.core.context import Context
 from meteostat_api.core.errors import ValidationError
@@ -247,6 +247,7 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
     Build a time series response from source data
     """
     df = _selected(data.df, opts.parameters)
+    max_age = caching.timeseries(opts.granularity, opts.request.end)  # type: ignore[arg-type]
     response = TimeSeriesResponse(
         meta=meta(df, opts.granularity, opts.parameters, opts.units),
         data=rows(
@@ -259,7 +260,7 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
         ),
     )
     response.with_columns(columns(opts.parameters, opts.sources))
-    return response
+    return response.cache(max_age)
 
 
 def station_timeseries(
@@ -359,7 +360,7 @@ def normals_response(
         data=rows(df, Granularity.NORMALS, opts.parameters, opts.units),
     )
     response.with_columns(columns(opts.parameters))
-    return response
+    return response.cache(caching.NORMALS)
 
 
 def station_normals(

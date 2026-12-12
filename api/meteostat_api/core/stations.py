@@ -4,7 +4,7 @@ Weather stations: search, lookup and inventory
 
 from typing import TypeVar
 
-from meteostat_api.core import validation
+from meteostat_api.core import caching, validation
 from meteostat_api.core.context import Context
 from meteostat_api.core.errors import NotFoundError, ValidationError
 from meteostat_api.core.models import (
@@ -133,7 +133,7 @@ def find_stations(
     return StationListResponse(
         meta=StationListMeta(total=page.total, limit=limit, offset=offset),
         data=[to_station(record, selected) for record in page.items],
-    )
+    ).cache(caching.STATIONS)
 
 
 def _text(value: str | None) -> str | None:
@@ -167,7 +167,9 @@ def get_station(
     """
     selected = validation.fields(fields, FIELDS)
     record = require_station(context, station_id)
-    return StationResponse(meta=EmptyMeta(), data=to_station(record, selected))
+    return StationResponse(meta=EmptyMeta(), data=to_station(record, selected)).cache(
+        caching.STATIONS
+    )
 
 
 def get_station_with_inventory(
@@ -184,7 +186,8 @@ def get_station_with_inventory(
     station = to_station(record, selected, StationWithInventory)
     if inventory:
         station.inventory = inventory_rows(context, record.id)
-    return StationWithInventoryResponse(meta=EmptyMeta(), data=station)
+    max_age = caching.INVENTORY if inventory else caching.STATIONS
+    return StationWithInventoryResponse(meta=EmptyMeta(), data=station).cache(max_age)
 
 
 def get_inventory(context: Context, station_id: str) -> InventoryResponse:
@@ -192,4 +195,6 @@ def get_inventory(context: Context, station_id: str) -> InventoryResponse:
     Get a weather station's inventory, sorted by provider and parameter
     """
     record = require_station(context, station_id)
-    return InventoryResponse(meta=EmptyMeta(), data=inventory_rows(context, record.id))
+    return InventoryResponse(
+        meta=EmptyMeta(), data=inventory_rows(context, record.id)
+    ).cache(caching.INVENTORY)

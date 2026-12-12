@@ -146,7 +146,7 @@ def point_timeseries(
         data=base.data,
     )
     response.with_columns(base.columns)
-    return response
+    return response.cache(base.max_age)
 
 
 def point_normals(
@@ -181,7 +181,7 @@ def point_normals(
         data=base.data,
     )
     response.with_columns(base.columns)
-    return response
+    return response.cache(base.max_age)
 
 
 def is_point(

@@ -10,7 +10,7 @@ Fields which don't apply to a response are left unset and not serialized
 measurement) are kept as ``null``.
 """
 
-from typing import Any
+from typing import Any, Self
 
 from pydantic import (
     BaseModel,
@@ -45,7 +45,7 @@ class Response(Model):
         """
         return self._max_age
 
-    def cache(self, max_age: int | None) -> "Response":
+    def cache(self, max_age: int | None) -> Self:
         """
         Set the caching hint and return the response
         """
