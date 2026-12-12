@@ -32,7 +32,7 @@ All errors use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem detail
 GET /health
 ```
 
-Readiness check. Returns `{"status": "ok"}` once the instance can serve requests, and `{"status": "starting"}` before that.
+Readiness check. Returns `200` with `{"status": "ok"}` once the instance can serve requests, and `503` with `{"status": "starting"}` while it loads the weather stations and their inventory at startup.
 
 ## MCP Server
 
@@ -60,6 +60,27 @@ from meteostat_api import create_app
 app = create_app()
 ```
 
+### Data sources
+
+Neither the HTTP routes nor the MCP tools call the Meteostat Python library directly. The core reads all data through small interfaces (`meteostat_api.sources`):
+
+| Interface           | Used for                                           |
+| ------------------- | -------------------------------------------------- |
+| `StationSource`     | Station list and search, lookup, nearby, inventory |
+| `ObservationSource` | Latest observations                                |
+| `TimeSeriesSource`  | Hourly, daily, monthly data and climate normals    |
+
+The default implementations use the library. The `StationSource` keeps the library's stations and inventory DataFrames in memory and reloads them in the background when the library's TTLs (`MS_STATIONS_PARQUET_TTL`, `MS_INVENTORY_PARQUET_TTL`) expire. Extensions can replace any of them when creating the app:
+
+```python
+from meteostat_api import create_app
+from meteostat_api.sources import Sources
+
+app = create_app(sources=Sources(stations=MyStationSource()))
+```
+
+The sources are passed to `create_app()` rather than replaced through FastAPI's `app.dependency_overrides`, which don't apply to MCP tools. Both interfaces get them from the same object, so a replaced source applies to both. Sources with a `load()` method are loaded in the background at startup.
+
 ## Development
 
 The Meteostat API lives in the `api/` folder of the [Meteostat monorepo](https://github.com/meteostat/meteostat). It requires Python 3.11 or later and Meteostat Python 2.3 or later.
@@ -70,6 +91,8 @@ poetry install
 poetry run uvicorn meteostat_api.main:app --reload
 poetry run pytest
 ```
+
+Unit tests run offline, with small extracts of the Meteostat datasets in `tests/data`.
 
 It depends on the released `meteostat` package from PyPI. To develop against the library in `../python`, run `poetry run pip install -e ../python`.
 
