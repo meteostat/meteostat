@@ -1,7 +1,7 @@
 [tool.poetry]
 name = "meteostat-api"
 version = "0.0.0"
-description = "RESTful JSON API for historical weather and climate data, based on the Meteostat Python library."
+description = "RESTful JSON API and MCP server for historical weather and climate data, based on the Meteostat Python library."
 authors = ["Meteostat", "Christian Lamprecht"]
 license = "MIT"
 readme = "README.md"
@@ -12,14 +12,18 @@ python = "^3.11"
 meteostat = ">=2.3.0,<3.0.0"
 fastapi = ">=0.115"
 uvicorn = { version = ">=0.30", extras = ["standard"] }
+fastmcp = ">=4.2,<5"
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.2.1"
 httpx2 = ">=2.18"
 ruff = "^0.14.8"
+pytest-asyncio = "^1.5.0"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 
 [build-system]
 requires = ["poetry-core"]
