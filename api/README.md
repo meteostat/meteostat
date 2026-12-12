@@ -143,6 +143,27 @@ Data availability per provider and parameter, one object per row of the library'
 - Rows are sorted by `provider` and `parameter`.
 - `start` and `end` are dates (`YYYY-MM-DD`), `completeness` is a percentage (`0`–`100`).
 
+#### Latest Observations
+
+```
+GET /stations/{id}/latest
+```
+
+The newest value of each parameter within a maximum age (`MS_API_LATEST_MAX_AGE`, default 3 hours).
+
+- Based on Meteostat's [real-time observations](https://meteostat.net/docs/data/bulk/observations), read through the library's hourly interface (`ms.hourly(..., providers=[ms.Provider.OBSERVATIONS])`): the raw reports are aggregated to hourly records (each report counts towards the next full hour, e.g. 08:50 towards 09:00).
+- For each parameter, the most recent hour with a value is used. Parameters without a value within the maximum age are omitted.
+- `time` is the newest hour used. With `sources=true`, each value also includes its own time and source:
+  ```json
+  {"time": "2024-01-01T12:00:00+00:00", "temp": 3.1, "rhum": 87,
+   "sources": {"temp": {"time": "2024-01-01T12:00:00+00:00", "source": "metar"},
+               "rhum": {"time": "2024-01-01T11:00:00+00:00", "source": "dwd_poi"}}}
+  ```
+- If there's no recent data, `data` is `null`.
+- Values are raw observations: not validated, and without model data.
+
+Supported parameters: `parameters`, `units`, `timezone`, `sources`.
+
 #### Hourly, Daily and Monthly Data
 
 ```
@@ -208,6 +229,7 @@ The tools are written by hand on top of the same core as the HTTP API and return
 | `get_station`     | `GET /stations/{id}` and `/stations/{id}/inventory`  |
 | `get_weather`     | `GET /stations/{id}/{hourly,daily,monthly}`          |
 | `get_climate_normals` | `GET /stations/{id}/normals`                     |
+| `get_latest_weather` | `GET /stations/{id}/latest`                       |
 | `list_parameters` | `GET /parameters`                                    |
 | `list_providers`  | `GET /providers`                                     |
 
@@ -221,6 +243,7 @@ The Meteostat API is configured through environment variables with the prefix `M
 | -------------------------- | ------- | ---------------------------------------- |
 | `MS_API_HOURLY_MAX_DAYS`   | `30`    | Maximum date range for hourly data       |
 | `MS_API_DAILY_MAX_DAYS`    | `3650`  | Maximum date range for daily data        |
+| `MS_API_LATEST_MAX_AGE`    | `10800` | Maximum age of `/latest` values in seconds (at most 3 days, the period covered by the observations file) |
 | `MS_API_NORMALS_MIN_YEARS` | `10`    | Minimum length of normals periods        |
 | `MS_API_MCP`               | `true`  | Serve the MCP server at `/mcp`           |
 
