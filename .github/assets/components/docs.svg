@@ -19,5 +19,5 @@
     <path d="M6 13h2" />
     <path d="M6 9h2" />
   </g>
-  <text class="label" x="120" y="116" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="19" font-weight="600">Documentation</text>
+  <text class="label" x="120" y="116" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="16" font-weight="600">Documentation</text>
 </svg>

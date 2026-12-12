@@ -20,5 +20,5 @@
     <path d="M9.5 18h5" />
     <path d="m8 22 4-11 4 11" />
   </g>
-  <text class="label" x="120" y="116" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="19" font-weight="600">Weather Stations</text>
+  <text class="label" x="120" y="116" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" font-size="16" font-weight="600">Weather Stations</text>
 </svg>
