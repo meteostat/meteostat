@@ -37,15 +37,16 @@ def list_parameters(context: Context, units: str | None = None) -> ParametersRes
         for parameter in parameters:
             spec = catalog.parameter_spec(parameter, granularity)
             assert spec is not None
-            data.append(
-                Parameter(
-                    id=parameter,
-                    granularity=str(granularity),
-                    name=spec.name,
-                    unit=catalog.unit(parameter, granularity, system),
-                    type=catalog.data_type(spec.dtype),
-                )
+            item = Parameter(
+                id=parameter,
+                granularity=str(granularity),
+                name=spec.name,
+                unit=catalog.unit(parameter, granularity, system),
+                type=catalog.data_type(spec.dtype),
             )
+            if parameter in catalog.CODES:
+                item.codes = catalog.CODES[parameter]
+            data.append(item)
     return ParametersResponse(meta=EmptyMeta(), data=data).cache(caching.META)
 
 

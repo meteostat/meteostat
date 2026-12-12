@@ -129,3 +129,25 @@ def test_providers_of():
 
     assert providers_of(df) == ["dwd_hourly", "dwd_poi", "metar"]
     assert providers_of(None) == []
+
+
+def test_condition_codes(client):
+    data = client.get("/parameters").json()["data"]
+    coco = next(p for p in data if p["id"] == "coco")
+    temp = next(p for p in data if p["id"] == "temp")
+
+    assert coco["codes"]["1"] == "Clear"
+    assert coco["codes"]["27"] == "Storm"
+    assert len(coco["codes"]) == 27
+    assert "codes" not in temp
+
+
+async def test_mcp_descriptions_per_tool(mcp_client):
+    tools = {tool.name: tool for tool in await mcp_client.list_tools()}
+
+    def described(tool: str, argument: str) -> str:
+        return tools[tool].input_schema["properties"][argument]["description"]
+
+    assert "normals: temp" in described("get_climate_normals", "parameters")
+    assert "daily:" not in described("get_climate_normals", "parameters")
+    assert "distance" not in described("get_station", "fields")

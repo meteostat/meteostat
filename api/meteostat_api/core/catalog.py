@@ -18,7 +18,7 @@ from meteostat.core.parameters import parameter_service
 from meteostat.core.providers import provider_service
 from meteostat.enumerations import Grade
 from meteostat.typing import ParameterSpec, ProviderSpec
-from meteostat.utils.conversions import CONVERSION_MAPPINGS
+from meteostat.utils.conversions import CONVERSION_MAPPINGS, to_condition
 
 
 # Parameters per granularity: the library's default parameters. They define
@@ -132,3 +132,9 @@ def is_integer(parameter: str, granularity: Granularity) -> bool:
     """
     spec = parameter_spec(parameter, granularity)
     return spec is not None and data_type(spec.dtype) == "integer"
+
+
+# Labels of coded values: weather condition codes
+CODES: dict[str, dict[str, str]] = {
+    "coco": {str(code): str(to_condition(code)) for code in range(1, 28)},
+}

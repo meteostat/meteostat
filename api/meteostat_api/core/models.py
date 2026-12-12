@@ -112,6 +112,11 @@ class Parameter(Model):
         description="Unit in the requested unit system", examples=["°C"]
     )
     type: str = Field(description="Data type: float or integer", examples=["float"])
+    codes: dict[str, str] | None = Field(
+        default=None,
+        description="Labels of coded values, e.g. weather condition codes (coco)",
+        examples=[{"1": "Clear", "2": "Fair"}],
+    )
 
 
 class ParametersResponse(Response):
