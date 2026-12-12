@@ -6,20 +6,31 @@ at ``/mcp``. Images built on top of the Meteostat API image import it to add
 routes, middleware, MCP tools and data sources (see README).
 """
 
+import asyncio
+import logging
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
+import anyio.to_thread
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from fastmcp.utilities.lifespan import combine_lifespans
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from meteostat_api.config import Settings
+from meteostat_api.core.context import Context
 from meteostat_api.http.errors import install_error_handlers
 from meteostat_api.mcp import create_mcp
+from meteostat_api.sources import Sources
 from meteostat_api.sources.library import configure_user_agent
 from meteostat_api.version import VERSION
 
+logger = logging.getLogger("meteostat_api")
+
 MCP_PATH = "/mcp"
+
+# Delays between attempts to load the data sources at startup (seconds)
+RETRY_DELAYS = (1, 2, 5, 10, 30)
 
 
 class _MCPPath:
@@ -36,32 +47,68 @@ class _MCPPath:
         await self.app(scope, receive, send)
 
 
+async def _load(app: FastAPI) -> None:
+    """
+    Load the data sources in the background and mark the app as ready
+    """
+    sources: Sources = app.state.context.sources
+    attempt = 0
+    for source in sources.loadable():
+        while True:
+            try:
+                await anyio.to_thread.run_sync(source.load)
+                break
+            except Exception:
+                delay = RETRY_DELAYS[min(attempt, len(RETRY_DELAYS) - 1)]
+                attempt += 1
+                logger.exception(
+                    "Failed to load %s, retrying in %s s",
+                    type(source).__name__,
+                    delay,
+                )
+                await asyncio.sleep(delay)
+    app.state.ready = True
+    logger.info("Meteostat API is ready")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """
     Startup and shutdown
 
-    TODO: load station meta data and inventory at startup and mark the
-    instance as ready once they're available.
+    Loads station meta data and inventory in the background. The app is
+    ready (see ``/health``) once they're available.
     """
-    app.state.ready = True
-    yield
+    task = asyncio.create_task(_load(app))
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    sources: Sources | None = None, settings: Settings | None = None
+) -> FastAPI:
     """
     Create the Meteostat API application
 
     Parameters
     ----------
+    sources : Sources, optional
+        Data sources. Sources which aren't given use the default
+        implementations based on the Meteostat Python library.
     settings : Settings, optional
         Settings of the Meteostat API. Defaults to the ``MS_API_*``
         environment variables.
     """
     settings = settings or Settings.from_env()
+    sources = sources or Sources()
+    context = Context(sources=sources, settings=settings)
     configure_user_agent(VERSION)
 
-    mcp = create_mcp() if settings.mcp else None
+    mcp = create_mcp(context) if settings.mcp else None
     mcp_app = mcp.http_app(path="/", stateless_http=True) if mcp else None
     lifespans = [lifespan] + ([mcp_app.lifespan] if mcp_app else [])
 
@@ -72,16 +119,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=combine_lifespans(*lifespans),
     )
     app.state.ready = False
+    app.state.context = context
     app.state.mcp = mcp
 
     install_error_handlers(app)
 
     @app.get("/health", include_in_schema=False)
-    async def health() -> dict:
+    async def health() -> JSONResponse:
         """
-        Readiness check: passes once the instance can serve requests
+        Readiness check: passes (200) once the instance can serve requests,
+        returns 503 while it's starting
         """
-        return {"status": "ok" if app.state.ready else "starting"}
+        if app.state.ready:
+            return JSONResponse({"status": "ok"})
+        return JSONResponse({"status": "starting"}, status_code=503)
 
     if mcp_app:
         app.mount(MCP_PATH, mcp_app)
