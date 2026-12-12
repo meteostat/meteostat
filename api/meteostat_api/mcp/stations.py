@@ -16,7 +16,7 @@ from meteostat_api.core.models import (
 )
 from meteostat_api.mcp.dependencies import context_dependency
 from meteostat_api.mcp.errors import map_errors
-from meteostat_api.mcp.params import Fields, StationId
+from meteostat_api.mcp.params import Fields, StationFields, StationId
 from meteostat_api.mcp.results import READ_ONLY, output_schema, result
 
 
@@ -46,7 +46,11 @@ def register(mcp: FastMCP, context: Context) -> None:
         ] = None,
         region: Annotated[
             str | None,
-            Field(description="ISO 3166-2 region code, e.g. 'DE-HE' or 'US-NY'"),
+            Field(
+                description="Region: ISO 3166-2 code, e.g. 'DE-HE' or 'US-NY', or "
+                "the subdivision part returned in a station's `region` (e.g. "
+                "'HE'), ideally together with country"
+            ),
         ] = None,
         wmo: Annotated[str | None, Field(description="WMO station ID")] = None,
         icao: Annotated[str | None, Field(description="ICAO airport code")] = None,
@@ -66,7 +70,7 @@ def register(mcp: FastMCP, context: Context) -> None:
             int, Field(description="Number of results (1-100)")
         ] = stations.DEFAULT_LIMIT,
         offset: Annotated[int, Field(description="Number of results to skip")] = 0,
-        fields: Fields = None,
+        fields: StationFields = None,
         context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
         """
@@ -104,8 +108,12 @@ def register(mcp: FastMCP, context: Context) -> None:
         include_inventory: Annotated[
             bool,
             Field(
-                description="Include the inventory: the period and completeness "
-                "of the data per provider and parameter"
+                description="Include the inventory: first and last date and "
+                "completeness (percent) of the data per provider and parameter. "
+                "Providers 'hourly', 'daily' and 'monthly' are Meteostat's merged "
+                "datasets (what get_weather returns without model data); the "
+                "others are the individual sources. Updated daily, so recent "
+                "real-time observations and forecasts aren't included."
             ),
         ] = False,
         fields: Fields = None,
@@ -113,8 +121,9 @@ def register(mcp: FastMCP, context: Context) -> None:
     ) -> ToolResult:
         """
         Get a weather station's meta data (name, country, region,
-        coordinates, elevation, time zone, identifiers), optionally with its
-        inventory, which tells which data is available for which period.
+        coordinates, elevation, time zone, identifiers such as WMO and ICAO),
+        optionally with its inventory, which tells which data is available
+        for which period.
         """
         return result(
             stations.get_station_with_inventory(

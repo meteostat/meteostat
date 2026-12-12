@@ -10,23 +10,28 @@ from fastmcp.tools.base import ToolResult
 from pydantic import Field
 
 from meteostat_api.core import points, timeseries
-from meteostat_api.core.catalog import DEFAULT_NORMALS_PERIOD
+from meteostat_api.core.catalog import DEFAULT_NORMALS_PERIOD, Granularity
 from meteostat_api.core.context import Context
 from meteostat_api.core.models import NormalsResult, TimeSeriesResult
 from meteostat_api.mcp.dependencies import context_dependency
 from meteostat_api.mcp.errors import map_errors
 from meteostat_api.mcp.params import (
     Elevation,
+    HourlyTimezone,
     Lat,
     Lon,
     Model,
     OptionalStationId,
-    Parameters,
     Sources,
-    Timezone,
     Units,
+    parameters,
 )
 from meteostat_api.mcp.results import READ_ONLY, output_schema, result
+
+WeatherParameters = parameters(
+    Granularity.HOURLY, Granularity.DAILY, Granularity.MONTHLY
+)
+NormalsParameters = parameters(Granularity.NORMALS)
 
 
 def register(mcp: FastMCP, context: Context) -> None:
@@ -53,10 +58,16 @@ def register(mcp: FastMCP, context: Context) -> None:
           {settings.daily_max_days} days.
         - monthly: start/end as YYYY-MM, optional.
 
-        Returns `meta` (units, attribution, licenses) and `data` (one row per
-        hour/day/month; missing values are null). For locations, `meta` also
-        has the rounded `location` and the nearby `stations` interpolated
-        from. Find station IDs with find_stations.
+        Returns `meta` (units, attribution, licenses) and `data`: one row per
+        hour/day/month with data (periods without any data are left out;
+        missing values within a row are null). For locations, `meta` also has
+        the rounded `location` and the `stations` used.
+
+        With model=true (default), gaps are filled with model data, which
+        also covers recent and future days with forecasts. Use model=false
+        for observations only, and sources=true to see the provider of each
+        value. For the current weather, request today's hourly data. Find
+        station IDs with find_stations.
         """),
     )
     @map_errors
@@ -78,9 +89,9 @@ def register(mcp: FastMCP, context: Context) -> None:
         end: Annotated[
             str | None, Field(description="End of the period, inclusive")
         ] = None,
-        parameters: Parameters = None,
+        parameters: WeatherParameters = None,  # type: ignore[valid-type]
         units: Units = "metric",
-        timezone: Timezone = None,
+        timezone: HourlyTimezone = None,
         model: Model = True,
         sources: Sources = False,
         context: Context = ContextDep,  # type: ignore[assignment]
@@ -144,7 +155,7 @@ def register(mcp: FastMCP, context: Context) -> None:
         end: Annotated[
             int | None, Field(description="End year, inclusive, e.g. 1990")
         ] = None,
-        parameters: Parameters = None,
+        parameters: NormalsParameters = None,  # type: ignore[valid-type]
         units: Units = "metric",
         model: Model = True,
         context: Context = ContextDep,  # type: ignore[assignment]
