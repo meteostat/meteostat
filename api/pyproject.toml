@@ -1,0 +1,26 @@
+[tool.poetry]
+name = "meteostat-api"
+version = "0.0.0"
+description = "RESTful JSON API for historical weather and climate data, based on the Meteostat Python library."
+authors = ["Meteostat", "Christian Lamprecht"]
+license = "MIT"
+readme = "README.md"
+packages = [{ include = "meteostat_api" }]
+
+[tool.poetry.dependencies]
+python = "^3.11"
+meteostat = ">=2.3.0,<3.0.0"
+fastapi = ">=0.115"
+uvicorn = { version = ">=0.30", extras = ["standard"] }
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.2.1"
+httpx2 = ">=2.18"
+ruff = "^0.14.8"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

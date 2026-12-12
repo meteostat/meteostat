@@ -1,12 +1,22 @@
-name: Tests
+name: Python Tests
 
 on:
   push:
     branches:
       - main
       - next
+    paths:
+      - "python/**"
+      - ".github/workflows/python-tests.yml"
   pull_request:
+    paths:
+      - "python/**"
+      - ".github/workflows/python-tests.yml"
   workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: python
 
 jobs:
   tests:
@@ -56,3 +66,4 @@ jobs:
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
+          flags: python

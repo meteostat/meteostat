@@ -1,0 +1,21 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "5319929cd16e521eea94ed5fdbb5b4278f5a92bc",
+  "separate-pull-requests": true,
+  "packages": {
+    "python": {
+      "release-type": "python",
+      "package-name": "meteostat",
+      "component": "python",
+      "include-component-in-tag": false,
+      "changelog-path": "CHANGELOG.md"
+    },
+    "api": {
+      "release-type": "python",
+      "package-name": "meteostat-api",
+      "component": "api",
+      "initial-version": "0.1.0",
+      "changelog-path": "CHANGELOG.md"
+    }
+  }
+}
