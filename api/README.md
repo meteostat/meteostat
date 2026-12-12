@@ -1,8 +1,28 @@
 # Meteostat API
 
-RESTful JSON API for historical weather and climate data, based on the [Meteostat Python library](../python).
+RESTful JSON API and [MCP server](#mcp-server) for historical weather and climate data, based on the [Meteostat Python library](../python).
 
 > **Status:** Early development. The API doesn't serve weather data yet.
+
+## Conventions
+
+### Errors
+
+All errors use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details (`application/problem+json`):
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Invalid unit system 'scientific'. Allowed values: si, metric, imperial",
+  "invalid_params": [{ "name": "units", "reason": "Invalid unit system 'scientific'. Allowed values: si, metric, imperial" }]
+}
+```
+
+- Invalid parameters return `400`, with `invalid_params`.
+- Unknown resources return `404`.
+- `500` responses never contain exception details.
 
 ## Endpoints
 
@@ -13,6 +33,22 @@ GET /health
 ```
 
 Readiness check. Returns `{"status": "ok"}` once the instance can serve requests, and `{"status": "starting"}` before that.
+
+## MCP Server
+
+The Meteostat API also serves an [MCP](https://modelcontextprotocol.io) server, built with [FastMCP](https://gofastmcp.com), at `/mcp` (Streamable HTTP, stateless). It runs in the same process as the HTTP API and can be turned off with `MS_API_MCP=false`.
+
+Errors are returned as tool errors with the same `detail` text as the HTTP API. Unexpected errors never expose exception details.
+
+## Configuration
+
+The Meteostat API is configured through environment variables with the prefix `MS_API_`:
+
+| Variable     | Default | Description                    |
+| ------------ | ------- | ------------------------------ |
+| `MS_API_MCP` | `true`  | Serve the MCP server at `/mcp` |
+
+The Meteostat Python library is configured through its own `MS_` variables, e.g. `MS_CACHE_DIRECTORY`. Its requests are identified as `meteostat-api/<version>`, unless `MS_USER_AGENT` is set.
 
 ## Usage
 
