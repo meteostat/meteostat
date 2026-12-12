@@ -1,0 +1,12 @@
+id,name,names_de,names_es,names_fi,names_no,names_sv,country,region,latitude,longitude,elevation,timezone,identifiers_ghcn,identifiers_ghcnh,identifiers_iata,identifiers_icao,identifiers_mosmix,identifiers_national,identifiers_usaf,identifiers_wban,identifiers_wmo
+D1424,Frankfurt  Westend,,,,,,DE,HE,50.1269,8.6694,124,Europe/Berlin,,,,,,01424,,,
+10640,Offenbach am Main,,,,,,DE,HE,50.1167,8.7333,98,Europe/Berlin,,,,,10640,03775,,,10640
+10641,Offenbach Wetterpark,,,,,,DE,HE,50.0894,8.7864,119,Europe/Berlin,GME00121246,,,,10641,07341,,,10641
+10637,Frankfurt Airport,Frankfurt Flughafen,Aeropuerto de Fráncfort,,,,DE,HE,50.05,8.6,111,Europe/Berlin,GMW00035032,GMI0000EDDF,FRA,EDDF,10637,01420,106370,,10637
+D3136,Mühlheim/Main,,,,,,DE,HE,50.1294,8.8209,102,Europe/Berlin,,,,,,03136,,,
+D5225,"Vilbel, Bad-Dortelweil",,,,,,DE,HE,50.2135,8.7453,125,Europe/Berlin,,,,,,05225,,,
+EDFE0,Egelsbach / Erzhausen,,,,,,DE,HE,49.962,8.6447,117,Europe/Berlin,,GMI0000EDFE,QEF,EDFE,,,106325,,
+D2329,Bad Homburg (Filterwerk),,,,,,DE,HE,50.2446,8.5725,255,Europe/Berlin,,,,,,02329,,,
+72502,Newark Airport,,,,,,US,NJ,40.6825,-74.16944,5,America/New_York,USW00014734,USW00014734,EWR,KEWR,72502,,725020,14734,72502
+03772,London Heathrow Airport,,,,,,GB,ENG,51.4833,-0.45,24,Europe/London,UKM00003772,UKI0000EGLL,LHR,EGLL,03772,,037720,,03772
+71508,Toronto City,,,,,,CA,ON,43.67,-79.4,112,America/Toronto,CA006158355,,,CXTO,,31688,715080,,71508
