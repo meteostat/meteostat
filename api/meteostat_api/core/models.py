@@ -71,3 +71,91 @@ def dump(model: BaseModel) -> dict[str, Any]:
     Used by both interfaces, so they return exactly the same data.
     """
     return model.model_dump(mode="json", exclude_unset=True)
+
+
+class DataMeta(Model):
+    """
+    Meta data of data responses
+    """
+
+    units: dict[str, str] = Field(
+        description="Unit of each returned parameter",
+        examples=[{"temp": "°C", "prcp": "mm"}],
+    )
+    attribution: str = Field(
+        description="Attribution of all providers that contributed to the data",
+        examples=["Meteostat, Deutscher Wetterdienst"],
+    )
+    licenses: list[License] = Field(
+        description="Licenses of the providers that contributed to the data"
+    )
+
+
+class Parameter(Model):
+    """
+    A meteorological parameter
+    """
+
+    id: str = Field(examples=["temp"])
+    name: str = Field(examples=["Air Temperature"])
+    unit: str | None = Field(
+        description="Unit in the requested unit system", examples=["°C"]
+    )
+    type: str = Field(description="Data type: float or integer", examples=["float"])
+    granularities: list[str] = Field(
+        description="Granularities which offer the parameter",
+        examples=[["hourly", "daily", "monthly", "normals"]],
+    )
+
+
+class ParametersResponse(Response):
+    """
+    Meteorological parameters
+    """
+
+    meta: EmptyMeta
+    data: list[Parameter]
+
+
+class ProviderLicense(License):
+    """
+    A provider's license
+    """
+
+    attribution: str | None = Field(default=None, examples=["Deutscher Wetterdienst"])
+
+
+class Provider(Model):
+    """
+    A data provider
+    """
+
+    id: str = Field(examples=["dwd_hourly"])
+    name: str = Field(examples=["DWD Hourly"])
+    granularity: str = Field(examples=["hourly"])
+    grade: str | None = Field(
+        description="Data quality: record, observation, analysis or forecast "
+        "(analysis and forecast are model data)",
+        examples=["record"],
+    )
+    license: ProviderLicense | None = None
+    start: str = Field(
+        description="Start of the data (YYYY-MM-DD)", examples=["1939-01-01"]
+    )
+    end: str | None = Field(
+        description="End of the data (YYYY-MM-DD), null if ongoing", examples=[None]
+    )
+    countries: list[str] | None = Field(
+        description="Countries covered (ISO 3166-1 alpha-2), null if worldwide",
+        examples=[["DE"]],
+    )
+    parameters: list[str] = Field(examples=[["temp", "prcp"]])
+
+
+class ProvidersResponse(Response):
+    """
+    Data providers
+    """
+
+    meta: EmptyMeta
+    data: list[Provider]
