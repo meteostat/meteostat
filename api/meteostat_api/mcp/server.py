@@ -5,7 +5,7 @@ MCP server factory
 from fastmcp import FastMCP
 
 from meteostat_api.core.context import Context
-from meteostat_api.mcp import meta
+from meteostat_api.mcp import meta, stations
 from meteostat_api.version import VERSION
 
 INSTRUCTIONS = """\
@@ -30,4 +30,5 @@ def create_mcp(context: Context) -> FastMCP:
         mask_error_details=True,
     )
     meta.register(mcp, context)
+    stations.register(mcp, context)
     return mcp

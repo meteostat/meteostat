@@ -1,0 +1,118 @@
+"""
+MCP tools: weather stations
+"""
+
+from typing import Annotated
+
+from fastmcp import FastMCP
+from fastmcp.tools.base import ToolResult
+from pydantic import Field
+
+from meteostat_api.core import stations
+from meteostat_api.core.context import Context
+from meteostat_api.core.models import StationListResponse, StationResponse
+from meteostat_api.mcp.dependencies import context_dependency
+from meteostat_api.mcp.errors import map_errors
+from meteostat_api.mcp.params import Fields, StationId
+from meteostat_api.mcp.results import READ_ONLY, output_schema, result
+
+
+def register(mcp: FastMCP, context: Context) -> None:
+    """
+    Register the weather station tools
+    """
+    ContextDep = context_dependency(context)
+
+    @mcp.tool(
+        annotations=READ_ONLY,
+        output_schema=output_schema(StationListResponse),
+    )
+    @map_errors
+    def find_stations(
+        query: Annotated[
+            str | None,
+            Field(
+                description="Search term, matched against station names in all "
+                "languages (case and accent insensitive), WMO and ICAO IDs, "
+                "e.g. 'frankfurt' or 'EDDF'"
+            ),
+        ] = None,
+        country: Annotated[
+            str | None,
+            Field(description="ISO 3166-1 alpha-2 country code, e.g. 'DE'"),
+        ] = None,
+        region: Annotated[
+            str | None,
+            Field(description="ISO 3166-2 region code, e.g. 'DE-HE' or 'US-NY'"),
+        ] = None,
+        wmo: Annotated[str | None, Field(description="WMO station ID")] = None,
+        icao: Annotated[str | None, Field(description="ICAO airport code")] = None,
+        lat: Annotated[
+            float | None,
+            Field(description="Latitude, to sort by distance; requires lon"),
+        ] = None,
+        lon: Annotated[
+            float | None,
+            Field(description="Longitude, to sort by distance; requires lat"),
+        ] = None,
+        radius: Annotated[
+            int | None,
+            Field(description="Search radius in meters; requires lat and lon"),
+        ] = None,
+        limit: Annotated[
+            int, Field(description="Number of results (1-100)")
+        ] = stations.DEFAULT_LIMIT,
+        offset: Annotated[int, Field(description="Number of results to skip")] = 0,
+        fields: Fields = None,
+        context: Context = ContextDep,  # type: ignore[assignment]
+    ) -> ToolResult:
+        """
+        Find weather stations by name, country, region, WMO/ICAO ID or
+        location. Filters can be combined. With lat/lon, results are sorted
+        by distance (meters, in `distance`), otherwise by ID. `meta.total`
+        is the number of matches. Use the station `id` with the other tools.
+        For data at a location, the other tools also accept lat/lon
+        directly.
+        """
+        return result(
+            stations.find_stations(
+                context,
+                q=query,
+                country=country,
+                region=region,
+                wmo=wmo,
+                icao=icao,
+                lat=lat,
+                lon=lon,
+                radius=radius,
+                limit=limit,
+                offset=offset,
+                fields=fields,
+            )
+        )
+
+    @mcp.tool(
+        annotations=READ_ONLY,
+        output_schema=output_schema(StationResponse),
+    )
+    @map_errors
+    def get_station(
+        station: StationId,
+        include_inventory: Annotated[
+            bool,
+            Field(
+                description="Include the inventory: the period and completeness "
+                "of the data per provider and parameter"
+            ),
+        ] = False,
+        fields: Fields = None,
+        context: Context = ContextDep,  # type: ignore[assignment]
+    ) -> ToolResult:
+        """
+        Get a weather station's meta data (name, country, region,
+        coordinates, elevation, time zone, identifiers), optionally with its
+        inventory, which tells which data is available for which period.
+        """
+        return result(
+            stations.get_station(context, station, fields, inventory=include_inventory)
+        )
