@@ -20,6 +20,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from meteostat_api.config import Settings
 from meteostat_api.core.context import Context
 from meteostat_api.http import meta as meta_routes
+from meteostat_api.http import points as point_routes
 from meteostat_api.http import stations as station_routes
 from meteostat_api.http import timeseries as timeseries_routes
 from meteostat_api.http.errors import install_error_handlers
@@ -129,6 +130,7 @@ def create_app(
     app.include_router(meta_routes.router)
     app.include_router(station_routes.router)
     app.include_router(timeseries_routes.router)
+    app.include_router(point_routes.router)
 
     @app.get("/health", include_in_schema=False)
     async def health() -> JSONResponse:
