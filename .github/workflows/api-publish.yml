@@ -9,13 +9,13 @@ on:
   workflow_call:
     inputs:
       tag:
-        description: Release tag to publish, e.g. api-v1.0.0
+        description: Release tag to publish, e.g. api-v0.1.0
         required: true
         type: string
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag to publish, e.g. api-v1.0.0
+        description: Release tag to publish, e.g. api-v0.1.0
         required: true
         type: string
 
