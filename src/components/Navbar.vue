@@ -202,7 +202,10 @@ export default defineComponent({
     });
     // Register search hot key
     document.addEventListener('keydown', (e) => {
-      if (e.key === '/') {
+      // Not while typing in a field (e.g. "/" in a station name)
+      const target = e.target as HTMLElement | null;
+      const typing = target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName ?? '');
+      if (e.key === '/' && !typing) {
         e.preventDefault();
         (this.$refs as any).search.focus();
       }

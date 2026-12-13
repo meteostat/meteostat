@@ -12,6 +12,7 @@ import useLeaflet, { TILE_URL, TILE_ATTRIBUTION, TILE_MAX_ZOOM } from '~/utils/l
 import '../../../node_modules/leaflet/dist/leaflet.css';
 import '~/style/weather-icons/css/weather-icons-meteostat.css';
 import type { MapPoint } from './observations';
+import type { MapBounds } from './stationList';
 import { colorOf, formatValue, textColorOn, type MapParameter, type UnitSystem } from './parameters';
 import { MIN_ZOOM, MAX_ZOOM, DEFAULT_VIEW, sameView, wrapLon, type MapMarker, type MapView } from './view';
 import { addCaption, type MapCaption } from './caption';
@@ -81,6 +82,8 @@ interface Handles {
   hovered: import('leaflet').Marker | null;
   /** Pin of the `marker` prop */
   pin: import('leaflet').Marker | null;
+  /** Marker of the `highlighted` station, above the others */
+  highlight: import('leaflet').Marker | null;
   overlays: Partial<Record<OverlayId, OverlayState>>;
   /** Tile layer classes of the overlays that change their pixels (created once Leaflet is loaded) */
   PixelLayers: Partial<Record<OverlayId, PixelLayerClass>>;
@@ -207,8 +210,18 @@ export default defineComponent({
       type: Number as PropType<number | null>,
       default: null
     },
+    /** Width (px) of a panel covering the map's right edge: excluded from the emitted bounds */
+    insetRight: {
+      type: Number,
+      default: 0
+    },
     /** Station ID that is highlighted */
     selected: {
+      type: String as PropType<string | null>,
+      default: null
+    },
+    /** Station ID to point out on top of everything (e.g. hovered in the station list) */
+    highlighted: {
       type: String as PropType<string | null>,
       default: null
     },
@@ -229,8 +242,11 @@ export default defineComponent({
     }
   },
 
-  /** overlay-time: (id, time of the image shown or null if there's none for the selected time) */
-  emits: ['select', 'move', 'overlay-time'],
+  /**
+   * overlay-time: (id, time of the image shown or null if there's none for the selected time)
+   * bounds: visible area (MapBounds), after every move or resize
+   */
+  emits: ['select', 'move', 'overlay-time', 'bounds'],
 
   setup() {
     // Leaflet and the cluster index stay out of Vue's reactivity (plain object, set in mounted)
@@ -244,6 +260,7 @@ export default defineComponent({
       tooltip: null,
       hovered: null,
       pin: null,
+      highlight: null,
       overlays: {},
       PixelLayers: {},
       strikes: { layer: null, renderer: null, attribution: null, request: null }
@@ -264,6 +281,9 @@ export default defineComponent({
     selected() {
       this.render();
     },
+    highlighted() {
+      this.drawHighlight();
+    },
     marker() {
       this.drawPin();
     },
@@ -272,6 +292,9 @@ export default defineComponent({
     },
     time() {
       this.updateOverlays();
+    },
+    insetRight() {
+      this.emitBounds();
     },
     view(view: MapView) {
       const current = this.currentView();
@@ -330,17 +353,21 @@ export default defineComponent({
       // Strikes are loaded for the visible area
       for (const overlay of MAP_OVERLAYS) if (overlay.source.kind === 'strikes') this.updateOverlay(overlay);
       if (!this.h.following) this.$emit('move', this.currentView());
+      this.emitBounds();
     });
+    map.on('resize', () => this.emitBounds());
     map.on('click', () => this.$emit('select', null));
 
     this.rebuild();
     this.drawPin();
     this.updateOverlays();
+    this.emitBounds();
   },
 
   beforeUnmount() {
     this.hideTooltip();
     this.h.strikes.request?.abort();
+    this.h.highlight = null;
     this.h.map?.remove();
     this.h.map = null;
   },
@@ -558,6 +585,7 @@ export default defineComponent({
       // The hovered marker is replaced (e.g. other time step): its tooltip would be outdated
       this.hideTooltip();
       layer.clearLayers();
+      let selectedShown = false;
       for (const feature of index.getClusters(bbox, zoom)) {
         const [lon, lat] = feature.geometry.coordinates;
         // Place markers on the world copy that's in view
@@ -581,20 +609,57 @@ export default defineComponent({
           layer.addLayer(marker);
         } else {
           const point = this.h.points[props.index!];
-          const station = point.station;
-          const marker = L.marker(position, {
-            icon: this.stationIcon(point),
-            riseOnHover: true,
-            zIndexOffset: station.id === this.selected ? 1000 : 0
-          });
-          marker.on('click', () => {
-            this.hideTooltip();
-            this.$emit('select', station);
-          });
-          this.addTooltip(marker, STATION_HEIGHT / 2, () => this.stationTooltip(point), station.name);
-          layer.addLayer(marker);
+          if (point.station.id === this.selected) selectedShown = true;
+          layer.addLayer(this.stationMarker(point, position));
         }
       }
+
+      // Selected in a cluster (e.g. from the station list): on top of it
+      if (this.selected && !selectedShown) {
+        const point = this.h.points.find(({ station }) => station.id === this.selected);
+        if (point) {
+          const { lat, lon } = point.station;
+          layer.addLayer(this.stationMarker(point, L.latLng(lat, lon + 360 * Math.round((center - lon) / 360))));
+        }
+      }
+
+      // Its value may have changed (other time step)
+      this.drawHighlight();
+    },
+
+    /** The highlighted station above all markers (also if it's in a cluster); hover goes to the ones below */
+    drawHighlight() {
+      const { map, leaflet: L } = this.h;
+      this.h.highlight?.remove();
+      this.h.highlight = null;
+      if (!map || !L || !this.highlighted) return;
+      const point = this.h.points.find(({ station }) => station.id === this.highlighted);
+      if (!point) return;
+      const { lat, lon } = point.station;
+      const center = map.getCenter().lng;
+      this.h.highlight = L.marker([lat, lon + 360 * Math.round((center - lon) / 360)], {
+        // Same marker, with a ring around it
+        icon: this.stationIcon(point, true),
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 3000
+      }).addTo(map);
+    },
+
+    stationMarker(point: MapPoint, position: import('leaflet').LatLng): import('leaflet').Marker {
+      const L = this.h.leaflet!;
+      const station = point.station;
+      const marker = L.marker(position, {
+        icon: this.stationIcon(point),
+        riseOnHover: true,
+        zIndexOffset: station.id === this.selected ? 1000 : 0
+      });
+      marker.on('click', () => {
+        this.hideTooltip();
+        this.$emit('select', station);
+      });
+      this.addTooltip(marker, STATION_HEIGHT / 2, () => this.stationTooltip(point), station.name);
+      return marker;
     },
 
     clusterIcon({ sum, count, groups }: ClusterProps) {
@@ -732,7 +797,7 @@ export default defineComponent({
       return `<div class="map-tip-row">${value}</div><div class="map-tip-note">${esc(title)}</div>`;
     },
 
-    stationIcon({ station, value, wdir }: MapPoint) {
+    stationIcon({ station, value, wdir }: MapPoint, highlighted = false) {
       const color = colorOf(this.parameter, value);
       const text = textColorOn(color);
       const label = this.parameter.categorical
@@ -744,7 +809,7 @@ export default defineComponent({
           ? `<svg class="map-arrow" viewBox="0 0 10 10" style="transform:rotate(${(wdir + 180) % 360}deg)">` +
             `<path d="M5 0.5 L8.5 9 L5 7 L1.5 9 Z" fill="currentColor"/></svg>`
           : '';
-      const selected = station.id === this.selected ? ' is-selected' : '';
+      const selected = (station.id === this.selected ? ' is-selected' : '') + (highlighted ? ' is-highlighted' : '');
       return this.h.leaflet!.divIcon({
         className: 'map-marker',
         iconSize: [0, 0],
@@ -757,6 +822,22 @@ export default defineComponent({
     /** Center a station (e.g. after selecting it from a list) */
     focus(lat: number, lon: number, zoom = 9) {
       this.h.map?.setView([lat, lon], Math.max(zoom, this.h.map.getZoom()));
+    },
+
+    /** Visible area, without the part a panel covers on the right */
+    emitBounds() {
+      const map = this.h.map;
+      if (!map) return;
+      const bounds = map.getBounds();
+      const width = map.getSize().x;
+      const inset = this.insetRight > 0 && this.insetRight < width ? this.insetRight : 0;
+      const value: MapBounds = {
+        south: bounds.getSouth(),
+        west: bounds.getWest(),
+        north: bounds.getNorth(),
+        east: inset ? map.containerPointToLatLng([width - inset, 0]).lng : bounds.getEast()
+      };
+      this.$emit('bounds', value);
     },
 
     currentView(): MapView | null {
@@ -869,6 +950,43 @@ export default defineComponent({
         0 0 0 2px #fff,
         0 0 0 4px var(--ms-ink, #0f1b2d);
       transform: translate(-50%, -50%) scale(1.15);
+    }
+
+    // Hovered in the station list: larger, with a pulsing ring
+    &.is-highlighted {
+      border-color: #fff;
+      box-shadow:
+        0 0 0 2px var(--ms-primary, #0678be),
+        0 4px 12px rgba(15, 27, 45, 0.4);
+      transform: translate(-50%, -50%) scale(1.3);
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: -6px;
+        border: 2px solid var(--ms-primary, #0678be);
+        border-radius: 9px;
+        animation: map-highlight 1.2s ease-out infinite;
+        pointer-events: none;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        &::after {
+          animation: none;
+        }
+      }
+    }
+  }
+
+  @keyframes map-highlight {
+    from {
+      opacity: 0.9;
+      transform: scale(1);
+    }
+
+    to {
+      opacity: 0;
+      transform: scale(1.6);
     }
   }
 

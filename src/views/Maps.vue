@@ -18,6 +18,8 @@
         :marker="marker"
         :cluster-radius="clusterRadius"
         :selected="selected?.id ?? null"
+        :inset-right="listInset"
+        :highlighted="hovered"
         :overlays="shownOverlays"
         :time="overlayTime"
         :cluster-title="
@@ -28,6 +30,7 @@
         :group-name="(id: string) => t(`conditionGroups.${id}`)"
         @select="selected = $event"
         @move="setView"
+        @bounds="bounds = $event"
         @overlay-time="(id: OverlayId, image: number | null) => (overlayTimes[id] = image)"
       />
 
@@ -46,6 +49,19 @@
           :labels="locateLabels"
           @locate="showLocation"
         />
+        <button
+          ref="listButton"
+          type="button"
+          class="maps-list-button"
+          :class="{ open: listOpen }"
+          :title="t('list.open')"
+          :aria-label="t('list.open')"
+          :aria-expanded="listOpen"
+          :aria-controls="listOpen ? 'maps-station-list' : undefined"
+          @click="toggleList()"
+        >
+          <icon :icon="['fas', 'list']" />
+        </button>
         <MapDownload
           :labels="downloadLabels"
           :capture="snapshot"
@@ -62,6 +78,24 @@
           :sections="infoSections"
         />
       </div>
+
+      <!-- Stations in view -->
+      <MapStationList
+        v-if="listOpen"
+        id="maps-station-list"
+        ref="list"
+        :inline="fullscreen"
+        :points="listPoints"
+        :parameter="parameter"
+        :units="units"
+        :locale="locale"
+        :selected="selected?.id ?? null"
+        :labels="listLabels"
+        :condition-name="(code: number) => t(`conditions.${code}`)"
+        @select="selectFromList"
+        @hover="hovered = $event?.id ?? null"
+        @close="closeList(true)"
+      />
 
       <!-- Selected station -->
       <section
@@ -258,6 +292,8 @@ import MapDownload, { type MapDownloadLabels } from '~/components/maps/MapDownlo
 import MapFullscreen, { type MapFullscreenLabels } from '~/components/maps/MapFullscreen.vue';
 import MapDate, { type MapDateLabels } from '~/components/maps/MapDate.vue';
 import MapInfo, { type MapInfoLabels, type MapInfoSection } from '~/components/maps/MapInfo.vue';
+import MapStationList, { type MapStationListLabels } from '~/components/maps/MapStationList.vue';
+import { pointsInBounds, type MapBounds } from '~/components/maps/stationList';
 import type { BulkLoader } from '~/components/maps/loadBulk';
 import type { MapCaption } from '~/components/maps/caption';
 import { CONDITION_GROUPS } from '~/utils/conditions';
@@ -368,6 +404,7 @@ export default defineComponent({
     MapDownload,
     MapDate,
     MapInfo,
+    MapStationList,
     LoadError
   },
 
@@ -413,7 +450,17 @@ export default defineComponent({
        */
       edge: null as 'first' | 'last' | null,
       /** Writes the selected hour or date to the URL once the timeline rests for a moment */
-      timeTimer: undefined as ReturnType<typeof setTimeout> | undefined
+      timeTimer: undefined as ReturnType<typeof setTimeout> | undefined,
+      /** The list of stations in view is open */
+      listOpen: false,
+      /** Visible area of the map, without the part the station list covers */
+      bounds: null as MapBounds | null,
+      /** Width of the map the station list covers (px): 0 while closed */
+      listInset: 0,
+      /** Station hovered in the list: highlighted on the map */
+      hovered: null as string | null,
+      /** The map is fullscreen */
+      fullscreen: false
     };
   },
 
@@ -690,6 +737,31 @@ export default defineComponent({
       return markRaw(points);
     },
 
+    /** Stations in view (only while the list is open) */
+    listPoints(): MapPoint[] {
+      if (!this.listOpen || !this.bounds) return [];
+      return markRaw(pointsInBounds(this.points, this.bounds));
+    },
+
+    listLabels(): MapStationListLabels {
+      const unit = this.parameter.unit[this.units];
+      const name = this.t(`params.${this.parameter.id}`);
+      return {
+        title: this.t('list.title'),
+        close: this.t('close'),
+        count: (count: number) => this.t('stationCount', { count: count.toLocaleString(this.locale) }, count),
+        station: this.t('list.station'),
+        elevation: this.t('list.elevation'),
+        elevationTitle: `${this.t('list.elevation')} (m)`,
+        value: unit || name,
+        valueTitle: unit ? `${name} (${unit})` : name,
+        more: this.t('list.more'),
+        empty: this.t('list.empty'),
+        search: this.t('list.search'),
+        noMatch: this.t('list.noMatch')
+      };
+    },
+
     /** Values of the selected station at the selected time, current parameter first */
     stationValues(): Array<{ id: string; icon: string; value: string; unit: string; source?: string }> {
       const { data, time, selected } = this;
@@ -798,6 +870,7 @@ export default defineComponent({
   },
 
   beforeUnmount() {
+    window.removeEventListener('resize', this.measureList);
     clearInterval(this.refreshTimer);
     clearTimeout(this.timeTimer);
     clearTimeout(this.overlayTimer);
@@ -812,8 +885,44 @@ export default defineComponent({
     },
 
     /** Leaflet only tracks window resizes: let it know the stage changed its size */
-    onFullscreen() {
-      this.$nextTick(() => (this.$refs.map as InstanceType<typeof StationMap> | undefined)?.invalidateSize());
+    onFullscreen(active: boolean) {
+      this.fullscreen = active;
+      this.$nextTick(() => {
+        (this.$refs.map as InstanceType<typeof StationMap> | undefined)?.invalidateSize();
+        this.measureList();
+      });
+    },
+
+    toggleList() {
+      if (this.listOpen) {
+        this.closeList();
+        return;
+      }
+      this.listOpen = true;
+      window.addEventListener('resize', this.measureList);
+      this.$nextTick(() => this.measureList());
+    },
+
+    closeList(restoreFocus = false) {
+      this.listOpen = false;
+      this.listInset = 0;
+      window.removeEventListener('resize', this.measureList);
+      if (restoreFocus) (this.$refs.listButton as HTMLElement | undefined)?.focus();
+    },
+
+    /** Part of the map the list covers: from the list's left edge to the stage's right edge */
+    measureList() {
+      const list = (this.$refs.list as InstanceType<typeof MapStationList> | undefined)?.panel();
+      const stage = this.$refs.stage as HTMLElement | undefined;
+      if (!list || !stage) return;
+      const inset = stage.getBoundingClientRect().right - list.getBoundingClientRect().left;
+      this.listInset = Math.max(0, Math.round(inset));
+    },
+
+    /** Phones: the list covers the map, so close it to show the station */
+    selectFromList(station: MapStation) {
+      this.selected = station;
+      if (window.matchMedia('(max-width: 575.98px)').matches) this.closeList();
     },
 
     /**
@@ -1037,6 +1146,31 @@ $navbar-height: 61px;
     @include media-breakpoint-down(md) {
       max-height: calc(100dvh - #{$navbar-height} - 2.1rem);
     }
+  }
+}
+
+// Same look as Leaflet's zoom control and the other map buttons
+.maps-list-button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px solid rgba(0, 0, 0, 0.2);
+  border-radius: 4px;
+  background: #fff;
+  background-clip: padding-box;
+  color: var(--ms-ink);
+  font-size: 0.85rem;
+
+  &:hover,
+  &.open {
+    background-color: #f4f4f4;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ms-primary);
+    outline-offset: 1px;
   }
 }
 
@@ -1526,6 +1660,16 @@ $navbar-height: 61px;
         }
       }
     },
+    "list": {
+      "title": "Stations in view",
+      "open": "List stations in view",
+      "station": "Station",
+      "elevation": "Elevation",
+      "more": "Show more",
+      "empty": "No stations with data in this area",
+      "search": "Search stations",
+      "noMatch": "No stations match your search"
+    },
     "locate": {
       "title": "Show my location",
       "failed": "Your location is not available"
@@ -1686,6 +1830,16 @@ $navbar-height: 61px;
           "text": "Lade die aktuelle Ansicht als Bild herunter, mit Parameter, Zeitpunkt und Farbskala. Die Adresse der Seite enthält Parameter, Zeitpunkt und Kartenausschnitt, sodass du sie teilen kannst."
         }
       }
+    },
+    "list": {
+      "title": "Stationen im Kartenausschnitt",
+      "open": "Stationen im Kartenausschnitt auflisten",
+      "station": "Station",
+      "elevation": "Höhe",
+      "more": "Mehr anzeigen",
+      "empty": "Keine Stationen mit Daten in diesem Gebiet",
+      "search": "Stationen suchen",
+      "noMatch": "Keine Station entspricht der Suche"
     },
     "locate": {
       "title": "Meinen Standort anzeigen",
@@ -1848,6 +2002,16 @@ $navbar-height: 61px;
         }
       }
     },
+    "list": {
+      "title": "Stazioni nella vista",
+      "open": "Elenca le stazioni nella vista",
+      "station": "Stazione",
+      "elevation": "Altitudine",
+      "more": "Mostra altro",
+      "empty": "Nessuna stazione con dati in quest’area",
+      "search": "Cerca stazioni",
+      "noMatch": "Nessuna stazione corrisponde alla ricerca"
+    },
     "locate": {
       "title": "Mostra la mia posizione",
       "failed": "La tua posizione non è disponibile"
@@ -2008,6 +2172,16 @@ $navbar-height: 61px;
           "text": "Descarga la vista actual como imagen, con el parámetro, la hora y la escala de colores. La dirección de la página conserva el parámetro, la hora y la zona del mapa, así que puedes compartirla."
         }
       }
+    },
+    "list": {
+      "title": "Estaciones en la vista",
+      "open": "Listar las estaciones en la vista",
+      "station": "Estación",
+      "elevation": "Altitud",
+      "more": "Mostrar más",
+      "empty": "No hay estaciones con datos en esta zona",
+      "search": "Buscar estaciones",
+      "noMatch": "Ninguna estación coincide con la búsqueda"
     },
     "locate": {
       "title": "Mostrar mi ubicación",
@@ -2170,6 +2344,16 @@ $navbar-height: 61px;
         }
       }
     },
+    "list": {
+      "title": "Stations in beeld",
+      "open": "Stations in beeld weergeven",
+      "station": "Station",
+      "elevation": "Hoogte",
+      "more": "Meer tonen",
+      "empty": "Geen stations met gegevens in dit gebied",
+      "search": "Stations zoeken",
+      "noMatch": "Geen stations gevonden voor deze zoekopdracht"
+    },
     "locate": {
       "title": "Mijn locatie tonen",
       "failed": "Uw locatie is niet beschikbaar"
@@ -2330,6 +2514,16 @@ $navbar-height: 61px;
           "text": "Téléchargez la vue actuelle en image, avec le paramètre, l’heure et l’échelle de couleurs. L’adresse de la page conserve le paramètre, l’heure et la zone de la carte : vous pouvez donc la partager."
         }
       }
+    },
+    "list": {
+      "title": "Stations dans la vue",
+      "open": "Lister les stations dans la vue",
+      "station": "Station",
+      "elevation": "Altitude",
+      "more": "Afficher plus",
+      "empty": "Aucune station avec des données dans cette zone",
+      "search": "Rechercher des stations",
+      "noMatch": "Aucune station ne correspond à la recherche"
     },
     "locate": {
       "title": "Afficher ma position",
@@ -2492,6 +2686,16 @@ $navbar-height: 61px;
         }
       }
     },
+    "list": {
+      "title": "Estações na vista",
+      "open": "Listar as estações na vista",
+      "station": "Estação",
+      "elevation": "Altitude",
+      "more": "Mostrar mais",
+      "empty": "Nenhuma estação com dados nesta área",
+      "search": "Pesquisar estações",
+      "noMatch": "Nenhuma estação corresponde à pesquisa"
+    },
     "locate": {
       "title": "Mostrar a minha localização",
       "failed": "A sua localização não está disponível"
@@ -2652,6 +2856,16 @@ $navbar-height: 61px;
           "text": "Скачайте текущий вид как изображение с параметром, временем и цветовой шкалой. Адрес страницы сохраняет параметр, время и участок карты, поэтому им можно поделиться."
         }
       }
+    },
+    "list": {
+      "title": "Станции в области просмотра",
+      "open": "Список станций в области просмотра",
+      "station": "Станция",
+      "elevation": "Высота",
+      "more": "Показать ещё",
+      "empty": "В этой области нет станций с данными",
+      "search": "Поиск станций",
+      "noMatch": "Нет станций, соответствующих запросу"
     },
     "locate": {
       "title": "Показать моё местоположение",
