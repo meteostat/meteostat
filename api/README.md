@@ -13,7 +13,7 @@ RESTful JSON API and [MCP server](#mcp-server) for historical weather and climat
 ## Quick start
 
 ```sh
-docker run --rm -p 8080:8080 -v meteostat-cache:/cache ghcr.io/meteostat/api:0.1
+docker run --rm -p 8080:8080 -v meteostat-cache:/cache meteostat/api:0.1
 curl "http://localhost:8080/stations/10637/daily?start=2024-07-01&end=2024-07-07"
 ```
 
@@ -368,7 +368,7 @@ station = get_station(app.state.context, "10637")
 Extensions are best built on top of the Docker image:
 
 ```dockerfile
-FROM ghcr.io/meteostat/api:0.1
+FROM meteostat/api:0.1
 
 COPY my_api/ /app/my_api/
 CMD ["uvicorn", "my_api.main:app", "--host", "0.0.0.0", "--port", "8080"]
@@ -422,4 +422,4 @@ The container serves the API on port 8080 as the unprivileged user `meteostat`:
 
 ## Releases
 
-Releases are created by [release-please](https://github.com/googleapis/release-please) from [Conventional Commits](https://www.conventionalcommits.org) that touch `api/`. Merging the API release PR creates the tag `api-v<version>` and publishes the Docker image `ghcr.io/meteostat/api:<version>` and `:<major>.<minor>`.
+Releases are created by [release-please](https://github.com/googleapis/release-please) from [Conventional Commits](https://www.conventionalcommits.org) that touch `api/`. Merging the API release PR creates the tag `api-v<version>` and publishes the Docker image `meteostat/api:<version>` and `:<major>.<minor>` to [Docker Hub](https://hub.docker.com/r/meteostat/api) and the [GitHub Container Registry](https://github.com/meteostat/meteostat/pkgs/container/api) (`ghcr.io/meteostat/api`).
