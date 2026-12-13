@@ -1,11 +1,58 @@
+import meteostat as ms
 from fastapi.testclient import TestClient
 
-from meteostat_api import create_app
+from meteostat_api import __version__, create_app
+from meteostat_api.config import Settings
+
+MCP_HEADERS = {"Accept": "application/json, text/event-stream"}
+INITIALIZE = {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "initialize",
+    "params": {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": {"name": "test", "version": "1"},
+    },
+}
 
 
-def test_health():
-    with TestClient(create_app()) as client:
-        response = client.get("/health")
+def test_health(client):
+    response = client.get("/health")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_user_agent(app, monkeypatch):
+    assert ms.config.user_agent == f"meteostat-api/{__version__}"
+
+
+def test_user_agent_from_env(monkeypatch):
+    monkeypatch.setenv("MS_USER_AGENT", "custom/1.0")
+    monkeypatch.setattr(ms.config, "user_agent", "custom/1.0")
+    create_app(settings=Settings())
+
+    assert ms.config.user_agent == "custom/1.0"
+
+
+def test_mcp_mounted(client):
+    for path in ("/mcp", "/mcp/"):
+        response = client.post(path, json=INITIALIZE, headers=MCP_HEADERS)
+
+        assert response.status_code == 200
+        assert "Meteostat" in response.text
+
+
+def test_mcp_disabled():
+    app = create_app(settings=Settings(mcp=False))
+
+    assert app.state.mcp is None
+    with TestClient(app) as client:
+        response = client.post("/mcp", json=INITIALIZE, headers=MCP_HEADERS)
+
+    assert response.status_code == 404
+
+
+async def test_mcp_client(mcp_client):
+    assert await mcp_client.list_tools() == []

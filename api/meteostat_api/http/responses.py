@@ -1,0 +1,95 @@
+"""
+Response formatting
+
+Time series endpoints return JSON or, when requested with
+``Accept: text/csv``, CSV.
+"""
+
+import csv
+import io
+from typing import Any
+
+from fastapi import Request
+from fastapi.responses import JSONResponse, Response
+
+from meteostat_api.core.models import Response as CoreResponse
+from meteostat_api.core.models import dump
+
+CSV = "text/csv"
+JSON = "application/json"
+
+
+def _media_ranges(accept: str) -> list[tuple[str, float]]:
+    """
+    Parse an Accept header into media ranges with their quality
+    """
+    ranges = []
+    for part in accept.split(","):
+        items = [item.strip() for item in part.split(";")]
+        media = items[0].lower()
+        if not media:
+            continue
+        quality = 1.0
+        for item in items[1:]:
+            if item.startswith("q="):
+                try:
+                    quality = float(item[2:])
+                except ValueError:
+                    quality = 0.0
+        ranges.append((media, quality))
+    return ranges
+
+
+def wants_csv(request: Request) -> bool:
+    """
+    Whether the client prefers CSV over JSON
+    """
+    accept = request.headers.get("accept")
+    if not accept:
+        return False
+    ranges = _media_ranges(accept)
+    csv_quality = max((q for m, q in ranges if m == CSV), default=0.0)
+    json_quality = max(
+        (q for m, q in ranges if m in (JSON, "application/*", "*/*")), default=0.0
+    )
+    return csv_quality > 0 and csv_quality >= json_quality
+
+
+def _flatten(row: dict[str, Any]) -> dict[str, Any]:
+    """
+    Flatten a data row for CSV: ``sources`` becomes ``<parameter>_source``
+    """
+    flat = {key: value for key, value in row.items() if key != "sources"}
+    for parameter, source in (row.get("sources") or {}).items():
+        flat[f"{parameter}_source"] = source
+    return flat
+
+
+def to_csv(rows: list[dict[str, Any]]) -> str:
+    """
+    Convert data rows to CSV, with columns in order of appearance
+    """
+    flat = [_flatten(row) for row in rows]
+    columns: list[str] = []
+    for row in flat:
+        for key in row:
+            if key not in columns:
+                columns.append(key)
+    buffer = io.StringIO()
+    writer = csv.DictWriter(buffer, fieldnames=columns, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(flat)
+    return buffer.getvalue()
+
+
+def respond(
+    request: Request, response: CoreResponse, csv_allowed: bool = False
+) -> Response:
+    """
+    Serialize a core response as JSON, or as CSV if allowed and requested
+    """
+    body = dump(response)
+    if csv_allowed and wants_csv(request):
+        data = body.get("data") or []
+        return Response(to_csv(data), media_type=f"{CSV}; charset=utf-8")
+    return JSONResponse(body)
