@@ -32,5 +32,5 @@ FieldsQuery = Annotated[
 
 StationPath = Annotated[
     str,
-    Path(description="Meteostat station ID", examples=["10637"]),
+    Path(description="Meteostat station ID (case-sensitive)", examples=["10637"]),
 ]

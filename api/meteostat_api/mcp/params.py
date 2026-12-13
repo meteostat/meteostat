@@ -33,7 +33,8 @@ Fields = Annotated[
 StationId = Annotated[
     str,
     Field(
-        description="Meteostat station ID, e.g. '10637' (Frankfurt Airport). "
+        description="Meteostat station ID (case-sensitive), e.g. '10637' "
+        "(Frankfurt Airport). "
         "Use find_stations to look it up by name, WMO/ICAO ID or location."
     ),
 ]

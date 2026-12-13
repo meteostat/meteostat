@@ -174,7 +174,8 @@ class _StationIndex:
                 np.array([q in text for text in self.search], dtype=bool)
                 | (self.wmo == upper)
                 | (self.icao == upper)
-                | (np.char.upper(self.ids.astype(str)) == upper)
+                # Meteostat IDs are case-sensitive, as in get()
+                | (self.ids == query.q.strip())
             )
 
         positions = np.flatnonzero(mask)

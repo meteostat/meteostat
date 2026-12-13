@@ -123,6 +123,15 @@ def test_get_station_fields(client):
     }
 
 
+def test_station_ids_are_case_sensitive(client):
+    assert client.get("/stations/D1424").status_code == 200
+    assert client.get("/stations/d1424").status_code == 404
+    assert [s["id"] for s in client.get("/stations?q=D1424").json()["data"]] == [
+        "D1424"
+    ]
+    assert client.get("/stations?q=d1424").json()["data"] == []
+
+
 def test_get_station_unknown(client):
     response = client.get("/stations/00000")
 
