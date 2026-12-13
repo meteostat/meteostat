@@ -148,7 +148,7 @@ GET /stations?icao=EDDF
 GET /stations/{id}
 ```
 
-Station IDs are case-sensitive. `name` is the English name. Names in all languages are only included as `names` when requested through `fields`, e.g. `?fields=id,name,names`. Unknown stations return `404`.
+Station IDs are case-sensitive. `name` is the English name, `names` an object with the names in other languages (ISO 639-1 codes, e.g. `{"de": "Frankfurt Flughafen"}`). Unknown stations return `404`.
 
 #### Station Inventory
 

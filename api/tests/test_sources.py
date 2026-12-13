@@ -41,7 +41,7 @@ def test_get(stations):
 
     assert station.name == "Frankfurt Airport"
     assert station.names["de"] == "Frankfurt Flughafen"
-    assert station.names["en"] == "Frankfurt Airport"
+    assert "en" not in station.names
     assert station.country == "DE"
     assert station.region == "HE"
     assert station.latitude == 50.05

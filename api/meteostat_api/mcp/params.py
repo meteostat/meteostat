@@ -70,8 +70,8 @@ HourlyTimezone = Annotated[
 StationFields = Annotated[
     list[str] | None,
     Field(
-        description="Fields to include (default: all except names). Allowed: "
-        "id, name, names (names in all languages), country, region, latitude, "
+        description="Fields to include (default: all). Allowed: "
+        "id, name, names (non-English names), country, region, latitude, "
         "longitude, elevation, timezone, identifiers, distance (only with "
         "lat/lon)"
     ),
@@ -80,8 +80,8 @@ StationFields = Annotated[
 Fields = Annotated[
     list[str] | None,
     Field(
-        description="Fields to include (default: all except names). Allowed: "
-        "id, name, names (names in all languages), country, region, latitude, "
+        description="Fields to include (default: all). Allowed: "
+        "id, name, names (non-English names), country, region, latitude, "
         "longitude, elevation, timezone, identifiers"
     ),
 ]

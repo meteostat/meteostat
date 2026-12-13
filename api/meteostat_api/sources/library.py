@@ -127,10 +127,13 @@ class _StationIndex:
         """
         row = self.df.iloc[position]
         name = _value(row.get("name"))
-        names = {"en": name} if name else {}
-        for column in self.name_columns:
-            if column.startswith("names_") and (value := _value(row[column])):
-                names[column.removeprefix("names_")] = str(value)
+        names = {
+            column.removeprefix("names_"): str(value)
+            for column in self.name_columns
+            if column.startswith("names_")
+            and column != "names_en"
+            and (value := _value(row[column]))
+        }
         identifiers = {
             column.removeprefix("identifiers_"): str(value)
             for column in self.identifier_columns

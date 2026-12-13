@@ -23,7 +23,7 @@ class StationRecord:
 
     id: str
     name: str | None = None  # English name
-    names: dict[str, str] = field(default_factory=dict)  # Names by language
+    names: dict[str, str] = field(default_factory=dict)  # Non-English names
     country: str | None = None  # ISO 3166-1 alpha-2 country code
     region: str | None = None  # Region code (ISO 3166-2 subdivision)
     latitude: float | None = None

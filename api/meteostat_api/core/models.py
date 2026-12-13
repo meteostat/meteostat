@@ -203,8 +203,8 @@ class Station(Model):
     )
     names: dict[str, str] | None = Field(
         default=None,
-        description="Names by language (ISO 639-1); only included through `fields`",
-        examples=[{"en": "Frankfurt Airport", "de": "Frankfurt Flughafen"}],
+        description="Non-English names by language (ISO 639-1)",
+        examples=[{"de": "Frankfurt Flughafen"}],
     )
     country: str | None = Field(
         default=None, description="ISO 3166-1 alpha-2 country code", examples=["DE"]
