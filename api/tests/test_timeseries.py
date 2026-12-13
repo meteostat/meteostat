@@ -163,39 +163,6 @@ def test_monthly_open_range(client, sources):
     assert _last_request(sources).start is None
 
 
-def test_csv(client):
-    response = client.get(
-        "/stations/10637/daily?start=2024-01-01&end=2024-01-02&parameters=temp,prcp"
-        "&sources=true",
-        headers={"Accept": "text/csv"},
-    )
-
-    assert response.headers["content-type"] == "text/csv; charset=utf-8"
-    assert response.text == (
-        "time,temp,prcp,temp_source,prcp_source\n"
-        "2024-01-01,7.3,8.8,dwd_daily,dwd_daily\n"
-        "2024-01-02,8.6,7.9,dwd_daily,dwd_daily\n"
-    )
-
-
-@pytest.mark.parametrize(
-    "url, header",
-    [
-        (
-            f"{HOURLY}?start=2020-01-01&end=2020-01-02&parameters=temp,prcp"
-            "&sources=true",
-            "time,temp,prcp,temp_source,prcp_source",
-        ),
-        ("/stations/10637/normals?start=2015&end=2020&parameters=temp", "time,temp"),
-    ],
-)
-def test_csv_without_data_has_header(client, url, header):
-    response = client.get(url, headers={"Accept": "text/csv"})
-
-    assert response.status_code == 200
-    assert response.text == f"{header}\n"
-
-
 def test_daily_ten_years(client):
     response = client.get("/stations/10637/daily?start=2015-01-01&end=2024-12-31")
 
@@ -223,15 +190,6 @@ async def test_timezone_only_hourly(client, mcp_client, granularity):
             },
         )
     assert str(info.value) == response.json()["detail"]
-
-
-def test_csv_errors_are_problem_json(client):
-    response = client.get(
-        "/stations/10637/daily?start=2024-01-01", headers={"Accept": "text/csv"}
-    )
-
-    assert response.status_code == 400
-    assert response.headers["content-type"] == "application/problem+json"
 
 
 def test_normals(client, sources):

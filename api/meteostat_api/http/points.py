@@ -4,7 +4,7 @@ HTTP routes: point data
 Weather data for any location, computed from nearby weather stations.
 """
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter
 from fastapi.responses import Response
 
 from meteostat_api.core import points
@@ -34,7 +34,7 @@ from meteostat_api.http.params import (
     TimezoneQuery,
     UnitsQuery,
 )
-from meteostat_api.http.responses import CSV_RESPONSE, respond
+from meteostat_api.http.responses import respond
 
 router = APIRouter(tags=["Points"], responses=ERROR_RESPONSES)
 
@@ -51,12 +51,10 @@ from, with their distance.
 @router.get(
     "/point/hourly",
     response_model=PointTimeSeriesResponse,
-    responses=CSV_RESPONSE,
     description="Times are returned as ISO 8601 datetimes with offset in "
     "`timezone`." + INTERPOLATION,
 )
 def point_hourly(
-    request: Request,
     context: ContextDep,
     lat: LatQuery = None,
     lon: LonQuery = None,
@@ -73,7 +71,6 @@ def point_hourly(
     Get hourly data for a point
     """
     return respond(
-        request,
         points.point_timeseries(
             context,
             lat,
@@ -88,18 +85,15 @@ def point_hourly(
             timezone,
             sources,
         ),
-        csv_allowed=True,
     )
 
 
 @router.get(
     "/point/daily",
     response_model=PointTimeSeriesResponse,
-    responses=CSV_RESPONSE,
     description=INTERPOLATION.strip(),
 )
 def point_daily(
-    request: Request,
     context: ContextDep,
     lat: LatQuery = None,
     lon: LonQuery = None,
@@ -116,7 +110,6 @@ def point_daily(
     Get daily data for a point
     """
     return respond(
-        request,
         points.point_timeseries(
             context,
             lat,
@@ -131,18 +124,15 @@ def point_daily(
             timezone,
             sources,
         ),
-        csv_allowed=True,
     )
 
 
 @router.get(
     "/point/monthly",
     response_model=PointTimeSeriesResponse,
-    responses=CSV_RESPONSE,
     description=INTERPOLATION.strip(),
 )
 def point_monthly(
-    request: Request,
     context: ContextDep,
     lat: LatQuery = None,
     lon: LonQuery = None,
@@ -159,7 +149,6 @@ def point_monthly(
     Get monthly data for a point
     """
     return respond(
-        request,
         points.point_timeseries(
             context,
             lat,
@@ -174,19 +163,16 @@ def point_monthly(
             timezone,
             sources,
         ),
-        csv_allowed=True,
     )
 
 
 @router.get(
     "/point/normals",
     response_model=PointNormalsResponse,
-    responses=CSV_RESPONSE,
     description="One row per month (`time` 1-12), with `meta.period` and "
     "`meta.completeness` like the station endpoint." + INTERPOLATION,
 )
 def point_normals(
-    request: Request,
     context: ContextDep,
     lat: LatQuery = None,
     lon: LonQuery = None,
@@ -201,9 +187,7 @@ def point_normals(
     Get climate normals for a point
     """
     return respond(
-        request,
         points.point_normals(
             context, lat, lon, elevation, start, end, parameters, units, model
         ),
-        csv_allowed=True,
     )

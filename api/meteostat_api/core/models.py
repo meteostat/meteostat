@@ -325,30 +325,7 @@ class DataRow(_Row):
     )
 
 
-class DataResponse(Response):
-    """
-    Base class of data responses: knows its CSV columns, so that CSV has the
-    same columns (and a header) regardless of the data
-    """
-
-    _columns: list[str] = PrivateAttr(default_factory=list)
-
-    @property
-    def columns(self) -> list[str]:
-        """
-        The CSV columns: ``time``, the parameters and their sources
-        """
-        return self._columns
-
-    def with_columns(self, columns: list[str]) -> "DataResponse":
-        """
-        Set the CSV columns and return the response
-        """
-        self._columns = list(columns)
-        return self
-
-
-class TimeSeriesResponse(DataResponse):
+class TimeSeriesResponse(Response):
     """
     A time series
     """
@@ -378,7 +355,7 @@ class NormalsMeta(DataMeta):
     )
 
 
-class NormalsResponse(DataResponse):
+class NormalsResponse(Response):
     """
     Climate normals: one row per month
     """
@@ -429,7 +406,7 @@ class PointNormalsMeta(NormalsMeta):
     )
 
 
-class PointTimeSeriesResponse(DataResponse):
+class PointTimeSeriesResponse(Response):
     """
     A time series for a point
     """
@@ -438,7 +415,7 @@ class PointTimeSeriesResponse(DataResponse):
     data: list[DataRow]
 
 
-class PointNormalsResponse(DataResponse):
+class PointNormalsResponse(Response):
     """
     Climate normals for a point
     """

@@ -68,12 +68,3 @@ def test_recent_data_short_cache(client):
     url = f"/stations/10637/hourly?start={today - timedelta(days=1)}&end={today}"
 
     assert _cache_control(client, url) == "public, max-age=600"
-
-
-def test_csv_cache_control(client):
-    response = client.get(
-        "/stations/10637/daily?start=2024-01-01&end=2024-01-02",
-        headers={"Accept": "text/csv"},
-    )
-
-    assert response.headers["cache-control"] == "public, max-age=86400"

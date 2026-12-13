@@ -34,8 +34,6 @@ Successful responses are JSON objects with two keys:
 - A valid request without data in the requested range returns `200` with `data: []`.
 - For `/latest`, "no recent data" returns `200` with `data: null`.
 
-Time series endpoints also return CSV when requested with `Accept: text/csv`.
-
 ### Meta data
 
 Data endpoints include the following in `meta`:
@@ -379,7 +377,7 @@ The Meteostat API also serves an [MCP](https://modelcontextprotocol.io) server f
 meteostat_api/
   core/      # service layer: validation, limits, data access, response models, errors
   sources/   # StationSource, ObservationSource, TimeSeriesSource and default implementations
-  http/      # FastAPI routes: parse HTTP parameters, call core, format JSON/CSV and RFC 9457 errors
+  http/      # FastAPI routes: parse HTTP parameters, call core, format JSON and RFC 9457 errors
   mcp/       # FastMCP tools: call core, map errors to MCP tool errors
 ```
 
@@ -419,7 +417,7 @@ The tools cover the same functionality as the HTTP endpoints, grouped for agents
 | `list_providers`        | `GET /providers`                                 |
 
 - Tools that work for stations and points take either `station` or `lat`/`lon`(/`elevation`), and `get_weather` takes a `granularity`.
-- Results use the same `meta`/`data` structure and the same limits as the HTTP API. CSV is HTTP only.
+- Results use the same `meta`/`data` structure and the same limits as the HTTP API.
 - Tool descriptions and parameter descriptions are written for LLMs (e.g. date formats per granularity, maximum ranges, how to find a station ID).
 
 ## Python Library

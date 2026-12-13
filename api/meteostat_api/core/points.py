@@ -137,16 +137,14 @@ def point_timeseries(
         base = timeseries.response(opts, data)
     else:
         base = timeseries.response(opts, TimeSeriesData(df=None))
-    response = PointTimeSeriesResponse(
+    return PointTimeSeriesResponse(
         meta=PointMeta(
             **base.meta.model_dump(),
             location=location.location,
             stations=_refs(stations),
         ),
         data=base.data,
-    )
-    response.with_columns(base.columns)
-    return response.cache(base.max_age)
+    ).cache(base.max_age)
 
 
 def point_normals(
@@ -172,16 +170,14 @@ def point_normals(
             _request(context, location, stations), opts.request
         )
     base = timeseries.normals_response(opts, data)
-    response = PointNormalsResponse(
+    return PointNormalsResponse(
         meta=PointNormalsMeta(
             **base.meta.model_dump(),
             location=location.location,
             stations=_refs(stations),
         ),
         data=base.data,
-    )
-    response.with_columns(base.columns)
-    return response.cache(base.max_age)
+    ).cache(base.max_age)
 
 
 def is_point(

@@ -209,17 +209,6 @@ def rows(
     return result
 
 
-def columns(parameters: list[str], sources: bool = False) -> list[str]:
-    """
-    The CSV columns of a time series: ``time``, the parameters and, with
-    ``sources``, ``<parameter>_source`` per parameter
-    """
-    result = ["time", *parameters]
-    if sources:
-        result.extend(f"{p}_source" for p in parameters)
-    return result
-
-
 def _selected(df: pd.DataFrame | None, parameters: list[str]) -> pd.DataFrame | None:
     """
     Only the requested parameters and their sources
@@ -248,7 +237,7 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
     """
     df = _selected(data.df, opts.parameters)
     max_age = caching.timeseries(opts.granularity, opts.request.end)  # type: ignore[arg-type]
-    response = TimeSeriesResponse(
+    return TimeSeriesResponse(
         meta=meta(df, opts.granularity, opts.parameters, opts.units),
         data=rows(
             df,
@@ -258,9 +247,7 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
             opts.timezone,
             opts.sources,
         ),
-    )
-    response.with_columns(columns(opts.parameters, opts.sources))
-    return response.cache(max_age)
+    ).cache(max_age)
 
 
 def station_timeseries(
@@ -351,16 +338,14 @@ def normals_response(
     """
     df = _selected(data.df, opts.parameters) if data else None
     base = meta(df, Granularity.NORMALS, opts.parameters, opts.units)
-    response = NormalsResponse(
+    return NormalsResponse(
         meta=NormalsMeta(
             **base.model_dump(),
             period=Period(start=opts.request.start, end=opts.request.end),
             completeness=(data.completeness or 0) if data else 0,
         ),
         data=rows(df, Granularity.NORMALS, opts.parameters, opts.units),
-    )
-    response.with_columns(columns(opts.parameters))
-    return response.cache(caching.NORMALS)
+    ).cache(caching.NORMALS)
 
 
 def station_normals(

@@ -2,7 +2,7 @@
 HTTP routes: weather station time series
 """
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter
 from fastapi.responses import Response
 
 from meteostat_api.core import timeseries
@@ -27,7 +27,7 @@ from meteostat_api.http.params import (
     TimezoneQuery,
     UnitsQuery,
 )
-from meteostat_api.http.responses import CSV_RESPONSE, respond
+from meteostat_api.http.responses import respond
 
 router = APIRouter(
     tags=["Weather stations"],
@@ -38,10 +38,8 @@ router = APIRouter(
 @router.get(
     "/stations/{station}/hourly",
     response_model=TimeSeriesResponse,
-    responses=CSV_RESPONSE,
 )
 def station_hourly(
-    request: Request,
     context: ContextDep,
     station: StationPath,
     start: HourlyStart = None,
@@ -60,7 +58,6 @@ def station_hourly(
     observations.
     """
     return respond(
-        request,
         timeseries.station_timeseries(
             context,
             station,
@@ -73,17 +70,14 @@ def station_hourly(
             timezone,
             sources,
         ),
-        csv_allowed=True,
     )
 
 
 @router.get(
     "/stations/{station}/daily",
     response_model=TimeSeriesResponse,
-    responses=CSV_RESPONSE,
 )
 def station_daily(
-    request: Request,
     context: ContextDep,
     station: StationPath,
     start: DailyStart = None,
@@ -98,7 +92,6 @@ def station_daily(
     Get a weather station's daily data
     """
     return respond(
-        request,
         timeseries.station_timeseries(
             context,
             station,
@@ -111,17 +104,14 @@ def station_daily(
             timezone,
             sources,
         ),
-        csv_allowed=True,
     )
 
 
 @router.get(
     "/stations/{station}/monthly",
     response_model=TimeSeriesResponse,
-    responses=CSV_RESPONSE,
 )
 def station_monthly(
-    request: Request,
     context: ContextDep,
     station: StationPath,
     start: MonthlyStart = None,
@@ -136,7 +126,6 @@ def station_monthly(
     Get a weather station's monthly data
     """
     return respond(
-        request,
         timeseries.station_timeseries(
             context,
             station,
@@ -149,17 +138,14 @@ def station_monthly(
             timezone,
             sources,
         ),
-        csv_allowed=True,
     )
 
 
 @router.get(
     "/stations/{station}/normals",
     response_model=NormalsResponse,
-    responses=CSV_RESPONSE,
 )
 def station_normals(
-    request: Request,
     context: ContextDep,
     station: StationPath,
     start: NormalsStart = None,
@@ -177,9 +163,7 @@ def station_normals(
     return no data.
     """
     return respond(
-        request,
         timeseries.station_normals(
             context, station, start, end, parameters, units, model
         ),
-        csv_allowed=True,
     )

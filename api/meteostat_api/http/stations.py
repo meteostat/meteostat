@@ -4,7 +4,7 @@ HTTP routes: weather stations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Query
 from fastapi.responses import Response
 
 from meteostat_api.core import stations
@@ -23,7 +23,6 @@ router = APIRouter(tags=["Weather stations"], responses=ERROR_RESPONSES)
 
 @router.get("/stations", response_model=StationListResponse)
 def find_stations(
-    request: Request,
     context: ContextDep,
     q: Annotated[
         str | None,
@@ -81,7 +80,6 @@ def find_stations(
     `id`. `meta.total` is the total number of matches.
     """
     return respond(
-        request,
         stations.find_stations(
             context,
             q=q,
@@ -105,7 +103,6 @@ def find_stations(
     responses=NOT_FOUND_RESPONSE,
 )
 def get_station(
-    request: Request,
     context: ContextDep,
     station: StationPath,
     fields: FieldsQuery = None,
@@ -116,7 +113,7 @@ def get_station(
     `name` is the English name. Names in all languages are only included as
     `names` when requested through `fields`.
     """
-    return respond(request, stations.get_station(context, station, fields))
+    return respond(stations.get_station(context, station, fields))
 
 
 @router.get(
@@ -124,9 +121,7 @@ def get_station(
     response_model=InventoryResponse,
     responses=NOT_FOUND_RESPONSE,
 )
-def get_inventory(
-    request: Request, context: ContextDep, station: StationPath
-) -> Response:
+def get_inventory(context: ContextDep, station: StationPath) -> Response:
     """
     Get a weather station's inventory
 
@@ -135,4 +130,4 @@ def get_inventory(
     `monthly`) and the individual providers (e.g. `dwd_hourly`, `metar`).
     `start` and `end` are dates, `completeness` is a percentage (0-100).
     """
-    return respond(request, stations.get_inventory(context, station))
+    return respond(stations.get_inventory(context, station))

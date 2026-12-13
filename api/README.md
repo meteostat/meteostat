@@ -37,8 +37,6 @@ Successful responses are JSON objects with two keys, `meta` and `data`:
 
 - Unknown resources (e.g. an unknown station) return `404`.
 - A valid request without data in the requested range returns `200` with `data: []`.
-- Time series endpoints also return CSV when requested with `Accept: text/csv`.
-  CSV always has a header with `time`, the requested parameters and, with `sources=true`, one `<parameter>_source` column per parameter.
 
 Data endpoints include the following in `meta`:
 
