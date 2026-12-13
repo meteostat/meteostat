@@ -200,9 +200,9 @@ All point endpoints take:
 
 The other parameters match the corresponding station endpoints.
 
-- Coordinates are rounded to 3 decimal places (~110 m) *before* computing, so that near-identical requests share cache entries. `meta.location` contains the rounded coordinates.
+- Coordinates are rounded to 3 decimal places (~110 m) *before* computing, so that nearly identical coordinates return identical results. `meta.location` contains the rounded coordinates.
 - Up to `MS_API_POINT_STATIONS` stations within `MS_API_POINT_RADIUS` are interpolated using the library's [interpolation](https://meteostat.net/docs/python/interpolation), with the settings from the [configuration](#configuration).
-- `meta.stations` lists the stations used, with their distance in meters.
+- `meta.stations` lists the nearby stations interpolated from, closest first, with their distance in meters. Not every station necessarily contributes: if the nearest station is close enough (`MS_API_POINT_DISTANCE_THRESHOLD`, `MS_API_POINT_ELEVATION_THRESHOLD`), its values are used where available.
 
 ### Meta Information
 

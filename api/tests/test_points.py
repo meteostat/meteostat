@@ -50,6 +50,16 @@ def test_point_hourly_with_elevation(client, sources):
     assert _point_request(sources)[0].elevation == 150
 
 
+def test_point_rounds_negative_zero(client):
+    body = client.get(
+        "/point/daily?lat=-0.0001&lon=-0.0002&start=2024-01-01&end=2024-01-01"
+    ).json()
+
+    assert body["meta"]["location"]["latitude"] == 0.0
+    assert body["meta"]["location"]["longitude"] == 0.0
+    assert "-0.0" not in str(body["meta"]["location"])
+
+
 def test_point_monthly(client):
     body = client.get("/point/monthly?lat=50.11&lon=8.68&start=2024-01&end=2024-02")
 

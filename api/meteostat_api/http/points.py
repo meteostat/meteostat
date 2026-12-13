@@ -43,8 +43,8 @@ INTERPOLATION = """
 Interpolated from up to `MS_API_POINT_STATIONS` (default 5) weather stations
 within `MS_API_POINT_RADIUS` (default 50 km) using the library's
 interpolation. Coordinates are rounded to 3 decimals; `meta.location` has the
-rounded coordinates and `meta.stations` the stations used, with their
-distance.
+rounded coordinates and `meta.stations` the nearby stations interpolated
+from, with their distance.
 """
 
 

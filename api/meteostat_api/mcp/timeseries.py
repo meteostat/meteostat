@@ -55,8 +55,8 @@ def register(mcp: FastMCP, context: Context) -> None:
 
         Returns `meta` (units, attribution, licenses) and `data` (one row per
         hour/day/month; missing values are null). For locations, `meta` also
-        has the rounded `location` and the `stations` used. Find station IDs
-        with find_stations.
+        has the rounded `location` and the nearby `stations` interpolated
+        from. Find station IDs with find_stations.
         """),
     )
     @map_errors

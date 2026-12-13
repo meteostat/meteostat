@@ -399,7 +399,7 @@ class Location(Model):
 
 class StationRef(Model):
     """
-    A weather station used for point data
+    A nearby weather station of point data
     """
 
     id: str = Field(examples=["10637"])
@@ -413,7 +413,9 @@ class PointMeta(DataMeta):
     """
 
     location: Location
-    stations: list[StationRef] = Field(description="The weather stations used")
+    stations: list[StationRef] = Field(
+        description="The nearby weather stations interpolated from, closest first"
+    )
 
 
 class PointNormalsMeta(NormalsMeta):
@@ -422,7 +424,9 @@ class PointNormalsMeta(NormalsMeta):
     """
 
     location: Location
-    stations: list[StationRef] = Field(description="The weather stations used")
+    stations: list[StationRef] = Field(
+        description="The nearby weather stations interpolated from, closest first"
+    )
 
 
 class PointTimeSeriesResponse(DataResponse):

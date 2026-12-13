@@ -3,7 +3,7 @@ Point data: weather data for any location, computed from nearby weather
 stations
 
 Coordinates are rounded to 3 decimals (~110 m) before computing, so that
-near-identical requests share cache entries. Nearby stations come from the
+nearly identical coordinates return identical results. Nearby stations come from the
 ``StationSource``, so a replaced implementation applies automatically.
 """
 
@@ -68,7 +68,10 @@ def point(lat: float | None, lon: float | None, elevation: int | None) -> Point:
         elevation = validation.integer(
             elevation, "elevation", 0, MIN_ELEVATION, MAX_ELEVATION
         )
-    return Point(round(latitude, DECIMALS), round(longitude, DECIMALS), elevation)
+    # + 0.0 turns -0.0 (e.g. a rounded -0.0001) into 0.0
+    return Point(
+        round(latitude, DECIMALS) + 0.0, round(longitude, DECIMALS) + 0.0, elevation
+    )
 
 
 def _refs(stations: list[StationRecord]) -> list[StationRef]:
