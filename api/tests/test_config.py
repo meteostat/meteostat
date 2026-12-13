@@ -43,6 +43,8 @@ def test_latest_max_age_is_capped():
         {"MS_API_HOURLY_MAX_DAYS": "0"},
         {"MS_API_POINT_RADIUS": "-1"},
         {"MS_API_MCP": "maybe"},
+        {"MS_API_POINT_POWER": "nan"},
+        {"MS_API_POINT_LAPSE_RATE": "inf"},
     ],
 )
 def test_invalid_values(environ):

@@ -6,6 +6,7 @@ prefix ``MS_API_``, e.g. ``MS_API_HOURLY_MAX_DAYS=60``. The Meteostat Python
 library reads its own ``MS_`` variables (e.g. ``MS_CACHE_DIRECTORY``).
 """
 
+import math
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, fields
@@ -75,6 +76,10 @@ class Settings:
     def __post_init__(self) -> None:
         for field in fields(self):
             value = getattr(self, field.name)
+            if field.type is float and not math.isfinite(value):
+                raise ValueError(
+                    f"{PREFIX}{field.name.upper()} must be a finite number"
+                )
             if field.type in (int, float) and value < 0:
                 raise ValueError(f"{PREFIX}{field.name.upper()} must not be negative")
         for name in ("hourly_max_days", "daily_max_days", "point_stations"):
