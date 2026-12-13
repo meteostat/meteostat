@@ -55,4 +55,6 @@ def test_mcp_disabled(sources):
 
 
 async def test_mcp_client(mcp_client):
-    assert await mcp_client.list_tools() == []
+    tools = {tool.name for tool in await mcp_client.list_tools()}
+
+    assert {"list_parameters", "list_providers"} <= tools

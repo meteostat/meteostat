@@ -11,7 +11,9 @@ from meteostat.api.daily import DEFAULT_PARAMETERS as DAILY_DEFAULTS
 from meteostat.api.hourly import DEFAULT_PARAMETERS as HOURLY_DEFAULTS
 from meteostat.api.monthly import DEFAULT_PARAMETERS as MONTHLY_DEFAULTS
 from meteostat.core.parameters import parameter_service
-from meteostat.typing import ParameterSpec
+from meteostat.core.providers import provider_service
+from meteostat.enumerations import Grade
+from meteostat.typing import ParameterSpec, ProviderSpec
 
 
 # Parameters per granularity: the library's default parameters. They define
@@ -66,3 +68,36 @@ def units_of(
         if label is not None:
             result[parameter] = label
     return result
+
+
+def data_type(dtype: str) -> str:
+    """
+    Simplify a pandas data type, e.g. Float64 -> float, UInt16 -> integer
+    """
+    lower = dtype.lower()
+    if "int" in lower:
+        return "integer"
+    if "float" in lower:
+        return "float"
+    return "string"
+
+
+def grade(value: int | None) -> str | None:
+    """
+    The name of a provider's quality grade, e.g. "record"
+    """
+    return Grade(value).name.lower() if value else None
+
+
+def providers() -> list[ProviderSpec]:
+    """
+    The library's data providers
+    """
+    return list(provider_service.providers)
+
+
+def provider(provider_id: str) -> ProviderSpec | None:
+    """
+    Get a data provider by ID
+    """
+    return provider_service.get_provider(provider_id)

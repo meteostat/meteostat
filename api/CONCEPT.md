@@ -264,7 +264,7 @@ GET /parameters
 GET /providers
 ```
 
-- `/parameters` lists every meteorological parameter with name, unit, data type and the granularities that offer it. This defines the allowed values for `parameters`.
+- `/parameters` lists every meteorological parameter with name, unit and data type, once per granularity that offers it. This defines the allowed values for `parameters` per granularity.
 - `/providers` lists data providers with name, license and coverage.
 
 ## Configuration
