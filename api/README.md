@@ -232,7 +232,7 @@ All point endpoints take:
 The other parameters match the corresponding station endpoints.
 
 - Coordinates are rounded to 3 decimal places (~110 m) *before* computing, so that nearly identical coordinates return identical results. `meta.location` contains the rounded coordinates.
-- **Stations:** all stations within `MS_API_POINT_RADIUS` are checked one by one, nearest first, until `MS_API_POINT_STATIONS` of them have data for the requested period. Fewer stations are used if there aren't enough within the radius. If none has data, `data` is empty. This works the same for all point endpoints.
+- **Stations:** the stations within `MS_API_POINT_RADIUS` are checked one by one, nearest first, until `MS_API_POINT_STATIONS` of them have data for the requested period. At most `MS_API_POINT_CANDIDATES` stations are checked. Fewer stations are used if there aren't enough within the radius. If none has data, `data` is empty. This works the same for all point endpoints.
 - The stations are interpolated using the library's [interpolation](https://meteostat.net/docs/python/interpolation), with the settings from the [configuration](#configuration).
 - `meta.stations` lists the stations used, with their distance in meters.
 
@@ -284,6 +284,7 @@ The Meteostat API is configured through environment variables with the prefix `M
 | `MS_API_NORMALS_MIN_YEARS` | `10`    | Minimum length of normals periods        |
 | `MS_API_POINT_RADIUS`      | `50000` | Radius for the stations of point data in meters |
 | `MS_API_POINT_STATIONS`    | `5`     | Number of stations interpolated for point data: the nearest ones within the radius that have data |
+| `MS_API_POINT_CANDIDATES`  | `20`    | Maximum number of stations within the radius checked for data, nearest first |
 | `MS_API_POINT_DISTANCE_THRESHOLD` | `5000` | Interpolation: maximum distance (m) for using the nearest station's values |
 | `MS_API_POINT_ELEVATION_THRESHOLD` | `50` | Interpolation: maximum elevation difference (m) for using the nearest station's values |
 | `MS_API_POINT_ELEVATION_WEIGHT` | `10` | Interpolation: weight of the elevation difference in the effective distance |

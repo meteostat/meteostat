@@ -9,6 +9,7 @@ def test_defaults():
     assert settings.hourly_max_days == 30
     assert settings.daily_max_days == 3660
     assert settings.normals_min_years == 10
+    assert settings.point_candidates == 20
     assert settings.mcp is True
 
 
@@ -34,6 +35,7 @@ def test_from_env():
     [
         {"MS_API_HOURLY_MAX_DAYS": "abc"},
         {"MS_API_HOURLY_MAX_DAYS": "0"},
+        {"MS_API_POINT_CANDIDATES": "0"},
         {"MS_API_POINT_RADIUS": "-1"},
         {"MS_API_MCP": "maybe"},
         {"MS_API_POINT_POWER": "nan"},

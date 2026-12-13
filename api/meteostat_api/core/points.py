@@ -90,10 +90,15 @@ def _refs(
 
 def _nearby(context: Context, location: Point) -> list[StationRecord]:
     """
-    All stations within the radius, ordered by distance
+    The candidate stations: the nearest ``MS_API_POINT_CANDIDATES`` stations
+    within the radius, ordered by distance
     """
+    settings = context.settings
     return context.sources.stations.nearby(
-        location.latitude, location.longitude, context.settings.point_radius
+        location.latitude,
+        location.longitude,
+        settings.point_radius,
+        settings.point_candidates,
     )
 
 

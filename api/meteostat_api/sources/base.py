@@ -149,7 +149,8 @@ class PointRequest:
     """
     A location and the candidate stations to interpolate from
 
-    ``stations`` are all stations within the radius, ordered by distance.
+    ``stations`` are the candidate stations within the radius, ordered by
+    distance (at most ``MS_API_POINT_CANDIDATES``).
     Sources check them one by one and interpolate the nearest ``limit``
     stations which have data for the request (fewer if there aren't enough).
     Without ``interpolation``, the library's defaults apply.

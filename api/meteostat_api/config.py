@@ -54,6 +54,9 @@ class Settings:
     # Number of stations used for point data: the nearest ones within the
     # radius that have data for the request
     point_stations: int = 5
+    # Maximum number of stations within the radius, nearest first, checked
+    # for data (limits the work for areas with many stations without data)
+    point_candidates: int = 20
     # Interpolation: maximum distance (m) and elevation difference (m) for
     # using the nearest station's values directly
     point_distance_threshold: int = 5000
@@ -78,7 +81,12 @@ class Settings:
                 )
             if field.type in (int, float) and value < 0:
                 raise ValueError(f"{PREFIX}{field.name.upper()} must not be negative")
-        for name in ("hourly_max_days", "daily_max_days", "point_stations"):
+        for name in (
+            "hourly_max_days",
+            "daily_max_days",
+            "point_stations",
+            "point_candidates",
+        ):
             if getattr(self, name) < 1:
                 raise ValueError(f"{PREFIX}{name.upper()} must be at least 1")
 
