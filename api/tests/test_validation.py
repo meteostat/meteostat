@@ -102,6 +102,10 @@ def test_hourly_period_maximum():
 def test_hourly_period_invalid():
     assert _error(validation.hourly_period, "yesterday", "2024-01-01", "UTC", 30)
     assert _error(validation.hourly_period, "2024-02-30", "2024-03-01", "UTC", 30)
+    # Compact and week dates would otherwise be read as midnight
+    assert _error(validation.hourly_period, "2024-01-01", "20240102", "UTC", 30)
+    assert _error(validation.hourly_period, "2024-01-01", "2024-W01-2", "UTC", 30)
+    assert _error(validation.hourly_period, "20240101T06:00", "2024-01-02", "UTC", 30)
     error = _error(validation.hourly_period, "2024-01-02", "2024-01-01", "UTC", 30)
     assert error.detail == "'end' must not be before 'start'"
 

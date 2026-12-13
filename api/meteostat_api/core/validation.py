@@ -22,6 +22,10 @@ ListValue = str | Sequence[str] | None
 DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MONTH_PATTERN = re.compile(r"^\d{4}-\d{2}$")
 YEAR_PATTERN = re.compile(r"^\d{4}$")
+# A datetime must start with a YYYY-MM-DD date: fromisoformat() also accepts
+# compact (20240102) and week dates (2024-W01-1), which would be read as
+# midnight instead of a whole day
+DATETIME_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]")
 
 
 def as_list(value: ListValue) -> list[str] | None:
@@ -148,6 +152,8 @@ def _datetime(value: str, name: str, tz: ZoneInfo, is_end: bool) -> datetime:
             raise _invalid(name, value, "an ISO 8601 date or datetime") from None
         return datetime.combine(day, time(23, 59, 59) if is_end else time(0), tzinfo=tz)
     try:
+        if not DATETIME_PATTERN.match(text):
+            raise ValueError
         parsed = datetime.fromisoformat(text)
     except ValueError:
         raise _invalid(
