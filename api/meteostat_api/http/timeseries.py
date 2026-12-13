@@ -2,18 +2,25 @@
 HTTP routes: weather station time series
 """
 
-from typing import Annotated
-
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Request
 from fastapi.responses import Response
 
 from meteostat_api.core import timeseries
-from meteostat_api.core.catalog import DEFAULT_NORMALS_PERIOD, Granularity
+from meteostat_api.core.catalog import Granularity
 from meteostat_api.core.models import NormalsResponse, TimeSeriesResponse
 from meteostat_api.http.dependencies import ContextDep
 from meteostat_api.http.errors import ERROR_RESPONSES, NOT_FOUND_RESPONSE
 from meteostat_api.http.params import (
+    DailyEnd,
+    DailyStart,
+    HiddenTimezoneQuery,
+    HourlyEnd,
+    HourlyStart,
     ModelQuery,
+    MonthlyEnd,
+    MonthlyStart,
+    NormalsEnd,
+    NormalsStart,
     ParametersQuery,
     SourcesQuery,
     StationPath,
@@ -21,10 +28,6 @@ from meteostat_api.http.params import (
     UnitsQuery,
 )
 from meteostat_api.http.responses import CSV_RESPONSE, respond
-
-# Hourly only, but accepted (and rejected) by the other granularities, so
-# that HTTP and MCP report the same error
-HiddenTimezoneQuery = Annotated[str | None, Query(include_in_schema=False)]
 
 router = APIRouter(
     tags=["Weather stations"],
@@ -41,22 +44,8 @@ def station_hourly(
     request: Request,
     context: ContextDep,
     station: StationPath,
-    start: Annotated[
-        str | None,
-        Query(
-            description="Start: ISO 8601 date or datetime, in `timezone` unless "
-            "it has an offset (required)",
-            examples=["2024-01-01"],
-        ),
-    ] = None,
-    end: Annotated[
-        str | None,
-        Query(
-            description="End (inclusive): ISO 8601 date or datetime (required); "
-            "at most `MS_API_HOURLY_MAX_DAYS` (default 30) days after `start`",
-            examples=["2024-01-07"],
-        ),
-    ] = None,
+    start: HourlyStart = None,
+    end: HourlyEnd = None,
     timezone: TimezoneQuery = None,
     parameters: ParametersQuery = None,
     units: UnitsQuery = None,
@@ -97,18 +86,8 @@ def station_daily(
     request: Request,
     context: ContextDep,
     station: StationPath,
-    start: Annotated[
-        str | None,
-        Query(description="Start date: YYYY-MM-DD (required)", examples=["2024-01-01"]),
-    ] = None,
-    end: Annotated[
-        str | None,
-        Query(
-            description="End date (inclusive): YYYY-MM-DD (required); at most "
-            "`MS_API_DAILY_MAX_DAYS` (default 3660) days",
-            examples=["2024-12-31"],
-        ),
-    ] = None,
+    start: DailyStart = None,
+    end: DailyEnd = None,
     parameters: ParametersQuery = None,
     units: UnitsQuery = None,
     model: ModelQuery = None,
@@ -145,21 +124,8 @@ def station_monthly(
     request: Request,
     context: ContextDep,
     station: StationPath,
-    start: Annotated[
-        str | None,
-        Query(
-            description="Start month: YYYY-MM (optional, default: first available)",
-            examples=["2020-01"],
-        ),
-    ] = None,
-    end: Annotated[
-        str | None,
-        Query(
-            description="End month (inclusive): YYYY-MM (optional, default: last "
-            "available)",
-            examples=["2024-12"],
-        ),
-    ] = None,
+    start: MonthlyStart = None,
+    end: MonthlyEnd = None,
     parameters: ParametersQuery = None,
     units: UnitsQuery = None,
     model: ModelQuery = None,
@@ -196,19 +162,8 @@ def station_normals(
     request: Request,
     context: ContextDep,
     station: StationPath,
-    start: Annotated[
-        int | None,
-        Query(
-            description="Start year (optional, together with `end`; default: the "
-            "library's reference period, currently "
-            f"{DEFAULT_NORMALS_PERIOD[0]}-{DEFAULT_NORMALS_PERIOD[1]})",
-            examples=[1961],
-        ),
-    ] = None,
-    end: Annotated[
-        int | None,
-        Query(description="End year (inclusive)", examples=[1990]),
-    ] = None,
+    start: NormalsStart = None,
+    end: NormalsEnd = None,
     parameters: ParametersQuery = None,
     units: UnitsQuery = None,
     model: ModelQuery = None,

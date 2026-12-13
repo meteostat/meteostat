@@ -179,6 +179,31 @@ Plus `parameters`, `units` and `model`. One row per month.
 - **Custom periods:** `start` and `end` together, at least `MS_API_NORMALS_MIN_YEARS` long. Shorter periods return no data.
 - **`meta`:** includes the `period` actually used and its `completeness` (share of available monthly values in percent).
 
+### Points
+
+Weather data for any location, computed from nearby weather stations.
+
+```
+GET /point/hourly
+GET /point/daily
+GET /point/monthly
+GET /point/normals
+```
+
+All point endpoints take:
+
+| Parameter   | Description                                                                 |
+| ----------- | --------------------------------------------------------------------------- |
+| `lat`       | Latitude (required)                                                         |
+| `lon`       | Longitude (required)                                                        |
+| `elevation` | Optional elevation in meters. Without it, temperatures are not adjusted for height differences (no lapse rate adjustment). |
+
+The other parameters match the corresponding station endpoints.
+
+- Coordinates are rounded to 3 decimal places (~110 m) *before* computing, so that nearly identical coordinates return identical results. `meta.location` contains the rounded coordinates.
+- Up to `MS_API_POINT_STATIONS` stations within `MS_API_POINT_RADIUS` are interpolated using the library's [interpolation](https://meteostat.net/docs/python/interpolation), with the settings from the [configuration](#configuration).
+- `meta.stations` lists the nearby stations interpolated from, closest first, with their distance in meters. Not every station necessarily contributes: if the nearest station is close enough (`MS_API_POINT_DISTANCE_THRESHOLD`, `MS_API_POINT_ELEVATION_THRESHOLD`), its values are used where available.
+
 ### Meta Information
 
 ```
@@ -207,10 +232,12 @@ The tools are written by hand on top of the same core as the HTTP API and return
 | ----------------- | ---------------------------------------------------- |
 | `find_stations`   | `GET /stations`                                      |
 | `get_station`     | `GET /stations/{id}` and `/stations/{id}/inventory`  |
-| `get_weather`     | `GET /stations/{id}/{hourly,daily,monthly}`          |
-| `get_climate_normals` | `GET /stations/{id}/normals`                     |
+| `get_weather`     | `GET /stations/{id}/{hourly,daily,monthly}`, `GET /point/{hourly,daily,monthly}` |
+| `get_climate_normals` | `GET /stations/{id}/normals`, `GET /point/normals` |
 | `list_parameters` | `GET /parameters`                                    |
 | `list_providers`  | `GET /providers`                                     |
+
+Tools that work for stations and points take either `station` or `lat`/`lon` (and optionally `elevation`), and `get_weather` takes a `granularity`.
 
 Errors are returned as tool errors with the same `detail` text as the HTTP API. Unexpected errors never expose exception details.
 
@@ -223,6 +250,14 @@ The Meteostat API is configured through environment variables with the prefix `M
 | `MS_API_HOURLY_MAX_DAYS`   | `30`    | Maximum date range for hourly data       |
 | `MS_API_DAILY_MAX_DAYS`    | `3660`  | Maximum date range for daily data        |
 | `MS_API_NORMALS_MIN_YEARS` | `10`    | Minimum length of normals periods        |
+| `MS_API_POINT_RADIUS`      | `50000` | Radius for the stations of point data in meters |
+| `MS_API_POINT_STATIONS`    | `5`     | Maximum number of stations interpolated for point data |
+| `MS_API_POINT_DISTANCE_THRESHOLD` | `5000` | Interpolation: maximum distance (m) for using the nearest station's values |
+| `MS_API_POINT_ELEVATION_THRESHOLD` | `50` | Interpolation: maximum elevation difference (m) for using the nearest station's values |
+| `MS_API_POINT_ELEVATION_WEIGHT` | `10` | Interpolation: weight of the elevation difference in the effective distance |
+| `MS_API_POINT_POWER`       | `2`     | Interpolation: power of the inverse distance weighting |
+| `MS_API_POINT_LAPSE_RATE`  | `6.5`   | Interpolation: temperature lapse rate in °C per 1000 m |
+| `MS_API_POINT_LAPSE_RATE_THRESHOLD` | `50` | Interpolation: minimum elevation difference (m) for the lapse rate adjustment |
 | `MS_API_MCP`               | `true`  | Serve the MCP server at `/mcp`           |
 
 The Meteostat Python library is configured through its own `MS_` variables, e.g. `MS_CACHE_DIRECTORY`. Its requests are identified as `meteostat-api/<version>`, unless `MS_USER_AGENT` is set.

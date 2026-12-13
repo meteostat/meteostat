@@ -9,17 +9,20 @@ from fastmcp import FastMCP
 from fastmcp.tools.base import ToolResult
 from pydantic import Field
 
-from meteostat_api.core import timeseries
+from meteostat_api.core import points, timeseries
 from meteostat_api.core.catalog import DEFAULT_NORMALS_PERIOD
 from meteostat_api.core.context import Context
-from meteostat_api.core.models import NormalsResponse, TimeSeriesResponse
+from meteostat_api.core.models import NormalsResult, TimeSeriesResult
 from meteostat_api.mcp.dependencies import context_dependency
 from meteostat_api.mcp.errors import map_errors
 from meteostat_api.mcp.params import (
+    Elevation,
+    Lat,
+    Lon,
     Model,
+    OptionalStationId,
     Parameters,
     Sources,
-    StationId,
     Timezone,
     Units,
 )
@@ -36,10 +39,11 @@ def register(mcp: FastMCP, context: Context) -> None:
 
     @mcp.tool(
         annotations=READ_ONLY,
-        output_schema=output_schema(TimeSeriesResponse),
+        output_schema=output_schema(TimeSeriesResult),
         description=cleandoc(f"""
         Get historical weather data (hourly, daily or monthly) for a weather
-        station.
+        station, or for any location (lat/lon, optionally elevation), which
+        is computed from nearby weather stations.
 
         Date formats and limits by granularity (end is inclusive):
         - hourly: start/end as ISO 8601 date or datetime (e.g. '2024-07-01'
@@ -50,13 +54,13 @@ def register(mcp: FastMCP, context: Context) -> None:
         - monthly: start/end as YYYY-MM, optional.
 
         Returns `meta` (units, attribution, licenses) and `data` (one row per
-        hour/day/month; missing values are null). Find station IDs with
-        find_stations.
+        hour/day/month; missing values are null). For locations, `meta` also
+        has the rounded `location` and the nearby `stations` interpolated
+        from. Find station IDs with find_stations.
         """),
     )
     @map_errors
     def get_weather(
-        station: StationId,
         granularity: Annotated[
             str,
             Field(
@@ -64,6 +68,10 @@ def register(mcp: FastMCP, context: Context) -> None:
                 json_schema_extra={"enum": ["hourly", "daily", "monthly"]},
             ),
         ],
+        station: OptionalStationId = None,
+        lat: Lat = None,
+        lon: Lon = None,
+        elevation: Elevation = None,
         start: Annotated[
             str | None, Field(description="Start of the period (see formats)")
         ] = None,
@@ -77,10 +85,27 @@ def register(mcp: FastMCP, context: Context) -> None:
         sources: Sources = False,
         context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
+        if points.is_point(station, lat, lon, elevation):
+            return result(
+                points.point_timeseries(
+                    context,
+                    lat,
+                    lon,
+                    elevation,
+                    granularity,
+                    start,
+                    end,
+                    parameters,
+                    units,
+                    model,
+                    timezone,
+                    sources,
+                )
+            )
         return result(
             timeseries.station_timeseries(
                 context,
-                station,
+                station or "",
                 granularity,
                 start,
                 end,
@@ -94,20 +119,25 @@ def register(mcp: FastMCP, context: Context) -> None:
 
     @mcp.tool(
         annotations=READ_ONLY,
-        output_schema=output_schema(NormalsResponse),
+        output_schema=output_schema(NormalsResult),
         description=cleandoc(f"""
         Get climate normals (long-term monthly averages) for a weather
-        station: one row per month (`time` 1-12). Without start/end, the
-        standard reference period {normals_start}-{normals_end} is used.
-        Custom periods are given as years and must span at least
-        {settings.normals_min_years} years, otherwise no data is returned. `meta.period` is the period
+        station or any location (lat/lon, optionally elevation; computed
+        from nearby weather stations): one row per month (`time` 1-12).
+        Without start/end, the standard reference period
+        {normals_start}-{normals_end} is used. Custom periods are given as
+        years and must span at least {settings.normals_min_years} years,
+        otherwise no data is returned. `meta.period` is the period
         used, `meta.completeness` the share of available monthly values in
         percent.
         """),
     )
     @map_errors
     def get_climate_normals(
-        station: StationId,
+        station: OptionalStationId = None,
+        lat: Lat = None,
+        lon: Lon = None,
+        elevation: Elevation = None,
         start: Annotated[
             int | None, Field(description="Start year, e.g. 1961 (with end)")
         ] = None,
@@ -119,8 +149,14 @@ def register(mcp: FastMCP, context: Context) -> None:
         model: Model = True,
         context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
+        if points.is_point(station, lat, lon, elevation):
+            return result(
+                points.point_normals(
+                    context, lat, lon, elevation, start, end, parameters, units, model
+                )
+            )
         return result(
             timeseries.station_normals(
-                context, station, start, end, parameters, units, model
+                context, station or "", start, end, parameters, units, model
             )
         )

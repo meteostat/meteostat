@@ -219,7 +219,7 @@ GET /stations/{id}/normals
 | `start`   | Start year                    |
 | `end`     | End year                      |
 
-Plus `parameters` and `units`.
+Plus `parameters`, `units` and `model`.
 
 - **Default period:** the default reference period of the Meteostat Python library (currently 1991–2020).
 - **Custom periods:** any `start`/`end` range is allowed, subject to a configurable minimum length (e.g. 10 years). Below the minimum, `data` is empty.
