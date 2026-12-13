@@ -6,6 +6,7 @@ so both interfaces accept the same values and report the same errors. List
 values can be given as a comma-separated string (HTTP) or as a list (MCP).
 """
 
+import calendar
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -231,8 +232,7 @@ def _month(value: str, name: str, is_end: bool) -> date:
         raise _invalid(name, value, "a month as YYYY-MM")
     if not is_end:
         return date(year, month, 1)
-    following = date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)
-    return following - timedelta(days=1)
+    return date(year, month, calendar.monthrange(year, month)[1])
 
 
 def monthly_period(start: str | None, end: str | None) -> Period:

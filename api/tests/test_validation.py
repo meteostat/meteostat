@@ -126,6 +126,7 @@ def test_monthly_period():
     )
     assert validation.monthly_period(None, "2023-12").end == date(2023, 12, 31)
     assert validation.monthly_period(None, None) == validation.Period(None, None)
+    assert validation.monthly_period(None, "9999-12").end == date(9999, 12, 31)
 
 
 def test_monthly_period_invalid():
