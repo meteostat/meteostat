@@ -13,7 +13,7 @@ from meteostat_api import create_app
 from meteostat_api.config import Settings
 from meteostat_api.sources import Sources, StationRecord
 from tests.conftest import wait_until_ready
-from tests.fakes import FakeObservationSource, FakeTimeSeriesSource, station_source
+from tests.fakes import FakeTimeSeriesSource, station_source
 
 MCP_HEADERS = {"Accept": "application/json, text/event-stream"}
 
@@ -54,7 +54,6 @@ def _extended_app() -> tuple[FastAPI, RenamingStationSource]:
         sources=Sources(
             stations=stations,
             timeseries=FakeTimeSeriesSource(),
-            observations=FakeObservationSource(),
         ),
         settings=Settings(),
     )

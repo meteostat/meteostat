@@ -532,23 +532,3 @@ class LibraryTimeSeriesSource:
         if request.granularity == "hourly":
             df = _utc_index(df)
         return TimeSeriesData(df=df, stations=stations)
-
-
-class LibraryObservationSource:
-    """
-    Latest observations through
-    ``ms.hourly(..., providers=[ms.Provider.OBSERVATIONS])``
-    """
-
-    def hourly(
-        self, station_id: str, start: datetime, end: datetime, parameters: list[str]
-    ) -> pd.DataFrame | None:
-        ts = ms.hourly(
-            station_id,
-            _utc(start),
-            _utc(end),
-            timezone="UTC",
-            parameters=[ms.Parameter(p) for p in parameters],
-            providers=[ms.Provider.OBSERVATIONS],
-        )
-        return _utc_index(ts.fetch(sources=True))

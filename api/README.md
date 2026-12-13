@@ -311,7 +311,6 @@ Neither the HTTP routes nor the MCP tools call the Meteostat Python library dire
 | Interface           | Used for                                           |
 | ------------------- | -------------------------------------------------- |
 | `StationSource`     | Station list and search, lookup, nearby, inventory |
-| `ObservationSource` | Latest observations                                |
 | `TimeSeriesSource`  | Hourly, daily, monthly data and climate normals    |
 
 The default implementations use the library. The `StationSource` keeps the library's stations and inventory DataFrames in memory and reloads them in the background when the library's TTLs (`MS_STATIONS_PARQUET_TTL`, `MS_INVENTORY_PARQUET_TTL`) expire. Extensions can replace any of them when creating the app:

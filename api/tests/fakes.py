@@ -2,8 +2,8 @@
 Offline data sources for tests
 
 The station source is the default implementation, reading the offline test
-data instead of the library's Parquet files. Time series and observations
-come from fakes with the same behavior as the library-based sources.
+data instead of the library's Parquet files. Time series come from
+fakes with the same behavior as the library-based sources.
 """
 
 from datetime import datetime, timezone
@@ -136,43 +136,6 @@ class FakeTimeSeriesSource:
             completeness=first.completeness,
             stations=list(used),
         )
-
-
-class FakeObservationSource:
-    """
-    Observations set by tests, per station
-    """
-
-    def __init__(self) -> None:
-        self.data: dict[str, pd.DataFrame] = {}
-        self.requests: list[tuple[str, datetime, datetime]] = []
-
-    def add(self, station_id: str, rows: dict[datetime, dict]) -> None:
-        """
-        Add hourly observations: {time: {"temp": (value, source), ...}}
-        """
-        records = {}
-        for time, values in rows.items():
-            record = {}
-            for parameter, (value, source) in values.items():
-                record[parameter] = value
-                record[f"{parameter}_source"] = source
-            records[pd.Timestamp(time).tz_convert("UTC")] = record
-        df = pd.DataFrame.from_dict(records, orient="index").sort_index()
-        df.index.name = "time"
-        self.data[station_id] = df
-
-    def hourly(
-        self, station_id: str, start: datetime, end: datetime, parameters: list[str]
-    ) -> pd.DataFrame | None:
-        self.requests.append((station_id, start, end))
-        df = self.data.get(station_id)
-        if df is None:
-            return None
-        df = df[(df.index >= start) & (df.index <= end)]
-        columns = [c for p in parameters if p in df.columns for c in (p, f"{p}_source")]
-        df = df[columns].dropna(how="all")
-        return df if not df.empty else None
 
 
 def utc(*args: int) -> datetime:

@@ -7,7 +7,6 @@ import pytest
 
 from meteostat_api.sources import Sources, StationQuery
 from meteostat_api.sources.library import (
-    LibraryObservationSource,
     LibraryStationSource,
     LibraryTimeSeriesSource,
     normalize,
@@ -32,7 +31,6 @@ def test_defaults():
 
     assert isinstance(sources.stations, LibraryStationSource)
     assert isinstance(sources.timeseries, LibraryTimeSeriesSource)
-    assert isinstance(sources.observations, LibraryObservationSource)
     assert sources.loadable() == [sources.stations]
 
 

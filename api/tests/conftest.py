@@ -10,7 +10,7 @@ from meteostat.core.network import NetworkService
 from meteostat_api import create_app
 from meteostat_api.config import Settings
 from meteostat_api.sources import Sources
-from tests.fakes import FakeObservationSource, FakeTimeSeriesSource, station_source
+from tests.fakes import FakeTimeSeriesSource, station_source
 
 
 @pytest.fixture(autouse=True)
@@ -41,7 +41,6 @@ def sources() -> Sources:
     return Sources(
         stations=station_source(),
         timeseries=FakeTimeSeriesSource(),
-        observations=FakeObservationSource(),
     )
 
 

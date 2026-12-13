@@ -200,24 +200,6 @@ class TimeSeriesSource(Protocol):
 
 
 @runtime_checkable
-class ObservationSource(Protocol):
-    """
-    Latest observations
-    """
-
-    def hourly(
-        self, station_id: str, start: datetime, end: datetime, parameters: list[str]
-    ) -> pd.DataFrame | None:
-        """
-        Get a station's recent observations, aggregated to hourly records
-
-        ``start`` and ``end`` are aware datetimes. Returns a DataFrame
-        indexed by UTC timestamps, or None if there's no data.
-        """
-        ...
-
-
-@runtime_checkable
 class Loadable(Protocol):
     """
     A data source which loads data at startup

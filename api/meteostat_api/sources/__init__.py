@@ -2,8 +2,8 @@
 Data sources
 
 The core reads all data through small interfaces (``StationSource``,
-``TimeSeriesSource``, ``ObservationSource``). The default implementations
-use the Meteostat Python library. Extensions can replace them:
+``TimeSeriesSource``). The default implementations use the Meteostat Python
+library. Extensions can replace them:
 
     app = create_app(sources=Sources(stations=MyStationSource()))
 """
@@ -14,7 +14,6 @@ from meteostat_api.sources.base import (
     InventoryRecord,
     Interpolation,
     Loadable,
-    ObservationSource,
     PointRequest,
     StationPage,
     StationQuery,
@@ -36,7 +35,6 @@ class Sources:
 
     stations: StationSource = None  # type: ignore[assignment]
     timeseries: TimeSeriesSource = None  # type: ignore[assignment]
-    observations: ObservationSource = None  # type: ignore[assignment]
 
     def __post_init__(self) -> None:
         from meteostat_api.sources import library
@@ -45,14 +43,12 @@ class Sources:
             self.stations = library.LibraryStationSource()
         if self.timeseries is None:
             self.timeseries = library.LibraryTimeSeriesSource()
-        if self.observations is None:
-            self.observations = library.LibraryObservationSource()
 
     def loadable(self) -> list[Loadable]:
         """
         The sources which load data at startup
         """
-        sources = [self.stations, self.timeseries, self.observations]
+        sources = [self.stations, self.timeseries]
         return [s for s in sources if isinstance(s, Loadable)]
 
 
@@ -60,7 +56,6 @@ __all__ = [
     "InventoryRecord",
     "Interpolation",
     "Loadable",
-    "ObservationSource",
     "PointRequest",
     "Sources",
     "StationPage",

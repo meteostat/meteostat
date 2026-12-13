@@ -1,5 +1,5 @@
 """
-The library-based time series and observation sources pass per-request
+The library-based time series source passes per-request
 options as per-call arguments
 """
 
@@ -11,10 +11,7 @@ import pytest
 
 from meteostat_api.core import catalog
 from meteostat_api.sources import Interpolation, PointRequest, TimeSeriesRequest
-from meteostat_api.sources.library import (
-    LibraryObservationSource,
-    LibraryTimeSeriesSource,
-)
+from meteostat_api.sources.library import LibraryTimeSeriesSource
 
 BERLIN = timezone(timedelta(hours=1))
 
@@ -151,17 +148,6 @@ def test_point_without_data(calls):
     assert result.df is None
     assert result.stations == []
     assert "interpolate" not in [c[0] for c in calls]
-
-
-def test_observations(calls):
-    end = datetime(2024, 1, 1, 2, tzinfo=timezone.utc)
-    df = LibraryObservationSource().hourly(
-        "10637", end - timedelta(hours=3), end, ["temp"]
-    )
-
-    _, _, kwargs = calls[0]
-    assert kwargs["providers"] == [ms.Provider.OBSERVATIONS]
-    assert list(df.columns) == ["temp", "temp_source"]
 
 
 def test_default_normals_period():
