@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.1.0 (2026-12-13)
+
+
+### Features
+
+* **api:** add Cache-Control headers ([#352](https://github.com/meteostat/meteostat/issues/352)) ([6359c87](https://github.com/meteostat/meteostat/commit/6359c87a992872f4108ea15ea6b7dc190ea9d00d))
+* **api:** add data source interfaces and library-based defaults ([#346](https://github.com/meteostat/meteostat/issues/346)) ([739a1dd](https://github.com/meteostat/meteostat/commit/739a1dd8344d52a31b789073131e9b6495399b9d))
+* **api:** add meta information endpoints and tools ([#347](https://github.com/meteostat/meteostat/issues/347)) ([a598497](https://github.com/meteostat/meteostat/commit/a598497d9b1ff967c06dcba133dafd331989497e))
+* **api:** add point data ([#351](https://github.com/meteostat/meteostat/issues/351)) ([ffecf9a](https://github.com/meteostat/meteostat/commit/ffecf9af62f43c91919d55d222c091c4656c42f7))
+* **api:** add station time series and climate normals ([#349](https://github.com/meteostat/meteostat/issues/349)) ([1426803](https://github.com/meteostat/meteostat/commit/1426803e2dd9e25828c61f3229cac59650fd31f9))
+* **api:** add weather station endpoints and tools ([#348](https://github.com/meteostat/meteostat/issues/348)) ([9553389](https://github.com/meteostat/meteostat/commit/95533893565bf5fca2c2001f47df80ee689ef038))
+* **api:** lay the groundwork for the HTTP API and MCP server ([#345](https://github.com/meteostat/meteostat/issues/345)) ([bc70ef2](https://github.com/meteostat/meteostat/commit/bc70ef280b09a00e65f1806b32a129016b2694f1))
+* **api:** prepare the Meteostat API 0.1.0 release ([#353](https://github.com/meteostat/meteostat/issues/353)) ([e664b49](https://github.com/meteostat/meteostat/commit/e664b49efef03c1ccd1039b2fc2784c68e226d37))
