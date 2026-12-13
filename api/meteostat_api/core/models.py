@@ -216,8 +216,16 @@ class Station(Model):
         description="Distance in meters; only when searching around a point",
         examples=[7310],
     )
+
+
+class StationWithInventory(Station):
+    """
+    A weather station, optionally with its inventory (MCP only, so the
+    HTTP API's schema doesn't include it)
+    """
+
     inventory: list[InventoryRow] | None = Field(
-        default=None, description="MCP only: the station's inventory, if requested"
+        default=None, description="The station's inventory, if requested"
     )
 
 
@@ -247,6 +255,14 @@ class StationResponse(Response):
 
     meta: EmptyMeta
     data: Station
+
+
+class StationWithInventoryResponse(StationResponse):
+    """
+    A weather station, optionally with its inventory (MCP only)
+    """
+
+    data: StationWithInventory
 
 
 class InventoryResponse(Response):

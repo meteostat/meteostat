@@ -132,6 +132,13 @@ def test_station_ids_are_case_sensitive(client):
     assert client.get("/stations?q=d1424").json()["data"] == []
 
 
+def test_openapi_station_without_inventory(client):
+    schemas = client.get("/openapi.json").json()["components"]["schemas"]
+
+    assert "inventory" not in schemas["Station"]["properties"]
+    assert "StationWithInventory" not in schemas
+
+
 def test_get_station_unknown(client):
     response = client.get("/stations/00000")
 

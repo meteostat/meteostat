@@ -10,7 +10,10 @@ from pydantic import Field
 
 from meteostat_api.core import stations
 from meteostat_api.core.context import Context
-from meteostat_api.core.models import StationListResponse, StationResponse
+from meteostat_api.core.models import (
+    StationListResponse,
+    StationWithInventoryResponse,
+)
 from meteostat_api.mcp.dependencies import context_dependency
 from meteostat_api.mcp.errors import map_errors
 from meteostat_api.mcp.params import Fields, StationId
@@ -93,7 +96,7 @@ def register(mcp: FastMCP, context: Context) -> None:
 
     @mcp.tool(
         annotations=READ_ONLY,
-        output_schema=output_schema(StationResponse),
+        output_schema=output_schema(StationWithInventoryResponse),
     )
     @map_errors
     def get_station(
@@ -114,5 +117,7 @@ def register(mcp: FastMCP, context: Context) -> None:
         inventory, which tells which data is available for which period.
         """
         return result(
-            stations.get_station(context, station, fields, inventory=include_inventory)
+            stations.get_station_with_inventory(
+                context, station, fields, inventory=include_inventory
+            )
         )

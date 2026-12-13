@@ -2,6 +2,8 @@
 Weather stations: search, lookup and inventory
 """
 
+from typing import TypeVar
+
 from meteostat_api.core import validation
 from meteostat_api.core.context import Context
 from meteostat_api.core.errors import NotFoundError, ValidationError
@@ -13,6 +15,8 @@ from meteostat_api.core.models import (
     StationListMeta,
     StationListResponse,
     StationResponse,
+    StationWithInventory,
+    StationWithInventoryResponse,
 )
 from meteostat_api.core.validation import ListValue
 from meteostat_api.sources import StationQuery, StationRecord
@@ -34,6 +38,8 @@ FIELDS = [
 # Fields included by default (names only through ``fields``)
 DEFAULT_FIELDS = [field for field in FIELDS if field != "names"]
 
+StationT = TypeVar("StationT", bound=Station)
+
 DEFAULT_LIMIT = 10
 MAX_LIMIT = 100
 
@@ -49,7 +55,11 @@ def require_station(context: Context, station_id: str) -> StationRecord:
     return record
 
 
-def to_station(record: StationRecord, fields: list[str] | None = None) -> Station:
+def to_station(
+    record: StationRecord,
+    fields: list[str] | None = None,
+    model: type[StationT] = Station,  # type: ignore[assignment]
+) -> StationT:
     """
     Convert a station record to the response model, with the given fields
     (``id`` is always included)
@@ -69,7 +79,7 @@ def to_station(record: StationRecord, fields: list[str] | None = None) -> Statio
     }
     if record.distance is not None:
         values["distance"] = record.distance
-    return Station(**{key: value for key, value in values.items() if key in selected})
+    return model(**{key: value for key, value in values.items() if key in selected})
 
 
 def find_stations(
@@ -150,20 +160,31 @@ def inventory_rows(context: Context, station_id: str) -> list[InventoryRow]:
 
 
 def get_station(
+    context: Context, station_id: str, fields: ListValue = None
+) -> StationResponse:
+    """
+    Get a weather station
+    """
+    selected = validation.fields(fields, FIELDS)
+    record = require_station(context, station_id)
+    return StationResponse(meta=EmptyMeta(), data=to_station(record, selected))
+
+
+def get_station_with_inventory(
     context: Context,
     station_id: str,
     fields: ListValue = None,
     inventory: bool = False,
-) -> StationResponse:
+) -> StationWithInventoryResponse:
     """
     Get a weather station, optionally with its inventory (MCP)
     """
     selected = validation.fields(fields, FIELDS)
     record = require_station(context, station_id)
-    station = to_station(record, selected)
+    station = to_station(record, selected, StationWithInventory)
     if inventory:
         station.inventory = inventory_rows(context, record.id)
-    return StationResponse(meta=EmptyMeta(), data=station)
+    return StationWithInventoryResponse(meta=EmptyMeta(), data=station)
 
 
 def get_inventory(context: Context, station_id: str) -> InventoryResponse:
