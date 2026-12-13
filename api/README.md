@@ -26,6 +26,71 @@ All errors use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem detail
 
 ## Endpoints
 
+### Weather Stations
+
+#### List and Search Stations
+
+```
+GET /stations
+```
+
+| Parameter | Description                                                                                  |
+| --------- | -------------------------------------------------------------------------------------------- |
+| `q`       | Search term, matched against station names in all languages (case and accent insensitive), WMO and ICAO IDs |
+| `country` | ISO 3166-1 alpha-2 country code                                                              |
+| `region`  | ISO 3166-2 region code (e.g. `DE-HE`) or its subdivision part (e.g. `HE`)                    |
+| `wmo`     | WMO station ID                                                                               |
+| `icao`    | ICAO airport code                                                                            |
+| `lat`     | Latitude; requires `lon`                                                                     |
+| `lon`     | Longitude; requires `lat`                                                                    |
+| `radius`  | Search radius in meters; requires `lat` and `lon`                                            |
+| `limit`   | Number of results; default `10`, maximum `100`                                               |
+| `offset`  | Number of results to skip                                                                    |
+| `fields`  | Comma-separated list of fields to include                                                    |
+
+- Filters can be combined.
+- With `lat`/`lon`, results are sorted by distance and include `distance` in meters. Otherwise they are sorted by `id`.
+- `meta.total` contains the total number of matches.
+
+Examples:
+
+```
+GET /stations?country=DE&q=frankfurt
+GET /stations?lat=50.11&lon=8.68&radius=50000&limit=5
+GET /stations?wmo=10637
+GET /stations?icao=EDDF
+```
+
+#### Get Station
+
+```
+GET /stations/{id}
+```
+
+Station IDs are case-sensitive. `name` is the English name. Names in all languages are only included as `names` when requested through `fields`, e.g. `?fields=id,name,names`. Unknown stations return `404`.
+
+#### Station Inventory
+
+```
+GET /stations/{id}/inventory
+```
+
+Data availability per provider and parameter, one object per row of the library's inventory:
+
+```json
+{
+  "meta": {},
+  "data": [
+    { "provider": "climat", "parameter": "temp", "start": "1977-07-01", "end": "2026-09-01", "completeness": 100 },
+    { "provider": "hourly", "parameter": "temp", "start": "1934-01-01", "end": "2026-12-09", "completeness": 98 }
+  ]
+}
+```
+
+- Includes all providers, both Meteostat's datasets (`hourly`, `daily`, `monthly`) and the individual providers (e.g. `dwd_hourly`, `metar`).
+- Rows are sorted by `provider` and `parameter`.
+- `start` and `end` are dates (`YYYY-MM-DD`), `completeness` is a percentage (`0`–`100`).
+
 ### Meta Information
 
 ```
@@ -50,10 +115,12 @@ The Meteostat API also serves an [MCP](https://modelcontextprotocol.io) server, 
 
 The tools are written by hand on top of the same core as the HTTP API and return the same `meta`/`data` structure (as structured content, with an output schema):
 
-| Tool              | HTTP equivalent   |
-| ----------------- | ----------------- |
-| `list_parameters` | `GET /parameters` |
-| `list_providers`  | `GET /providers`  |
+| Tool              | HTTP equivalent                                      |
+| ----------------- | ---------------------------------------------------- |
+| `find_stations`   | `GET /stations`                                      |
+| `get_station`     | `GET /stations/{id}` and `/stations/{id}/inventory`  |
+| `list_parameters` | `GET /parameters`                                    |
+| `list_providers`  | `GET /providers`                                     |
 
 Errors are returned as tool errors with the same `detail` text as the HTTP API. Unexpected errors never expose exception details.
 

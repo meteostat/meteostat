@@ -20,3 +20,21 @@ Units = Annotated[
         json_schema_extra={"enum": [str(u) for u in UnitSystem]},
     ),
 ]
+
+Fields = Annotated[
+    list[str] | None,
+    Field(
+        description="Station fields to include (default: all except names). "
+        "Allowed: id, name, names (names in all languages), country, region, "
+        "latitude, longitude, elevation, timezone, identifiers, distance"
+    ),
+]
+
+StationId = Annotated[
+    str,
+    Field(
+        description="Meteostat station ID (case-sensitive), e.g. '10637' "
+        "(Frankfurt Airport). "
+        "Use find_stations to look it up by name, WMO/ICAO ID or location."
+    ),
+]
