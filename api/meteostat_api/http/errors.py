@@ -48,6 +48,16 @@ class Problem(BaseModel):
     invalid_params: list[InvalidParamModel] | None = None
 
 
+def _phrase(status: int) -> str:
+    """
+    The reason phrase of a status code, or "Error" for codes HTTPStatus lacks
+    """
+    try:
+        return HTTPStatus(status).phrase
+    except ValueError:
+        return "Error"
+
+
 def problem(
     status: int,
     detail: str | None = None,
@@ -59,7 +69,7 @@ def problem(
     """
     body: dict[str, Any] = {
         "type": "about:blank",
-        "title": HTTPStatus(status).phrase,
+        "title": _phrase(status),
         "status": status,
     }
     if detail:
@@ -103,7 +113,7 @@ async def _request_validation_error(_: Request, exc: Exception) -> JSONResponse:
 
 async def _http_error(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, StarletteHTTPException)
-    phrase = HTTPStatus(exc.status_code).phrase
+    phrase = _phrase(exc.status_code)
     detail = exc.detail if exc.detail and exc.detail != phrase else None
     return problem(exc.status_code, detail, headers=getattr(exc, "headers", None))
 

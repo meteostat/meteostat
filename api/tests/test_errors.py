@@ -1,5 +1,5 @@
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
@@ -21,6 +21,10 @@ def error_app(app: FastAPI) -> FastAPI:
     @app.get("/test/crash")
     def crash():
         raise RuntimeError("secret details")
+
+    @app.get("/test/nonstandard")
+    def nonstandard():
+        raise HTTPException(status_code=499, detail="Client closed request")
 
     @app.get("/test/typed")
     def typed(limit: int = 10):
@@ -66,6 +70,19 @@ def test_validation_error(error_client):
         "status": 400,
         "detail": "Invalid unit system 'x'",
         "invalid_params": [{"name": "units", "reason": "Invalid unit system 'x'"}],
+    }
+
+
+def test_nonstandard_status(error_client):
+    response = error_client.get("/test/nonstandard")
+
+    assert response.status_code == 499
+    assert response.headers["content-type"] == "application/problem+json"
+    assert response.json() == {
+        "type": "about:blank",
+        "title": "Error",
+        "status": 499,
+        "detail": "Client closed request",
     }
 
 
