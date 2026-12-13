@@ -36,6 +36,12 @@ def error_app(app: FastAPI) -> FastAPI:
 
     @mcp.tool
     @map_errors
+    async def async_invalid_tool(value: str) -> str:
+        """Raise a validation error in an async tool"""
+        raise ValidationError.param("value", f"Invalid async value '{value}'")
+
+    @mcp.tool
+    @map_errors
     def crash_tool() -> str:
         """Fail unexpectedly"""
         raise RuntimeError("secret details")
@@ -105,6 +111,12 @@ async def test_mcp_validation_error(error_app):
     async with Client(error_app.state.mcp) as client:
         with pytest.raises(ToolError, match="Invalid value 'x'"):
             await client.call_tool("invalid_tool", {"value": "x"})
+
+
+async def test_mcp_async_validation_error(error_app):
+    async with Client(error_app.state.mcp) as client:
+        with pytest.raises(ToolError, match="Invalid async value 'x'"):
+            await client.call_tool("async_invalid_tool", {"value": "x"})
 
 
 async def test_mcp_unexpected_error_is_masked(error_app):
