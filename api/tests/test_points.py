@@ -111,26 +111,6 @@ def test_point_normals_too_short(client, sources):
     assert len(sources.timeseries.requests) == count
 
 
-def test_point_csv(client):
-    response = client.get(
-        "/point/daily?lat=50.11&lon=8.68&start=2024-01-01&end=2024-01-01"
-        "&parameters=temp",
-        headers={"Accept": "text/csv"},
-    )
-
-    assert response.text.startswith("time,temp\n2024-01-01,")
-
-
-def test_point_csv_without_data_has_header(client):
-    response = client.get(
-        "/point/daily?lat=0&lon=0&start=2024-01-01&end=2024-01-01"
-        "&parameters=temp&sources=true",
-        headers={"Accept": "text/csv"},
-    )
-
-    assert response.text == "time,temp,temp_source\n"
-
-
 def test_point_normals_model(client, sources):
     client.get("/point/normals?lat=50.11&lon=8.68&model=false")
 

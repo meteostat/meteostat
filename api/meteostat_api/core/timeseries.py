@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from meteostat_api.core import catalog, validation
+from meteostat_api.core import caching, catalog, validation
 from meteostat_api.core.catalog import Granularity, Units
 from meteostat_api.core.context import Context
 from meteostat_api.core.errors import ValidationError
@@ -209,17 +209,6 @@ def rows(
     return result
 
 
-def columns(parameters: list[str], sources: bool = False) -> list[str]:
-    """
-    The CSV columns of a time series: ``time``, the parameters and, with
-    ``sources``, ``<parameter>_source`` per parameter
-    """
-    result = ["time", *parameters]
-    if sources:
-        result.extend(f"{p}_source" for p in parameters)
-    return result
-
-
 def _selected(df: pd.DataFrame | None, parameters: list[str]) -> pd.DataFrame | None:
     """
     Only the requested parameters and their sources
@@ -247,7 +236,11 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
     Build a time series response from source data
     """
     df = _selected(data.df, opts.parameters)
-    response = TimeSeriesResponse(
+    end = opts.request.end
+    # Years are for climate normals only
+    assert not isinstance(end, int)
+    max_age = caching.timeseries(opts.granularity, end)
+    return TimeSeriesResponse(
         meta=meta(df, opts.granularity, opts.parameters, opts.units),
         data=rows(
             df,
@@ -257,9 +250,7 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
             opts.timezone,
             opts.sources,
         ),
-    )
-    response.with_columns(columns(opts.parameters, opts.sources))
-    return response
+    ).cache(max_age)
 
 
 def station_timeseries(
@@ -350,16 +341,14 @@ def normals_response(
     """
     df = _selected(data.df, opts.parameters) if data else None
     base = meta(df, Granularity.NORMALS, opts.parameters, opts.units)
-    response = NormalsResponse(
+    return NormalsResponse(
         meta=NormalsMeta(
             **base.model_dump(),
             period=Period(start=opts.request.start, end=opts.request.end),
             completeness=(data.completeness or 0) if data else 0,
         ),
         data=rows(df, Granularity.NORMALS, opts.parameters, opts.units),
-    )
-    response.with_columns(columns(opts.parameters))
-    return response
+    ).cache(caching.NORMALS)
 
 
 def station_normals(

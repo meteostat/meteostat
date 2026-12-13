@@ -2,7 +2,7 @@
 HTTP routes: meta information
 """
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter
 from fastapi.responses import Response
 
 from meteostat_api.core import meta
@@ -17,7 +17,6 @@ router = APIRouter(tags=["Meta information"], responses=ERROR_RESPONSES)
 
 @router.get("/parameters", response_model=ParametersResponse)
 def list_parameters(
-    request: Request,
     context: ContextDep,
     units: UnitsQuery = None,
 ) -> Response:
@@ -28,14 +27,14 @@ def list_parameters(
     granularity that offers it. This defines the allowed values of
     `parameters` per granularity.
     """
-    return respond(request, meta.list_parameters(context, units))
+    return respond(meta.list_parameters(context, units))
 
 
 @router.get("/providers", response_model=ProvidersResponse)
-def list_providers(request: Request, context: ContextDep) -> Response:
+def list_providers(context: ContextDep) -> Response:
     """
     List data providers
 
     Every data provider with name, license, data quality grade and coverage.
     """
-    return respond(request, meta.list_providers(context))
+    return respond(meta.list_providers(context))

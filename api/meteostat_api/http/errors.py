@@ -78,6 +78,8 @@ def problem(
         body["invalid_params"] = [
             {"name": p.name, "reason": p.reason} for p in invalid_params
         ]
+    # Errors aren't cached
+    headers = {**(headers or {}), "Cache-Control": "no-store"}
     return JSONResponse(
         body, status_code=status, media_type=PROBLEM_JSON, headers=headers
     )

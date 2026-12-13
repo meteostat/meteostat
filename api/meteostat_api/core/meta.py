@@ -6,7 +6,7 @@ from collections.abc import Iterable
 
 import pandas as pd
 
-from meteostat_api.core import catalog, validation
+from meteostat_api.core import caching, catalog, validation
 from meteostat_api.core.catalog import Granularity, Units
 from meteostat_api.core.context import Context
 from meteostat_api.core.models import (
@@ -46,7 +46,7 @@ def list_parameters(context: Context, units: str | None = None) -> ParametersRes
                     type=catalog.data_type(spec.dtype),
                 )
             )
-    return ParametersResponse(meta=EmptyMeta(), data=data)
+    return ParametersResponse(meta=EmptyMeta(), data=data).cache(caching.META)
 
 
 def list_providers(context: Context) -> ProvidersResponse:
@@ -76,7 +76,7 @@ def list_providers(context: Context) -> ProvidersResponse:
                 parameters=[str(p) for p in spec.parameters],
             )
         )
-    return ProvidersResponse(meta=EmptyMeta(), data=data)
+    return ProvidersResponse(meta=EmptyMeta(), data=data).cache(caching.META)
 
 
 def providers_of(df: pd.DataFrame | None) -> list[str]:
