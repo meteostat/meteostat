@@ -17,20 +17,25 @@ def test_unit_labels_cover_library_conversions():
 def test_parameters(client):
     response = client.get("/parameters")
     data = response.json()["data"]
-    temp = next(p for p in data if p["id"] == "temp")
-    tmin = next(p for p in data if p["id"] == "tmin")
+    temp = [p for p in data if p["id"] == "temp"]
 
     assert response.status_code == 200
     assert response.json()["meta"] == {}
-    assert temp == {
+    assert temp[0] == {
         "id": "temp",
+        "granularity": "hourly",
         "name": "Air Temperature",
         "unit": "°C",
         "type": "float",
-        "granularities": ["hourly", "daily", "monthly", "normals"],
     }
-    assert tmin["granularities"] == ["daily", "monthly", "normals"]
-    assert {p["id"] for p in data} == set(catalog.all_parameters())
+    assert [(p["granularity"], p["name"]) for p in temp[1:3]] == [
+        ("daily", "Mean Air Temperature"),
+        ("monthly", "Mean Air Temperature"),
+    ]
+    for granularity, parameters in catalog.PARAMETERS.items():
+        assert [p["id"] for p in data if p["granularity"] == granularity] == (
+            parameters
+        )
 
 
 @pytest.mark.parametrize(

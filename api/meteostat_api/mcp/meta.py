@@ -31,9 +31,9 @@ def register(mcp: FastMCP, context: Context) -> None:
     ) -> ToolResult:
         """
         List all meteorological parameters (e.g. temp, prcp, wspd) with their
-        name, unit, data type and the granularities (hourly, daily, monthly,
-        normals) that offer them. These IDs are the allowed values of the
-        `parameters` argument of the other tools.
+        name, unit and data type, once per granularity (hourly, daily,
+        monthly, normals) that offers them. The IDs of a granularity are the
+        allowed values of the `parameters` argument of its tools.
         """
         return result(meta.list_parameters(context, units))
 

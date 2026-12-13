@@ -93,19 +93,18 @@ class DataMeta(Model):
 
 class Parameter(Model):
     """
-    A meteorological parameter
+    A meteorological parameter of a granularity
     """
 
     id: str = Field(examples=["temp"])
+    granularity: str = Field(
+        description="Granularity which offers the parameter", examples=["hourly"]
+    )
     name: str = Field(examples=["Air Temperature"])
     unit: str | None = Field(
         description="Unit in the requested unit system", examples=["°C"]
     )
     type: str = Field(description="Data type: float or integer", examples=["float"])
-    granularities: list[str] = Field(
-        description="Granularities which offer the parameter",
-        examples=[["hourly", "daily", "monthly", "normals"]],
-    )
 
 
 class ParametersResponse(Response):

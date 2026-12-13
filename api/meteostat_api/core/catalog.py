@@ -70,25 +70,6 @@ def units_of(
     return result
 
 
-def granularities_of(parameter: str) -> list[Granularity]:
-    """
-    The granularities which offer a parameter
-    """
-    return [g for g in PARAMETERS if parameter in PARAMETERS[g]]
-
-
-def all_parameters() -> list[str]:
-    """
-    All parameters offered by any granularity, in canonical order
-    """
-    result: list[str] = []
-    for granularity in PARAMETERS:
-        for parameter in PARAMETERS[granularity]:
-            if parameter not in result:
-                result.append(parameter)
-    return result
-
-
 def data_type(dtype: str) -> str:
     """
     Simplify a pandas data type, e.g. Float64 -> float, UInt16 -> integer

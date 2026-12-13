@@ -27,22 +27,25 @@ METEOSTAT = "Meteostat"
 def list_parameters(context: Context, units: str | None = None) -> ParametersResponse:
     """
     List the meteorological parameters with their units in a unit system
+
+    A parameter is listed once per granularity which offers it, as its name
+    and data type can differ (e.g. daily ``temp`` is the mean temperature).
     """
     system = validation.units(units)
     data = []
-    for parameter in catalog.all_parameters():
-        granularities = catalog.granularities_of(parameter)
-        spec = catalog.parameter_spec(parameter, granularities[0])
-        assert spec is not None
-        data.append(
-            Parameter(
-                id=parameter,
-                name=spec.name,
-                unit=catalog.unit(parameter, granularities[0], system),
-                type=catalog.data_type(spec.dtype),
-                granularities=[str(g) for g in granularities],
+    for granularity, parameters in catalog.PARAMETERS.items():
+        for parameter in parameters:
+            spec = catalog.parameter_spec(parameter, granularity)
+            assert spec is not None
+            data.append(
+                Parameter(
+                    id=parameter,
+                    granularity=str(granularity),
+                    name=spec.name,
+                    unit=catalog.unit(parameter, granularity, system),
+                    type=catalog.data_type(spec.dtype),
+                )
             )
-        )
     return ParametersResponse(meta=EmptyMeta(), data=data)
 
 

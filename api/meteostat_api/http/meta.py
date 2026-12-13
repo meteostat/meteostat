@@ -24,9 +24,9 @@ def list_parameters(
     """
     List meteorological parameters
 
-    Every meteorological parameter with name, unit, data type and the
-    granularities that offer it. This defines the allowed values of
-    `parameters`.
+    Every meteorological parameter with name, unit and data type, once per
+    granularity that offers it. This defines the allowed values of
+    `parameters` per granularity.
     """
     return respond(request, meta.list_parameters(context, units))
 
