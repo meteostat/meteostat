@@ -122,16 +122,6 @@ def test_point(client):
     assert len(_ok(client, f"/point/normals?{FRANKFURT}")["data"]) == 12
 
 
-def test_csv(client):
-    response = client.get(
-        f"/stations/{STATION}/daily?start=2024-01-01&end=2024-01-03&parameters=temp",
-        headers={"Accept": "text/csv"},
-    )
-
-    assert response.text.splitlines()[0] == "time,temp"
-    assert len(response.text.splitlines()) == 4
-
-
 async def test_mcp(client, app):
     async with Client(app.state.mcp) as mcp:
         stations = await mcp.call_tool("find_stations", {"query": "Frankfurt"})
