@@ -2,6 +2,9 @@
 
 RESTful JSON API and [MCP server](#mcp-server) for historical weather and climate data, based on the [Meteostat Python library](../python).
 
+> [!WARNING]
+> The Meteostat API is still under construction. Endpoints, parameters and responses may change without notice, so don't use it in production yet. For production use, please use the [Meteostat JSON API on RapidAPI](https://rapidapi.com/meteostat/api/meteostat).
+
 - Weather stations: search, meta data, inventory
 - Hourly, daily and monthly data, climate normals, for weather stations and for any location (interpolated from nearby stations)
 - JSON, metric/SI/imperial units, RFC 9457 errors, `Cache-Control` headers
@@ -10,7 +13,7 @@ RESTful JSON API and [MCP server](#mcp-server) for historical weather and climat
 ## Quick start
 
 ```sh
-docker run --rm -p 8080:8080 -v meteostat-cache:/cache ghcr.io/meteostat/api:1.0
+docker run --rm -p 8080:8080 -v meteostat-cache:/cache ghcr.io/meteostat/api:0.1
 curl "http://localhost:8080/stations/10637/daily?start=2024-07-01&end=2024-07-07"
 ```
 
@@ -324,7 +327,7 @@ The sources are passed to `create_app()` rather than replaced through FastAPI's 
 
 ## Extensions
 
-The Meteostat API is meant to be extended, e.g. with authentication, rate limiting, additional routes or tools, or other data sources. `create_app()` returns a regular FastAPI app with the MCP server at `app.state.mcp` (a `FastMCP` instance, `None` with `MS_API_MCP=false`):
+The Meteostat API can be extended, e.g. with authentication, rate limiting, additional routes or tools, or other data sources. `create_app()` returns a regular FastAPI app with the MCP server at `app.state.mcp` (a `FastMCP` instance, `None` with `MS_API_MCP=false`):
 
 ```python
 # my_api/main.py
@@ -343,7 +346,7 @@ async def authenticate(request: Request, call_next):
     return await call_next(request)
 
 
-@app.get("/internal/status")
+@app.get("/status")
 def status() -> dict:
     return {"ok": True}
 
@@ -365,7 +368,7 @@ station = get_station(app.state.context, "10637")
 Extensions are best built on top of the Docker image:
 
 ```dockerfile
-FROM ghcr.io/meteostat/api:1.0
+FROM ghcr.io/meteostat/api:0.1
 
 COPY my_api/ /app/my_api/
 CMD ["uvicorn", "my_api.main:app", "--host", "0.0.0.0", "--port", "8080"]
