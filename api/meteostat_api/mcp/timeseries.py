@@ -152,7 +152,7 @@ def register(mcp: FastMCP, context: Context) -> None:
         if points.is_point(station, lat, lon, elevation):
             return result(
                 points.point_normals(
-                    context, lat, lon, elevation, start, end, parameters, units
+                    context, lat, lon, elevation, start, end, parameters, units, model
                 )
             )
         return result(

@@ -134,7 +134,7 @@ def point_timeseries(
         base = timeseries.response(opts, data)
     else:
         base = timeseries.response(opts, TimeSeriesData(df=None))
-    return PointTimeSeriesResponse(
+    response = PointTimeSeriesResponse(
         meta=PointMeta(
             **base.meta.model_dump(),
             location=location.location,
@@ -142,6 +142,8 @@ def point_timeseries(
         ),
         data=base.data,
     )
+    response.with_columns(base.columns)
+    return response
 
 
 def point_normals(
@@ -153,12 +155,13 @@ def point_normals(
     end: int | str | None = None,
     parameters: ListValue = None,
     units: str | None = None,
+    model: bool | None = None,
 ) -> PointNormalsResponse:
     """
     Get climate normals for a point, interpolated from nearby stations
     """
     location = point(lat, lon, elevation)
-    opts = timeseries.normals_options(start, end, parameters, units)
+    opts = timeseries.normals_options(start, end, parameters, units, model)
     stations = _nearby(context, location, context.settings.point_stations)
     data = None
     if stations and not timeseries.too_short(context, opts.period):
@@ -166,7 +169,7 @@ def point_normals(
             _request(context, location, stations), opts.request
         )
     base = timeseries.normals_response(opts, data)
-    return PointNormalsResponse(
+    response = PointNormalsResponse(
         meta=PointNormalsMeta(
             **base.meta.model_dump(),
             location=location.location,
@@ -174,6 +177,8 @@ def point_normals(
         ),
         data=base.data,
     )
+    response.with_columns(base.columns)
+    return response
 
 
 def is_point(

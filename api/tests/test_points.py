@@ -111,6 +111,30 @@ def test_point_csv(client):
     assert response.text.startswith("time,temp\n2024-01-01,")
 
 
+def test_point_csv_without_data_has_header(client):
+    response = client.get(
+        "/point/daily?lat=0&lon=0&start=2024-01-01&end=2024-01-01"
+        "&parameters=temp&sources=true",
+        headers={"Accept": "text/csv"},
+    )
+
+    assert response.text == "time,temp,temp_source\n"
+
+
+def test_point_normals_model(client, sources):
+    client.get("/point/normals?lat=50.11&lon=8.68&model=false")
+
+    assert _point_request(sources)[1].model is False
+
+
+@pytest.mark.parametrize("granularity", ["daily", "monthly"])
+def test_point_timezone_only_hourly(client, granularity):
+    response = client.get(f"/point/{granularity}?lat=50&lon=8&timezone=UTC")
+
+    assert response.status_code == 400
+    assert response.json()["invalid_params"][0]["name"] == "timezone"
+
+
 async def test_mcp_get_weather_point(client, mcp_client):
     result = await mcp_client.call_tool(
         "get_weather",

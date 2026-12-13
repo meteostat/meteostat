@@ -425,7 +425,7 @@ class PointNormalsMeta(NormalsMeta):
     stations: list[StationRef] = Field(description="The weather stations used")
 
 
-class PointTimeSeriesResponse(Response):
+class PointTimeSeriesResponse(DataResponse):
     """
     A time series for a point
     """
@@ -434,7 +434,7 @@ class PointTimeSeriesResponse(Response):
     data: list[DataRow]
 
 
-class PointNormalsResponse(Response):
+class PointNormalsResponse(DataResponse):
     """
     Climate normals for a point
     """

@@ -19,6 +19,7 @@ from meteostat_api.http.params import (
     DailyEnd,
     DailyStart,
     ElevationQuery,
+    HiddenTimezoneQuery,
     HourlyEnd,
     HourlyStart,
     LatQuery,
@@ -109,6 +110,7 @@ def point_daily(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
     Get daily data for a point
@@ -126,7 +128,7 @@ def point_daily(
             parameters,
             units,
             model,
-            None,
+            timezone,
             sources,
         ),
         csv_allowed=True,
@@ -151,6 +153,7 @@ def point_monthly(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
     Get monthly data for a point
@@ -168,7 +171,7 @@ def point_monthly(
             parameters,
             units,
             model,
-            None,
+            timezone,
             sources,
         ),
         csv_allowed=True,
@@ -192,6 +195,7 @@ def point_normals(
     end: NormalsEnd = None,
     parameters: ParametersQuery = None,
     units: UnitsQuery = None,
+    model: ModelQuery = None,
 ) -> Response:
     """
     Get climate normals for a point
@@ -199,7 +203,7 @@ def point_normals(
     return respond(
         request,
         points.point_normals(
-            context, lat, lon, elevation, start, end, parameters, units
+            context, lat, lon, elevation, start, end, parameters, units, model
         ),
         csv_allowed=True,
     )
