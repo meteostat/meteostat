@@ -59,7 +59,7 @@ def _extended_app() -> tuple[FastAPI, RenamingStationSource]:
         settings=Settings(),
     )
 
-    @app.get("/internal/hello")
+    @app.get("/hello")
     def hello(request: Request) -> dict:
         return {"hello": request.app.state.context.sources.stations.get("10637").name}
 
@@ -81,7 +81,7 @@ def test_routes_and_middleware():
     app, _ = _extended_app()
     with TestClient(app) as client:
         wait_until_ready(client)
-        response = client.get("/internal/hello")
+        response = client.get("/hello")
         stations = client.get("/stations/10637")
 
     assert response.json() == {"hello": "Custom Frankfurt Airport"}
