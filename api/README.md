@@ -24,6 +24,59 @@ All errors use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem detail
 - Unknown resources return `404`.
 - `500` responses never contain exception details.
 
+### Response format
+
+Successful responses are JSON objects with two keys, `meta` and `data`:
+
+```json
+{
+  "meta": {},
+  "data": []
+}
+```
+
+- Unknown resources (e.g. an unknown station) return `404`.
+- A valid request without data in the requested range returns `200` with `data: []`.
+- Time series endpoints also return CSV when requested with `Accept: text/csv`.
+  CSV always has a header with `time`, the requested parameters and, with `sources=true`, one `<parameter>_source` column per parameter.
+
+Data endpoints include the following in `meta`:
+
+| Key           | Description                                                                 |
+| ------------- | --------------------------------------------------------------------------- |
+| `units`       | Unit of each returned parameter, e.g. `{"temp": "°C", "prcp": "mm"}`       |
+| `attribution` | Attribution text for all providers that contributed to the response         |
+| `licenses`    | Licenses of these providers, e.g. `[{"name": "CC BY 4.0", "url": "…", "commercial": true}]` |
+
+### Dates and times
+
+| Granularity | `start` / `end` format    | Output format (`time`)                                          |
+| ----------- | ------------------------- | --------------------------------------------------------------- |
+| hourly      | ISO 8601 date or datetime | ISO 8601 datetime with offset, e.g. `2024-01-01T13:00:00+01:00` |
+| daily       | `YYYY-MM-DD`              | `YYYY-MM-DD`                                                    |
+| monthly     | `YYYY-MM`                 | `YYYY-MM`                                                       |
+| normals     | `YYYY`                    | Month (`1`–`12`)                                                |
+
+- `end` is inclusive.
+- For hourly data, `start` and `end` are read in the requested `timezone` (default `UTC`), unless they have an offset, and output is converted to it.
+- `start` and `end` are required for hourly and daily data, and limited to `MS_API_HOURLY_MAX_DAYS` and `MS_API_DAILY_MAX_DAYS` (see [Configuration](#configuration)).
+
+### Common parameters for data endpoints
+
+| Parameter    | Description                                                                                               |
+| ------------ | --------------------------------------------------------------------------------------------------------- |
+| `parameters` | Comma-separated list of meteorological parameters, e.g. `temp,prcp`. Allowed values and default: the granularity's parameters (see `GET /parameters`). `time` is always included. |
+| `units`      | Unit system: `metric` (default), `si` or `imperial`.                                                      |
+| `model`      | Include model data (`true`, default) or not (`false`).                                                    |
+| `sources`    | If `true`, each row includes a `sources` object with the provider of each value.                         |
+
+Example row with `sources=true`:
+
+```json
+{"time": "2024-01-01T12:00:00+00:00", "temp": 3.1, "prcp": 0.2,
+ "sources": {"temp": "metar", "prcp": "dwd_hourly"}}
+```
+
 ## Endpoints
 
 ### Weather Stations
@@ -91,6 +144,41 @@ Data availability per provider and parameter, one object per row of the library'
 - Rows are sorted by `provider` and `parameter`.
 - `start` and `end` are dates (`YYYY-MM-DD`), `completeness` is a percentage (`0`–`100`).
 
+#### Hourly, Daily and Monthly Data
+
+```
+GET /stations/{id}/hourly
+GET /stations/{id}/daily
+GET /stations/{id}/monthly
+```
+
+| Parameter  | Description                                                      |
+| ---------- | ---------------------------------------------------------------- |
+| `start`    | Start of the period (see [Dates and times](#dates-and-times))    |
+| `end`      | End of the period, inclusive                                     |
+| `timezone` | Hourly only: IANA time zone, e.g. `Europe/Berlin`; default `UTC` |
+
+Plus the [common parameters](#common-parameters-for-data-endpoints). `start` and `end` are optional for monthly data.
+
+Hourly data of the last three days is completed with real-time observations (the library's default providers for `ms.hourly()`). Validated hourly data takes precedence; observations only fill the gaps.
+
+#### Climate Normals
+
+```
+GET /stations/{id}/normals
+```
+
+| Parameter | Description |
+| --------- | ----------- |
+| `start`   | Start year  |
+| `end`     | End year    |
+
+Plus `parameters`, `units` and `model`. One row per month.
+
+- **Default period:** the default reference period of the Meteostat Python library (currently 1991–2020).
+- **Custom periods:** `start` and `end` together, at least `MS_API_NORMALS_MIN_YEARS` long. Shorter periods return no data.
+- **`meta`:** includes the `period` actually used and its `completeness` (share of available monthly values in percent).
+
 ### Meta Information
 
 ```
@@ -119,6 +207,8 @@ The tools are written by hand on top of the same core as the HTTP API and return
 | ----------------- | ---------------------------------------------------- |
 | `find_stations`   | `GET /stations`                                      |
 | `get_station`     | `GET /stations/{id}` and `/stations/{id}/inventory`  |
+| `get_weather`     | `GET /stations/{id}/{hourly,daily,monthly}`          |
+| `get_climate_normals` | `GET /stations/{id}/normals`                     |
 | `list_parameters` | `GET /parameters`                                    |
 | `list_providers`  | `GET /providers`                                     |
 
@@ -128,9 +218,12 @@ Errors are returned as tool errors with the same `detail` text as the HTTP API. 
 
 The Meteostat API is configured through environment variables with the prefix `MS_API_`:
 
-| Variable     | Default | Description                    |
-| ------------ | ------- | ------------------------------ |
-| `MS_API_MCP` | `true`  | Serve the MCP server at `/mcp` |
+| Variable                   | Default | Description                              |
+| -------------------------- | ------- | ---------------------------------------- |
+| `MS_API_HOURLY_MAX_DAYS`   | `30`    | Maximum date range for hourly data       |
+| `MS_API_DAILY_MAX_DAYS`    | `3660`  | Maximum date range for daily data        |
+| `MS_API_NORMALS_MIN_YEARS` | `10`    | Minimum length of normals periods        |
+| `MS_API_MCP`               | `true`  | Serve the MCP server at `/mcp`           |
 
 The Meteostat Python library is configured through its own `MS_` variables, e.g. `MS_CACHE_DIRECTORY`. Its requests are identified as `meteostat-api/<version>`, unless `MS_USER_AGENT` is set.
 

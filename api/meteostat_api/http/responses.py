@@ -12,11 +12,25 @@ from typing import Any
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 
+from meteostat_api.core.models import DataResponse
 from meteostat_api.core.models import Response as CoreResponse
 from meteostat_api.core.models import dump
 
 CSV = "text/csv"
 JSON = "application/json"
+
+# OpenAPI documentation of CSV responses
+CSV_RESPONSE: dict[int | str, dict[str, Any]] = {
+    200: {
+        "content": {
+            CSV: {
+                "schema": {"type": "string"},
+                "example": "time,temp,prcp\n2024-01-01,7.3,2.1\n",
+            }
+        },
+        "description": "JSON, or CSV when requested with `Accept: text/csv`",
+    }
+}
 
 
 def _media_ranges(accept: str) -> list[tuple[str, float]]:
@@ -65,16 +79,20 @@ def _flatten(row: dict[str, Any]) -> dict[str, Any]:
     return flat
 
 
-def to_csv(rows: list[dict[str, Any]]) -> str:
+def to_csv(rows: list[dict[str, Any]], columns: list[str] | None = None) -> str:
     """
-    Convert data rows to CSV, with columns in order of appearance
+    Convert data rows to CSV
+
+    With ``columns``, the CSV has exactly these columns (and a header even
+    without rows). Otherwise, columns are in order of appearance.
     """
     flat = [_flatten(row) for row in rows]
-    columns: list[str] = []
-    for row in flat:
-        for key in row:
-            if key not in columns:
-                columns.append(key)
+    if columns is None:
+        columns = []
+        for row in flat:
+            for key in row:
+                if key not in columns:
+                    columns.append(key)
     buffer = io.StringIO()
     writer = csv.DictWriter(buffer, fieldnames=columns, lineterminator="\n")
     writer.writeheader()
@@ -91,5 +109,6 @@ def respond(
     body = dump(response)
     if csv_allowed and wants_csv(request):
         data = body.get("data") or []
-        return Response(to_csv(data), media_type=f"{CSV}; charset=utf-8")
+        columns = response.columns if isinstance(response, DataResponse) else None
+        return Response(to_csv(data, columns), media_type=f"{CSV}; charset=utf-8")
     return JSONResponse(body)

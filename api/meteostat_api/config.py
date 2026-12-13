@@ -48,8 +48,8 @@ class Settings:
 
     # Maximum date range of hourly data in days
     hourly_max_days: int = 30
-    # Maximum date range of daily data in days
-    daily_max_days: int = 3650
+    # Maximum date range of daily data in days (ten years with leap days)
+    daily_max_days: int = 3660
     # Maximum age of /latest values in seconds (at most three days)
     latest_max_age: int = 10800
     # Minimum length of climate normals periods in years

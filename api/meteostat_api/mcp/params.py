@@ -10,6 +10,7 @@ from typing import Annotated
 
 from pydantic import Field
 
+from meteostat_api.core.catalog import PARAMETERS
 from meteostat_api.core.catalog import Units as UnitSystem
 
 Units = Annotated[
@@ -36,5 +37,42 @@ StationId = Annotated[
         description="Meteostat station ID (case-sensitive), e.g. '10637' "
         "(Frankfurt Airport). "
         "Use find_stations to look it up by name, WMO/ICAO ID or location."
+    ),
+]
+
+_ALLOWED = "; ".join(
+    f"{granularity}: {', '.join(parameters)}"
+    for granularity, parameters in PARAMETERS.items()
+)
+
+Parameters = Annotated[
+    list[str] | None,
+    Field(
+        description="Meteorological parameters, e.g. ['temp', 'prcp'] (default: "
+        f"all of the granularity). Allowed: {_ALLOWED}. See list_parameters for "
+        "names and units."
+    ),
+]
+
+Model = Annotated[
+    bool,
+    Field(
+        description="Include model data (forecasts, reanalysis) where "
+        "observations are missing"
+    ),
+]
+
+Sources = Annotated[
+    bool,
+    Field(
+        description="Add a `sources` object to each row with the provider of each value"
+    ),
+]
+
+Timezone = Annotated[
+    str | None,
+    Field(
+        description="Hourly only: IANA time zone of start/end and of the "
+        "returned times, e.g. 'Europe/Berlin' (default: UTC)"
     ),
 ]

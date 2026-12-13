@@ -12,7 +12,14 @@ measurement) are kept as ``null``.
 
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+)
 
 
 class Model(BaseModel):
@@ -272,3 +279,109 @@ class InventoryResponse(Response):
 
     meta: EmptyMeta
     data: list[InventoryRow]
+
+
+class _Row(BaseModel):
+    """
+    Base class of data rows: ``sources`` is serialized last
+    """
+
+    @model_serializer(mode="wrap")
+    def _sources_last(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data = handler(self)
+        if "sources" in data:
+            data["sources"] = data.pop("sources")
+        return data
+
+
+class DataRow(_Row):
+    """
+    A row of a time series: ``time`` and one key per requested parameter
+
+    With ``sources=true``, ``sources`` names the provider(s) of each value.
+    """
+
+    model_config = ConfigDict(
+        extra="allow",
+        json_schema_extra={
+            "additionalProperties": {"type": ["number", "integer", "null"]},
+            "examples": [
+                {
+                    "time": "2024-01-01T12:00:00+00:00",
+                    "temp": 3.1,
+                    "prcp": 0.2,
+                    "sources": {"temp": "metar", "prcp": "dwd_hourly"},
+                }
+            ],
+        },
+    )
+
+    time: str | int = Field(
+        description="Hourly: ISO 8601 datetime with offset; daily: YYYY-MM-DD; "
+        "monthly: YYYY-MM; normals: month (1-12)"
+    )
+    sources: dict[str, str] | None = Field(
+        default=None, description="Provider(s) of each value (with sources=true)"
+    )
+
+
+class DataResponse(Response):
+    """
+    Base class of data responses: knows its CSV columns, so that CSV has the
+    same columns (and a header) regardless of the data
+    """
+
+    _columns: list[str] = PrivateAttr(default_factory=list)
+
+    @property
+    def columns(self) -> list[str]:
+        """
+        The CSV columns: ``time``, the parameters and their sources
+        """
+        return self._columns
+
+    def with_columns(self, columns: list[str]) -> "DataResponse":
+        """
+        Set the CSV columns and return the response
+        """
+        self._columns = list(columns)
+        return self
+
+
+class TimeSeriesResponse(DataResponse):
+    """
+    A time series
+    """
+
+    meta: DataMeta
+    data: list[DataRow]
+
+
+class Period(Model):
+    """
+    A period of years
+    """
+
+    start: int = Field(examples=[1991])
+    end: int = Field(examples=[2020])
+
+
+class NormalsMeta(DataMeta):
+    """
+    Meta data of climate normals
+    """
+
+    period: Period = Field(description="The reference period used")
+    completeness: int = Field(
+        description="Share of available monthly values in the period, in percent",
+        examples=[99],
+    )
+
+
+class NormalsResponse(DataResponse):
+    """
+    Climate normals: one row per month
+    """
+
+    meta: NormalsMeta
+    data: list[DataRow]

@@ -274,7 +274,7 @@ The Meteostat API is configured through environment variables with the prefix `M
 | Variable                          | Default | Description                              |
 | --------------------------------- | ------- | ---------------------------------------- |
 | `MS_API_HOURLY_MAX_DAYS`       | `30`    | Maximum date range for hourly data       |
-| `MS_API_DAILY_MAX_DAYS`        | `3650`  | Maximum date range for daily data        |
+| `MS_API_DAILY_MAX_DAYS`        | `3660`  | Maximum date range for daily data        |
 | `MS_API_LATEST_MAX_AGE`        | `10800` | Maximum age of `/latest` values in seconds (at most 3 days, the period covered by the observations file) |
 | `MS_API_NORMALS_MIN_YEARS`     | `10`    | Minimum length of normals periods        |
 | `MS_API_MCP`                   | `true`  | Serve the MCP server at `/mcp`           |
