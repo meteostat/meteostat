@@ -20,6 +20,22 @@ def test_as_list():
     assert validation.as_list(["temp", " prcp "]) == ["temp", "prcp"]
 
 
+def test_as_list_too_many_items():
+    assert validation.as_list("a,b,a,a", max_items=2) == ["a", "b"]
+    error = _error(validation.as_list, "a,b,c", "fields", 2)
+    assert error.detail == "'fields' must not have more than 2 items"
+
+
+def test_parameters_too_many():
+    allowed = PARAMETERS[Granularity.HOURLY]
+    error = _error(
+        validation.parameters, [f"x{i}" for i in range(100_000)], Granularity.HOURLY
+    )
+    assert error.detail == (
+        f"'parameters' must not have more than {len(allowed)} items"
+    )
+
+
 def test_parameters_default():
     assert (
         validation.parameters(None, Granularity.DAILY) == PARAMETERS[Granularity.DAILY]

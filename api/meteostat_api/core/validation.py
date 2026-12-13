@@ -28,20 +28,30 @@ YEAR_PATTERN = re.compile(r"^\d{4}$")
 DATETIME_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]")
 
 
-def as_list(value: ListValue) -> list[str] | None:
+def as_list(
+    value: ListValue, name: str = "value", max_items: int | None = None
+) -> list[str] | None:
     """
     Split a comma-separated string or clean a list of strings
 
-    Returns None if no value is given. Removes blanks and duplicates.
+    Returns None if no value is given. Removes blanks and duplicates. Raises
+    a ValidationError once there are more than ``max_items`` distinct items,
+    without processing the rest.
     """
     if value is None:
         return None
-    items = value.split(",") if isinstance(value, str) else list(value)
+    items = value.split(",") if isinstance(value, str) else value
     result: list[str] = []
+    seen: set[str] = set()
     for item in items:
         item = str(item).strip()
-        if item and item not in result:
+        if item and item not in seen:
+            seen.add(item)
             result.append(item)
+            if max_items is not None and len(result) > max_items:
+                raise ValidationError.param(
+                    name, f"'{name}' must not have more than {max_items} items"
+                )
     return result
 
 
@@ -56,7 +66,7 @@ def parameters(value: ListValue, granularity: Granularity) -> list[str]:
     Defaults to all parameters of the granularity, in their canonical order.
     """
     allowed = PARAMETERS[granularity]
-    requested = as_list(value)
+    requested = as_list(value, "parameters", len(allowed))
     if requested is None:
         return list(allowed)
     if not requested:
@@ -111,7 +121,7 @@ def fields(value: ListValue, allowed: Sequence[str]) -> list[str] | None:
     """
     Validate a list of fields to include in a response
     """
-    requested = as_list(value)
+    requested = as_list(value, "fields", len(allowed))
     if requested is None:
         return None
     if not requested:
