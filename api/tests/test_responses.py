@@ -19,6 +19,8 @@ def _request(accept: str | None) -> Request:
         ("text/csv;q=0.5, application/json", False),
         ("text/csv, application/json;q=0.9", True),
         ("text/csv;q=0", False),
+        ("text/csv;q=0.5, */*", False),
+        ("text/csv, */*", True),
     ],
 )
 def test_wants_csv(accept, expected):

@@ -50,7 +50,7 @@ def wants_csv(request: Request) -> bool:
     ranges = _media_ranges(accept)
     csv_quality = max((q for m, q in ranges if m == CSV), default=0.0)
     json_quality = max(
-        (q for m, q in ranges if m in (JSON, "application/*")), default=0.0
+        (q for m, q in ranges if m in (JSON, "application/*", "*/*")), default=0.0
     )
     return csv_quality > 0 and csv_quality >= json_quality
 
