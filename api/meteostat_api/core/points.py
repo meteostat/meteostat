@@ -74,15 +74,26 @@ def point(lat: float | None, lon: float | None, elevation: int | None) -> Point:
     )
 
 
-def _refs(stations: list[StationRecord]) -> list[StationRef]:
+def _refs(
+    candidates: list[StationRecord], data: TimeSeriesData | None
+) -> list[StationRef]:
+    """
+    The stations used for point data, ordered by distance
+    """
+    used = set(data.stations or []) if data is not None else set()
     return [
-        StationRef(id=s.id, name=s.name, distance=s.distance or 0) for s in stations
+        StationRef(id=s.id, name=s.name, distance=s.distance or 0)
+        for s in candidates
+        if s.id in used
     ]
 
 
-def _nearby(context: Context, location: Point, limit: int) -> list[StationRecord]:
+def _nearby(context: Context, location: Point) -> list[StationRecord]:
+    """
+    All stations within the radius, ordered by distance
+    """
     return context.sources.stations.nearby(
-        location.latitude, location.longitude, context.settings.point_radius, limit
+        location.latitude, location.longitude, context.settings.point_radius
     )
 
 
@@ -95,6 +106,7 @@ def _request(
         longitude=location.longitude,
         elevation=location.elevation,
         stations=[s.id for s in stations],
+        limit=settings.point_stations,
         interpolation=Interpolation(
             distance_threshold=settings.point_distance_threshold,
             elevation_threshold=settings.point_elevation_threshold,
@@ -129,19 +141,18 @@ def point_timeseries(
     opts = timeseries.options(
         context, granularity, start, end, parameters, units, model, timezone, sources
     )
-    stations = _nearby(context, location, context.settings.point_stations)
+    stations = _nearby(context, location)
+    data = TimeSeriesData(df=None)
     if stations:
         data = context.sources.timeseries.point(
             _request(context, location, stations), opts.request
         )
-        base = timeseries.response(opts, data)
-    else:
-        base = timeseries.response(opts, TimeSeriesData(df=None))
+    base = timeseries.response(opts, data)
     return PointTimeSeriesResponse(
         meta=PointMeta(
             **base.meta.model_dump(),
             location=location.location,
-            stations=_refs(stations),
+            stations=_refs(stations, data),
         ),
         data=base.data,
     ).cache(base.max_age)
@@ -163,7 +174,7 @@ def point_normals(
     """
     location = point(lat, lon, elevation)
     opts = timeseries.normals_options(start, end, parameters, units, model)
-    stations = _nearby(context, location, context.settings.point_stations)
+    stations = _nearby(context, location)
     data = None
     if stations and not timeseries.too_short(context, opts.period):
         data = context.sources.timeseries.point(
@@ -174,7 +185,7 @@ def point_normals(
         meta=PointNormalsMeta(
             **base.meta.model_dump(),
             location=location.location,
-            stations=_refs(stations),
+            stations=_refs(stations, data),
         ),
         data=base.data,
     ).cache(base.max_age)

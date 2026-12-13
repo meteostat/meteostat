@@ -201,7 +201,8 @@ class _StationIndex:
             positions, distances = positions[order], distances[order]
 
         total = len(positions)
-        page = slice(query.offset, query.offset + query.limit)
+        stop = query.offset + query.limit if query.limit is not None else None
+        page = slice(query.offset, stop)
         items = [
             self.record(int(p), float(distances[i]) if distances is not None else None)
             for i, p in zip(range(total)[page], positions[page])
@@ -334,7 +335,7 @@ class LibraryStationSource:
         return self._stations.query(query)
 
     def nearby(
-        self, latitude: float, longitude: float, radius: int, limit: int
+        self, latitude: float, longitude: float, radius: int, limit: int | None = None
     ) -> list[StationRecord]:
         query = StationQuery(
             latitude=latitude, longitude=longitude, radius=radius, limit=limit
@@ -400,6 +401,29 @@ def _completeness(df: pd.DataFrame | None, parameters: list[str], months: int) -
         for p in parameters
     ]
     return round(100 * sum(shares) / len(shares)) if shares else 0
+
+
+def _has_data(ts: ms.TimeSeries) -> bool:
+    if ts.empty:
+        return False
+    df = ts.fetch()
+    return df is not None and bool(df.notna().any().any())
+
+
+def _nearest_with_data(
+    point: PointRequest, series: Callable[[str], ms.TimeSeries]
+) -> list[str]:
+    """
+    The nearest ``point.limit`` candidate stations whose time series isn't
+    empty, checked one by one in order of distance
+    """
+    used: list[str] = []
+    for station in point.stations:
+        if len(used) >= point.limit:
+            break
+        if _has_data(series(station)):
+            used.append(station)
+    return used
 
 
 class LibraryTimeSeriesSource:
@@ -486,18 +510,28 @@ class LibraryTimeSeriesSource:
             return ms.interpolate(ts, location, **settings)
 
         if request.granularity == "normals":
-            normals, monthly, period = self._normals(point.stations, request)
+            stations = _nearest_with_data(
+                point, lambda station: self._normals(station, request)[0]
+            )
+            if not stations:
+                return TimeSeriesData(df=None, completeness=0, stations=[])
+            normals, monthly, period = self._normals(stations, request)
             return TimeSeriesData(
                 df=interpolate(normals).fetch(sources=True),
                 completeness=_completeness(
                     interpolate(monthly).fetch(), request.parameters, _months(*period)
                 ),
+                stations=stations,
             )
-        ts = interpolate(self._timeseries(point.stations, request))
-        df = ts.fetch(sources=True)
+        stations = _nearest_with_data(
+            point, lambda station: self._timeseries(station, request)
+        )
+        if not stations:
+            return TimeSeriesData(df=None, stations=[])
+        df = interpolate(self._timeseries(stations, request)).fetch(sources=True)
         if request.granularity == "hourly":
             df = _utc_index(df)
-        return TimeSeriesData(df=df)
+        return TimeSeriesData(df=df, stations=stations)
 
 
 class LibraryObservationSource:

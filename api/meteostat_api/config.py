@@ -56,7 +56,8 @@ class Settings:
     normals_min_years: int = 10
     # Search radius for the stations of point data in meters
     point_radius: int = 50000
-    # Maximum number of stations used for point data
+    # Number of stations used for point data: the nearest ones within the
+    # radius that have data for the request
     point_stations: int = 5
     # Interpolation: maximum distance (m) and elevation difference (m) for
     # using the nearest station's values directly

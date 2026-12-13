@@ -51,7 +51,7 @@ class StationQuery:
     latitude: float | None = None
     longitude: float | None = None
     radius: int | None = None
-    limit: int = 10
+    limit: int | None = 10  # None: all
     offset: int = 0
 
 
@@ -97,11 +97,12 @@ class StationSource(Protocol):
         ...
 
     def nearby(
-        self, latitude: float, longitude: float, radius: int, limit: int
+        self, latitude: float, longitude: float, radius: int, limit: int | None = None
     ) -> list[StationRecord]:
         """
         Get the stations closest to a point within a radius (meters),
-        ordered by distance, with ``distance`` set
+        ordered by distance, with ``distance`` set (all of them without
+        ``limit``)
         """
         ...
 
@@ -146,8 +147,11 @@ class Interpolation:
 @dataclass(frozen=True)
 class PointRequest:
     """
-    A location and the nearby stations to interpolate from
+    A location and the candidate stations to interpolate from
 
+    ``stations`` are all stations within the radius, ordered by distance.
+    Sources check them one by one and interpolate the nearest ``limit``
+    stations which have data for the request (fewer if there aren't enough).
     Without ``interpolation``, the library's defaults apply.
     """
 
@@ -155,6 +159,7 @@ class PointRequest:
     longitude: float
     elevation: int | None
     stations: list[str]
+    limit: int = 5
     interpolation: Interpolation | None = None
 
 
@@ -167,10 +172,12 @@ class TimeSeriesData:
     timestamps, daily and monthly data by dates, normals by month (1-12).
     For normals, ``completeness`` is the share of available monthly values
     in the requested period, in percent.
+    For point data, ``stations`` are the IDs of the stations used.
     """
 
     df: pd.DataFrame | None
     completeness: int | None = None
+    stations: list[str] | None = None
 
 
 @runtime_checkable

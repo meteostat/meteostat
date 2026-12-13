@@ -38,7 +38,7 @@ class RenamingStationSource:
         page = self.inner.search(query)
         return replace(page, items=[self._rename(r) for r in page.items])
 
-    def nearby(self, latitude, longitude, radius, limit):
+    def nearby(self, latitude, longitude, radius, limit=None):
         self.nearby_calls += 1
         return [
             self._rename(r) for r in self.inner.nearby(latitude, longitude, radius, 1)

@@ -23,6 +23,10 @@ class FakeTimeSeries:
     def __init__(self, df):
         self.df = df
 
+    @property
+    def empty(self):
+        return self.df is None or self.df.empty
+
     def fetch(self, sources=False):
         return None if self.df is None else self.df.copy()
 
@@ -41,6 +45,9 @@ def calls(monkeypatch):
     def fake(name, df=None):
         def fn(*args, **kwargs):
             calls.append((name, args, kwargs))
+            # Stations starting with "EMPTY" have no data
+            if isinstance(args[0], str) and args[0].startswith("EMPTY"):
+                return FakeTimeSeries(None)
             return FakeTimeSeries(df)
 
         return fn
@@ -119,17 +126,31 @@ def test_point(calls):
         50.1,
         8.7,
         None,
-        ["10637", "D1424"],
+        ["EMPTY1", "10637", "EMPTY2", "D1424", "10640"],
+        limit=2,
         interpolation=Interpolation(5000, 50, 10.0, 2.0, 6.5, 50),
     )
-    LibraryTimeSeriesSource().point(point, request)
+    result = LibraryTimeSeriesSource().point(point, request)
 
-    assert calls[0][1][0] == ["10637", "D1424"]
-    name, args, kwargs = calls[1]
+    # Stations are checked one by one until two of them have data
+    assert [c[1][0] for c in calls[:4]] == ["EMPTY1", "10637", "EMPTY2", "D1424"]
+    assert result.stations == ["10637", "D1424"]
+    assert calls[4][1][0] == ["10637", "D1424"]
+    name, args, kwargs = calls[5]
     assert name == "interpolate"
     assert args[0].elevation is None
     assert kwargs["distance_threshold"] == 5000
     assert kwargs["lapse_rate"] == 6.5
+
+
+def test_point_without_data(calls):
+    request = TimeSeriesRequest("daily", ["temp"], date(2024, 1, 1), date(2024, 1, 2))
+    point = PointRequest(50.1, 8.7, None, ["EMPTY1", "EMPTY2"])
+    result = LibraryTimeSeriesSource().point(point, request)
+
+    assert result.df is None
+    assert result.stations == []
+    assert "interpolate" not in [c[0] for c in calls]
 
 
 def test_observations(calls):
