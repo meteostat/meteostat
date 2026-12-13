@@ -236,7 +236,10 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
     Build a time series response from source data
     """
     df = _selected(data.df, opts.parameters)
-    max_age = caching.timeseries(opts.granularity, opts.request.end)  # type: ignore[arg-type]
+    end = opts.request.end
+    # Years are for climate normals only
+    assert not isinstance(end, int)
+    max_age = caching.timeseries(opts.granularity, end)
     return TimeSeriesResponse(
         meta=meta(df, opts.granularity, opts.parameters, opts.units),
         data=rows(
