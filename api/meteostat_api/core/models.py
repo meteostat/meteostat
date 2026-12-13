@@ -112,6 +112,11 @@ class Parameter(Model):
         description="Unit in the requested unit system", examples=["°C"]
     )
     type: str = Field(description="Data type: float or integer", examples=["float"])
+    codes: dict[str, str] | None = Field(
+        default=None,
+        description="Labels of coded values, e.g. weather condition codes (coco)",
+        examples=[{"1": "Clear", "2": "Fair"}],
+    )
 
 
 class ParametersResponse(Response):
@@ -198,8 +203,8 @@ class Station(Model):
     )
     names: dict[str, str] | None = Field(
         default=None,
-        description="Names by language (ISO 639-1); only included through `fields`",
-        examples=[{"en": "Frankfurt Airport", "de": "Frankfurt Flughafen"}],
+        description="Non-English names by language (ISO 639-1)",
+        examples=[{"de": "Frankfurt Flughafen"}],
     )
     country: str | None = Field(
         default=None, description="ISO 3166-1 alpha-2 country code", examples=["DE"]

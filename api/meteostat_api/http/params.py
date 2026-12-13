@@ -24,8 +24,7 @@ FieldsQuery = Annotated[
     str | None,
     Query(
         description="Comma-separated list of fields to include, e.g. "
-        "`id,name,names` (`names`, the names in all languages, are only "
-        "included when requested here)",
+        "`id,name,names` (default: all)",
         examples=["id,name,names"],
     ),
 ]

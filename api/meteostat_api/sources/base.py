@@ -23,7 +23,7 @@ class StationRecord:
 
     id: str
     name: str | None = None  # English name
-    names: dict[str, str] = field(default_factory=dict)  # Names by language
+    names: dict[str, str] = field(default_factory=dict)  # Non-English names
     country: str | None = None  # ISO 3166-1 alpha-2 country code
     region: str | None = None  # Region code (ISO 3166-2 subdivision)
     latitude: float | None = None
@@ -51,7 +51,7 @@ class StationQuery:
     latitude: float | None = None
     longitude: float | None = None
     radius: int | None = None
-    limit: int = 10
+    limit: int | None = 10  # None: all
     offset: int = 0
 
 
@@ -97,11 +97,12 @@ class StationSource(Protocol):
         ...
 
     def nearby(
-        self, latitude: float, longitude: float, radius: int, limit: int
+        self, latitude: float, longitude: float, radius: int, limit: int | None = None
     ) -> list[StationRecord]:
         """
         Get the stations closest to a point within a radius (meters),
-        ordered by distance, with ``distance`` set
+        ordered by distance, with ``distance`` set (all of them without
+        ``limit``)
         """
         ...
 
@@ -146,8 +147,12 @@ class Interpolation:
 @dataclass(frozen=True)
 class PointRequest:
     """
-    A location and the nearby stations to interpolate from
+    A location and the candidate stations to interpolate from
 
+    ``stations`` are the candidate stations within the radius, ordered by
+    distance (at most ``MS_API_POINT_CANDIDATES``).
+    Sources check them one by one and interpolate the nearest ``limit``
+    stations which have data for the request (fewer if there aren't enough).
     Without ``interpolation``, the library's defaults apply.
     """
 
@@ -155,6 +160,7 @@ class PointRequest:
     longitude: float
     elevation: int | None
     stations: list[str]
+    limit: int = 5
     interpolation: Interpolation | None = None
 
 
@@ -167,10 +173,12 @@ class TimeSeriesData:
     timestamps, daily and monthly data by dates, normals by month (1-12).
     For normals, ``completeness`` is the share of available monthly values
     in the requested period, in percent.
+    For point data, ``stations`` are the IDs of the stations used.
     """
 
     df: pd.DataFrame | None
     completeness: int | None = None
+    stations: list[str] | None = None
 
 
 @runtime_checkable
@@ -188,24 +196,6 @@ class TimeSeriesSource(Protocol):
     def point(self, point: PointRequest, request: TimeSeriesRequest) -> TimeSeriesData:
         """
         Get a time series for a location, interpolated from nearby stations
-        """
-        ...
-
-
-@runtime_checkable
-class ObservationSource(Protocol):
-    """
-    Latest observations
-    """
-
-    def hourly(
-        self, station_id: str, start: datetime, end: datetime, parameters: list[str]
-    ) -> pd.DataFrame | None:
-        """
-        Get a station's recent observations, aggregated to hourly records
-
-        ``start`` and ``end`` are aware datetimes. Returns a DataFrame
-        indexed by UTC timestamps, or None if there's no data.
         """
         ...
 

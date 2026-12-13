@@ -1,6 +1,7 @@
 import pytest
 from fastmcp.exceptions import ToolError
 
+from meteostat_api.config import Settings
 from meteostat_api.sources import PointRequest
 
 NEARBY = ["D1424", "10640", "10641", "10637", "D3136"]
@@ -33,9 +34,23 @@ def test_point_daily(client, sources):
     assert [row["time"] for row in body["data"]] == ["2024-01-01", "2024-01-02"]
     point, request = _point_request(sources)
     assert point.latitude == 50.11
-    assert point.stations == NEARBY
+    # All stations within the radius are candidates, the nearest five with
+    # data are used
+    assert point.stations[:5] == NEARBY
+    assert len(point.stations) == 8
+    assert point.limit == 5
     assert point.interpolation.distance_threshold == 5000
     assert request.parameters == ["temp", "prcp"]
+
+
+@pytest.mark.parametrize("settings", [Settings(point_candidates=2)])
+def test_point_candidates(client, sources):
+    body = client.get(
+        "/point/daily?lat=50.11&lon=8.68&start=2024-01-01&end=2024-01-02"
+    ).json()
+
+    assert _point_request(sources)[0].stations == NEARBY[:2]
+    assert [s["id"] for s in body["meta"]["stations"]] == NEARBY[:2]
 
 
 def test_point_hourly_with_elevation(client, sources):

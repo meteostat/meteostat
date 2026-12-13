@@ -8,7 +8,7 @@ from meteostat_api import create_app
 from meteostat_api.config import Settings
 from meteostat_api.sources import Sources
 from tests.conftest import wait_until_ready
-from tests.fakes import FakeObservationSource, FakeTimeSeriesSource, station_source
+from tests.fakes import FakeTimeSeriesSource, station_source
 
 
 class SlowSource:
@@ -31,7 +31,6 @@ def _app(stations) -> object:
     sources = Sources(
         stations=stations,
         timeseries=FakeTimeSeriesSource(),
-        observations=FakeObservationSource(),
     )
     return create_app(sources=sources, settings=Settings())
 

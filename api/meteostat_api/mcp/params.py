@@ -3,14 +3,14 @@ Shared MCP tool arguments
 
 Values are validated by the core, like HTTP query parameters, so both
 interfaces report the same errors. Allowed values are still part of the
-input schema.
+input schema. Descriptions are written for LLMs.
 """
 
 from typing import Annotated
 
 from pydantic import Field
 
-from meteostat_api.core.catalog import PARAMETERS
+from meteostat_api.core.catalog import PARAMETERS, Granularity
 from meteostat_api.core.catalog import Units as UnitSystem
 
 Units = Annotated[
@@ -22,12 +22,67 @@ Units = Annotated[
     ),
 ]
 
+
+def parameters(*granularities: Granularity) -> object:
+    """
+    The ``parameters`` argument of a tool, listing the allowed values of
+    its granularities
+    """
+    allowed = "; ".join(
+        f"{granularity}: {', '.join(PARAMETERS[granularity])}"
+        for granularity in granularities
+    )
+    return Annotated[
+        list[str] | None,
+        Field(
+            description="Meteorological parameters, e.g. ['temp', 'prcp'] "
+            f"(default: all). Allowed: {allowed}. coco is a weather condition "
+            "code; see list_parameters for names, units and code labels."
+        ),
+    ]
+
+
+Model = Annotated[
+    bool,
+    Field(
+        description="Include model data (forecasts, reanalysis), which fills "
+        "gaps in the observations and covers recent and future days. Set to "
+        "false for observations only."
+    ),
+]
+
+Sources = Annotated[
+    bool,
+    Field(
+        description="Add a `sources` object to each row with the provider(s) of "
+        "each value (see list_providers for their data quality grade)"
+    ),
+]
+
+HourlyTimezone = Annotated[
+    str | None,
+    Field(
+        description="Hourly data only: IANA time zone of start/end and of the "
+        "returned times, e.g. 'Europe/Berlin' (default: UTC)"
+    ),
+]
+
+StationFields = Annotated[
+    list[str] | None,
+    Field(
+        description="Fields to include (default: all). Allowed: "
+        "id, name, names (non-English names), country, region, latitude, "
+        "longitude, elevation, timezone, identifiers, distance (only with "
+        "lat/lon)"
+    ),
+]
+
 Fields = Annotated[
     list[str] | None,
     Field(
-        description="Station fields to include (default: all except names). "
-        "Allowed: id, name, names (names in all languages), country, region, "
-        "latitude, longitude, elevation, timezone, identifiers, distance"
+        description="Fields to include (default: all). Allowed: "
+        "id, name, names (non-English names), country, region, latitude, "
+        "longitude, elevation, timezone, identifiers"
     ),
 ]
 
@@ -37,43 +92,6 @@ StationId = Annotated[
         description="Meteostat station ID (case-sensitive), e.g. '10637' "
         "(Frankfurt Airport). "
         "Use find_stations to look it up by name, WMO/ICAO ID or location."
-    ),
-]
-
-_ALLOWED = "; ".join(
-    f"{granularity}: {', '.join(parameters)}"
-    for granularity, parameters in PARAMETERS.items()
-)
-
-Parameters = Annotated[
-    list[str] | None,
-    Field(
-        description="Meteorological parameters, e.g. ['temp', 'prcp'] (default: "
-        f"all of the granularity). Allowed: {_ALLOWED}. See list_parameters for "
-        "names and units."
-    ),
-]
-
-Model = Annotated[
-    bool,
-    Field(
-        description="Include model data (forecasts, reanalysis) where "
-        "observations are missing"
-    ),
-]
-
-Sources = Annotated[
-    bool,
-    Field(
-        description="Add a `sources` object to each row with the provider of each value"
-    ),
-]
-
-Timezone = Annotated[
-    str | None,
-    Field(
-        description="Hourly only: IANA time zone of start/end and of the "
-        "returned times, e.g. 'Europe/Berlin' (default: UTC)"
     ),
 ]
 
@@ -89,17 +107,17 @@ OptionalStationId = Annotated[
 Lat = Annotated[
     float | None,
     Field(
-        description="Latitude of a location, instead of station; data is "
-        "computed from nearby weather stations"
+        description="Latitude of a location, instead of station. The data is "
+        "interpolated from nearby weather stations."
     ),
 ]
 
-Lon = Annotated[float | None, Field(description="Longitude of a location")]
+Lon = Annotated[float | None, Field(description="Longitude of the location")]
 
 Elevation = Annotated[
     int | None,
     Field(
-        description="Elevation of the location in meters (optional, improves "
-        "temperatures in hilly terrain)"
+        description="Elevation of the location in meters (optional). Adjusts "
+        "interpolated temperatures for height differences, e.g. in mountains."
     ),
 ]

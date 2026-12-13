@@ -110,8 +110,7 @@ def get_station(
     """
     Get a weather station
 
-    `name` is the English name. Names in all languages are only included as
-    `names` when requested through `fields`.
+    `name` is the English name, `names` the names in other languages.
     """
     return respond(stations.get_station(context, station, fields))
 

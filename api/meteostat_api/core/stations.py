@@ -35,9 +35,6 @@ FIELDS = [
     "distance",
 ]
 
-# Fields included by default (names only through ``fields``)
-DEFAULT_FIELDS = [field for field in FIELDS if field != "names"]
-
 StationT = TypeVar("StationT", bound=Station)
 
 DEFAULT_LIMIT = 10
@@ -62,9 +59,9 @@ def to_station(
 ) -> StationT:
     """
     Convert a station record to the response model, with the given fields
-    (``id`` is always included)
+    (default: all; ``id`` is always included)
     """
-    selected = set(fields or DEFAULT_FIELDS) | {"id"}
+    selected = set(fields or FIELDS) | {"id"}
     values = {
         "id": record.id,
         "name": record.name,

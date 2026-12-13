@@ -1,5 +1,5 @@
 """
-The library-based time series and observation sources pass per-request
+The library-based time series source passes per-request
 options as per-call arguments
 """
 
@@ -11,10 +11,7 @@ import pytest
 
 from meteostat_api.core import catalog
 from meteostat_api.sources import Interpolation, PointRequest, TimeSeriesRequest
-from meteostat_api.sources.library import (
-    LibraryObservationSource,
-    LibraryTimeSeriesSource,
-)
+from meteostat_api.sources.library import LibraryTimeSeriesSource
 
 BERLIN = timezone(timedelta(hours=1))
 
@@ -22,6 +19,10 @@ BERLIN = timezone(timedelta(hours=1))
 class FakeTimeSeries:
     def __init__(self, df):
         self.df = df
+
+    @property
+    def empty(self):
+        return self.df is None or self.df.empty
 
     def fetch(self, sources=False):
         return None if self.df is None else self.df.copy()
@@ -41,6 +42,9 @@ def calls(monkeypatch):
     def fake(name, df=None):
         def fn(*args, **kwargs):
             calls.append((name, args, kwargs))
+            # Stations starting with "EMPTY" have no data
+            if isinstance(args[0], str) and args[0].startswith("EMPTY"):
+                return FakeTimeSeries(None)
             return FakeTimeSeries(df)
 
         return fn
@@ -85,6 +89,29 @@ def test_daily_without_data(calls):
     assert calls[0][2]["model"] is True
 
 
+@pytest.mark.parametrize(
+    "start, end",
+    [(date(2024, 9, 1), None), (None, date(2000, 12, 31))],
+)
+def test_monthly_open_period(calls, start, end):
+    request = TimeSeriesRequest("monthly", ["temp"], start, end)
+    LibraryTimeSeriesSource().station("10637", request)
+
+    _, args, _ = calls[0]
+    # The library only limits the period if both bounds are given
+    assert args[1] is not None and args[2] is not None
+    assert args[1] == (start or date(1700, 1, 1))
+    if end is None:
+        assert args[2] >= date.today()
+
+
+def test_monthly_without_period(calls):
+    request = TimeSeriesRequest("monthly", ["temp"])
+    LibraryTimeSeriesSource().station("10637", request)
+
+    assert calls[0][1][1:] == (None, None)
+
+
 def test_point(calls):
     request = TimeSeriesRequest(
         "hourly",
@@ -96,28 +123,31 @@ def test_point(calls):
         50.1,
         8.7,
         None,
-        ["10637", "D1424"],
+        ["EMPTY1", "10637", "EMPTY2", "D1424", "10640"],
+        limit=2,
         interpolation=Interpolation(5000, 50, 10.0, 2.0, 6.5, 50),
     )
-    LibraryTimeSeriesSource().point(point, request)
+    result = LibraryTimeSeriesSource().point(point, request)
 
-    assert calls[0][1][0] == ["10637", "D1424"]
-    name, args, kwargs = calls[1]
+    # Stations are checked one by one until two of them have data
+    assert [c[1][0] for c in calls[:4]] == ["EMPTY1", "10637", "EMPTY2", "D1424"]
+    assert result.stations == ["10637", "D1424"]
+    assert calls[4][1][0] == ["10637", "D1424"]
+    name, args, kwargs = calls[5]
     assert name == "interpolate"
     assert args[0].elevation is None
     assert kwargs["distance_threshold"] == 5000
     assert kwargs["lapse_rate"] == 6.5
 
 
-def test_observations(calls):
-    end = datetime(2024, 1, 1, 2, tzinfo=timezone.utc)
-    df = LibraryObservationSource().hourly(
-        "10637", end - timedelta(hours=3), end, ["temp"]
-    )
+def test_point_without_data(calls):
+    request = TimeSeriesRequest("daily", ["temp"], date(2024, 1, 1), date(2024, 1, 2))
+    point = PointRequest(50.1, 8.7, None, ["EMPTY1", "EMPTY2"])
+    result = LibraryTimeSeriesSource().point(point, request)
 
-    _, _, kwargs = calls[0]
-    assert kwargs["providers"] == [ms.Provider.OBSERVATIONS]
-    assert list(df.columns) == ["temp", "temp_source"]
+    assert result.df is None
+    assert result.stations == []
+    assert "interpolate" not in [c[0] for c in calls]
 
 
 def test_default_normals_period():

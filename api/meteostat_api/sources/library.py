@@ -12,7 +12,7 @@ import time
 import unicodedata
 from collections.abc import Callable
 from dataclasses import asdict
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 import meteostat as ms
@@ -35,6 +35,9 @@ EARTH_RADIUS = 6371000  # Mean earth radius in meters
 
 # Wait after a failed reload before trying again (seconds)
 RELOAD_RETRY_DELAY = 300
+
+# Earlier than any monthly data
+MONTHLY_START = date(1700, 1, 1)
 
 
 def configure_user_agent(version: str) -> None:
@@ -124,10 +127,13 @@ class _StationIndex:
         """
         row = self.df.iloc[position]
         name = _value(row.get("name"))
-        names = {"en": name} if name else {}
-        for column in self.name_columns:
-            if column.startswith("names_") and (value := _value(row[column])):
-                names[column.removeprefix("names_")] = str(value)
+        names = {
+            column.removeprefix("names_"): str(value)
+            for column in self.name_columns
+            if column.startswith("names_")
+            and column != "names_en"
+            and (value := _value(row[column]))
+        }
         identifiers = {
             column.removeprefix("identifiers_"): str(value)
             for column in self.identifier_columns
@@ -195,7 +201,8 @@ class _StationIndex:
             positions, distances = positions[order], distances[order]
 
         total = len(positions)
-        page = slice(query.offset, query.offset + query.limit)
+        stop = query.offset + query.limit if query.limit is not None else None
+        page = slice(query.offset, stop)
         items = [
             self.record(int(p), float(distances[i]) if distances is not None else None)
             for i, p in zip(range(total)[page], positions[page])
@@ -328,7 +335,7 @@ class LibraryStationSource:
         return self._stations.query(query)
 
     def nearby(
-        self, latitude: float, longitude: float, radius: int, limit: int
+        self, latitude: float, longitude: float, radius: int, limit: int | None = None
     ) -> list[StationRecord]:
         query = StationQuery(
             latitude=latitude, longitude=longitude, radius=radius, limit=limit
@@ -396,6 +403,29 @@ def _completeness(df: pd.DataFrame | None, parameters: list[str], months: int) -
     return round(100 * sum(shares) / len(shares)) if shares else 0
 
 
+def _has_data(ts: ms.TimeSeries) -> bool:
+    if ts.empty:
+        return False
+    df = ts.fetch()
+    return df is not None and bool(df.notna().any().any())
+
+
+def _nearest_with_data(
+    point: PointRequest, series: Callable[[str], ms.TimeSeries]
+) -> list[str]:
+    """
+    The nearest ``point.limit`` candidate stations whose time series isn't
+    empty, checked one by one in order of distance
+    """
+    used: list[str] = []
+    for station in point.stations:
+        if len(used) >= point.limit:
+            break
+        if _has_data(series(station)):
+            used.append(station)
+    return used
+
+
 class LibraryTimeSeriesSource:
     """
     Time series through ``ms.hourly()``, ``ms.daily()``, ``ms.monthly()``,
@@ -425,10 +455,18 @@ class LibraryTimeSeriesSource:
                 model=request.model,
             )
         if granularity == "monthly":
+            start, end = request.start, request.end
+            # The library only limits the period if both start and end are
+            # given, so an open end is the end of the current month and an
+            # open start the beginning of the data
+            if start is not None and end is None:
+                end = date.today().replace(day=28) + timedelta(days=4)
+            if end is not None and start is None:
+                start = MONTHLY_START
             return ms.monthly(
                 target,
-                request.start,  # type: ignore[arg-type]
-                request.end,  # type: ignore[arg-type]
+                start,  # type: ignore[arg-type]
+                end,  # type: ignore[arg-type]
                 parameters=parameters,
                 model=request.model,
             )
@@ -472,35 +510,25 @@ class LibraryTimeSeriesSource:
             return ms.interpolate(ts, location, **settings)
 
         if request.granularity == "normals":
-            normals, monthly, period = self._normals(point.stations, request)
+            stations = _nearest_with_data(
+                point, lambda station: self._normals(station, request)[0]
+            )
+            if not stations:
+                return TimeSeriesData(df=None, completeness=0, stations=[])
+            normals, monthly, period = self._normals(stations, request)
             return TimeSeriesData(
                 df=interpolate(normals).fetch(sources=True),
                 completeness=_completeness(
                     interpolate(monthly).fetch(), request.parameters, _months(*period)
                 ),
+                stations=stations,
             )
-        ts = interpolate(self._timeseries(point.stations, request))
-        df = ts.fetch(sources=True)
+        stations = _nearest_with_data(
+            point, lambda station: self._timeseries(station, request)
+        )
+        if not stations:
+            return TimeSeriesData(df=None, stations=[])
+        df = interpolate(self._timeseries(stations, request)).fetch(sources=True)
         if request.granularity == "hourly":
             df = _utc_index(df)
-        return TimeSeriesData(df=df)
-
-
-class LibraryObservationSource:
-    """
-    Latest observations through
-    ``ms.hourly(..., providers=[ms.Provider.OBSERVATIONS])``
-    """
-
-    def hourly(
-        self, station_id: str, start: datetime, end: datetime, parameters: list[str]
-    ) -> pd.DataFrame | None:
-        ts = ms.hourly(
-            station_id,
-            _utc(start),
-            _utc(end),
-            timezone="UTC",
-            parameters=[ms.Parameter(p) for p in parameters],
-            providers=[ms.Provider.OBSERVATIONS],
-        )
-        return _utc_index(ts.fetch(sources=True))
+        return TimeSeriesData(df=df, stations=stations)

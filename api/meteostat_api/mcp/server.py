@@ -10,9 +10,8 @@ from meteostat_api.version import VERSION
 
 INSTRUCTIONS = """\
 Historical weather and climate data from Meteostat: weather stations,
-hourly, daily and monthly time series, climate normals and the latest
-observations, for weather stations and for any location (computed from
-nearby weather stations).
+hourly, daily and monthly time series and climate normals, for weather
+stations and for any location (computed from nearby weather stations).
 """
 
 

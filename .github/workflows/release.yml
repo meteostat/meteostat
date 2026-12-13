@@ -5,7 +5,7 @@ name: Release
 # GitHub release, then publishes the component:
 #
 #   python/  →  v<version>      →  PyPI
-#   api/     →  api-v<version>  →  ghcr.io/meteostat/api
+#   api/     →  api-v<version>  →  Docker Hub and GHCR (meteostat/api)
 #
 # Releases created with GITHUB_TOKEN don't trigger other workflows, so
 # publishing is called from here.
@@ -57,3 +57,4 @@ jobs:
     uses: ./.github/workflows/api-publish.yml
     with:
       tag: ${{ needs.release-please.outputs.api_tag }}
+    secrets: inherit

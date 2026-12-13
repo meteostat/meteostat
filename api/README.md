@@ -2,7 +2,26 @@
 
 RESTful JSON API and [MCP server](#mcp-server) for historical weather and climate data, based on the [Meteostat Python library](../python).
 
-> **Status:** Early development. The API doesn't serve weather data yet.
+> [!WARNING]
+> The Meteostat API is still under construction. Endpoints, parameters and responses may change without notice, so don't use it in production yet. For production use, please use the [Meteostat JSON API on RapidAPI](https://rapidapi.com/meteostat/api/meteostat).
+
+- Weather stations: search, meta data, inventory
+- Hourly, daily and monthly data, climate normals, for weather stations and for any location (interpolated from nearby stations)
+- JSON, metric/SI/imperial units, RFC 9457 errors, `Cache-Control` headers
+- OpenAPI docs at `/docs` (Swagger UI), `/redoc` and `/openapi.json`
+
+## Quick start
+
+```sh
+docker run --rm -p 8080:8080 -v meteostat-cache:/cache meteostat/api:0.1
+curl "http://localhost:8080/stations/10637/daily?start=2024-07-01&end=2024-07-07"
+```
+
+The container is ready once `GET /health` returns `200`, usually after a few seconds. Connect an MCP client to `http://localhost:8080/mcp`, e.g. Claude Code:
+
+```sh
+claude mcp add --transport http meteostat http://localhost:8080/mcp
+```
 
 ## Conventions
 
@@ -132,7 +151,7 @@ GET /stations?icao=EDDF
 GET /stations/{id}
 ```
 
-Station IDs are case-sensitive. `name` is the English name. Names in all languages are only included as `names` when requested through `fields`, e.g. `?fields=id,name,names`. Unknown stations return `404`.
+Station IDs are case-sensitive. `name` is the English name, `names` an object with the names in other languages (ISO 639-1 codes, e.g. `{"de": "Frankfurt Flughafen"}`). Unknown stations return `404`.
 
 #### Station Inventory
 
@@ -213,8 +232,9 @@ All point endpoints take:
 The other parameters match the corresponding station endpoints.
 
 - Coordinates are rounded to 3 decimal places (~110 m) *before* computing, so that nearly identical coordinates return identical results. `meta.location` contains the rounded coordinates.
-- Up to `MS_API_POINT_STATIONS` stations within `MS_API_POINT_RADIUS` are interpolated using the library's [interpolation](https://meteostat.net/docs/python/interpolation), with the settings from the [configuration](#configuration).
-- `meta.stations` lists the nearby stations interpolated from, closest first, with their distance in meters. Not every station necessarily contributes: if the nearest station is close enough (`MS_API_POINT_DISTANCE_THRESHOLD`, `MS_API_POINT_ELEVATION_THRESHOLD`), its values are used where available.
+- **Stations:** the stations within `MS_API_POINT_RADIUS` are checked one by one, nearest first, until `MS_API_POINT_STATIONS` of them have data for the requested period. At most `MS_API_POINT_CANDIDATES` stations are checked. Fewer stations are used if there aren't enough within the radius. If none has data, `data` is empty. This works the same for all point endpoints.
+- The stations are interpolated using the library's [interpolation](https://meteostat.net/docs/python/interpolation), with the settings from the [configuration](#configuration).
+- `meta.stations` lists the stations used, with their distance in meters.
 
 ### Meta Information
 
@@ -249,7 +269,7 @@ The tools are written by hand on top of the same core as the HTTP API and return
 | `list_parameters` | `GET /parameters`                                    |
 | `list_providers`  | `GET /providers`                                     |
 
-Tools that work for stations and points take either `station` or `lat`/`lon` (and optionally `elevation`), and `get_weather` takes a `granularity`.
+Tools that work for stations and points take either `station` or `lat`/`lon` (and optionally `elevation`), and `get_weather` takes a `granularity`. Lists (e.g. `parameters`, `fields`) are JSON arrays instead of comma-separated strings. Tests check that every tool returns the same result as its HTTP equivalent, including errors.
 
 Errors are returned as tool errors with the same `detail` text as the HTTP API. Unexpected errors never expose exception details.
 
@@ -263,7 +283,8 @@ The Meteostat API is configured through environment variables with the prefix `M
 | `MS_API_DAILY_MAX_DAYS`    | `3660`  | Maximum date range for daily data        |
 | `MS_API_NORMALS_MIN_YEARS` | `10`    | Minimum length of normals periods        |
 | `MS_API_POINT_RADIUS`      | `50000` | Radius for the stations of point data in meters |
-| `MS_API_POINT_STATIONS`    | `5`     | Maximum number of stations interpolated for point data |
+| `MS_API_POINT_STATIONS`    | `5`     | Number of stations interpolated for point data: the nearest ones within the radius that have data |
+| `MS_API_POINT_CANDIDATES`  | `20`    | Maximum number of stations within the radius checked for data, nearest first |
 | `MS_API_POINT_DISTANCE_THRESHOLD` | `5000` | Interpolation: maximum distance (m) for using the nearest station's values |
 | `MS_API_POINT_ELEVATION_THRESHOLD` | `50` | Interpolation: maximum elevation difference (m) for using the nearest station's values |
 | `MS_API_POINT_ELEVATION_WEIGHT` | `10` | Interpolation: weight of the elevation difference in the effective distance |
@@ -291,7 +312,6 @@ Neither the HTTP routes nor the MCP tools call the Meteostat Python library dire
 | Interface           | Used for                                           |
 | ------------------- | -------------------------------------------------- |
 | `StationSource`     | Station list and search, lookup, nearby, inventory |
-| `ObservationSource` | Latest observations                                |
 | `TimeSeriesSource`  | Hourly, daily, monthly data and climate normals    |
 
 The default implementations use the library. The `StationSource` keeps the library's stations and inventory DataFrames in memory and reloads them in the background when the library's TTLs (`MS_STATIONS_PARQUET_TTL`, `MS_INVENTORY_PARQUET_TTL`) expire. Extensions can replace any of them when creating the app:
@@ -305,6 +325,57 @@ app = create_app(sources=Sources(stations=MyStationSource()))
 
 The sources are passed to `create_app()` rather than replaced through FastAPI's `app.dependency_overrides`, which don't apply to MCP tools. Both interfaces get them from the same object, so a replaced source applies to both. Sources with a `load()` method are loaded in the background at startup.
 
+## Extensions
+
+The Meteostat API can be extended, e.g. with authentication, rate limiting, additional routes or tools, or other data sources. `create_app()` returns a regular FastAPI app with the MCP server at `app.state.mcp` (a `FastMCP` instance, `None` with `MS_API_MCP=false`):
+
+```python
+# my_api/main.py
+from fastapi import Request
+
+from meteostat_api import create_app
+from meteostat_api.sources import Sources
+
+app = create_app(sources=Sources(stations=MyStationSource()))
+
+
+@app.middleware("http")
+async def authenticate(request: Request, call_next):
+    # Applies to the HTTP API and the MCP server
+    ...
+    return await call_next(request)
+
+
+@app.get("/status")
+def status() -> dict:
+    return {"ok": True}
+
+
+@app.state.mcp.tool
+def my_tool(station: str) -> str:
+    """Describe the tool for LLMs"""
+    ...
+```
+
+Routes and tools added after `create_app()` are included in the OpenAPI schema and the MCP tool list. The app's state also has `context` (`meteostat_api.core.context.Context`), `settings` and `sources`, so extensions can reuse the core:
+
+```python
+from meteostat_api.core.stations import get_station
+
+station = get_station(app.state.context, "10637")
+```
+
+Extensions are best built on top of the Docker image:
+
+```dockerfile
+FROM meteostat/api:0.1
+
+COPY my_api/ /app/my_api/
+CMD ["uvicorn", "my_api.main:app", "--host", "0.0.0.0", "--port", "8080"]
+```
+
+Install additional dependencies with `pip install` before switching to the image's user (`USER root`, then `USER meteostat`).
+
 ## Development
 
 The Meteostat API lives in the `api/` folder of the [Meteostat monorepo](https://github.com/meteostat/meteostat). It requires Python 3.11 or later and Meteostat Python 2.3 or later.
@@ -316,7 +387,11 @@ poetry run uvicorn meteostat_api.main:app --reload
 poetry run pytest
 ```
 
-Unit tests run offline, with small extracts of the Meteostat datasets in `tests/data`.
+Unit tests run offline, with small extracts of the Meteostat datasets in `tests/data`. Integration tests in `tests/integration` run against the live data. They are excluded by default and run nightly in CI:
+
+```sh
+poetry run pytest -m integration
+```
 
 It depends on the released `meteostat` package from PyPI. To develop against the library in `../python`, run `poetry run pip install -e ../python`.
 
@@ -336,11 +411,15 @@ Build and run the Docker image from the repository root:
 
 ```sh
 docker build -t meteostat-api api
-docker run --rm -p 8080:8080 meteostat-api
+docker run --rm -p 8080:8080 -v meteostat-cache:/cache meteostat-api
 ```
 
-The container serves the API on port 8080.
+The container serves the API on port 8080 as the unprivileged user `meteostat`:
+
+- The library's cache is in the volume `/cache` (`MS_CACHE_DIRECTORY`), which can be shared between containers and kept across restarts.
+- Docker's health check uses `/health`, so the container is `healthy` once it can serve requests.
+- Set `WEB_CONCURRENCY` to run several workers in one container.
 
 ## Releases
 
-Releases are created by [release-please](https://github.com/googleapis/release-please) from [Conventional Commits](https://www.conventionalcommits.org) that touch `api/`. Merging the API release PR creates the tag `api-v<version>` and publishes the Docker image `ghcr.io/meteostat/api:<version>` and `:<major>.<minor>`.
+Releases are created by [release-please](https://github.com/googleapis/release-please) from [Conventional Commits](https://www.conventionalcommits.org) that touch `api/`. Merging the API release PR creates the tag `api-v<version>` and publishes the Docker image `meteostat/api:<version>` and `:<major>.<minor>` to [Docker Hub](https://hub.docker.com/r/meteostat/api) and the [GitHub Container Registry](https://github.com/meteostat/meteostat/pkgs/container/api) (`ghcr.io/meteostat/api`).

@@ -22,6 +22,8 @@ pytest-asyncio = "^1.5.0"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m 'not integration'"
+markers = ["integration: tests against the live Meteostat data (network access)"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 

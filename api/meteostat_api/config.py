@@ -14,9 +14,6 @@ from typing import Any, Self
 
 PREFIX = "MS_API_"
 
-# The observations file covers the last three days
-LATEST_MAX_AGE_LIMIT = 3 * 24 * 60 * 60
-
 _TRUE = {"1", "true", "yes", "on"}
 _FALSE = {"0", "false", "no", "off"}
 
@@ -50,14 +47,16 @@ class Settings:
     hourly_max_days: int = 30
     # Maximum date range of daily data in days (ten years with leap days)
     daily_max_days: int = 3660
-    # Maximum age of /latest values in seconds (at most three days)
-    latest_max_age: int = 10800
     # Minimum length of climate normals periods in years
     normals_min_years: int = 10
     # Search radius for the stations of point data in meters
     point_radius: int = 50000
-    # Maximum number of stations used for point data
+    # Number of stations used for point data: the nearest ones within the
+    # radius that have data for the request
     point_stations: int = 5
+    # Maximum number of stations within the radius, nearest first, checked
+    # for data (limits the work for areas with many stations without data)
+    point_candidates: int = 20
     # Interpolation: maximum distance (m) and elevation difference (m) for
     # using the nearest station's values directly
     point_distance_threshold: int = 5000
@@ -82,12 +81,14 @@ class Settings:
                 )
             if field.type in (int, float) and value < 0:
                 raise ValueError(f"{PREFIX}{field.name.upper()} must not be negative")
-        for name in ("hourly_max_days", "daily_max_days", "point_stations"):
+        for name in (
+            "hourly_max_days",
+            "daily_max_days",
+            "point_stations",
+            "point_candidates",
+        ):
             if getattr(self, name) < 1:
                 raise ValueError(f"{PREFIX}{name.upper()} must be at least 1")
-        if self.latest_max_age > LATEST_MAX_AGE_LIMIT:
-            # The observations file doesn't cover more than three days
-            object.__setattr__(self, "latest_max_age", LATEST_MAX_AGE_LIMIT)
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Self:

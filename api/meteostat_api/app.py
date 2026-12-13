@@ -23,6 +23,7 @@ from meteostat_api.http import meta as meta_routes
 from meteostat_api.http import points as point_routes
 from meteostat_api.http import stations as station_routes
 from meteostat_api.http import timeseries as timeseries_routes
+from meteostat_api.http import openapi
 from meteostat_api.http.errors import install_error_handlers
 from meteostat_api.mcp import create_mcp
 from meteostat_api.sources import Sources
@@ -118,8 +119,12 @@ def create_app(
 
     app = FastAPI(
         title="Meteostat API",
-        description="Historical weather and climate data",
+        summary="Historical weather and climate data",
+        description=openapi.DESCRIPTION,
         version=VERSION,
+        openapi_tags=openapi.TAGS,
+        license_info={"name": "MIT", "identifier": "MIT"},
+        contact={"name": "Meteostat", "url": "https://meteostat.net"},
         lifespan=combine_lifespans(*lifespans),
     )
     app.state.ready = False
@@ -132,16 +137,34 @@ def create_app(
     app.include_router(timeseries_routes.router)
     app.include_router(point_routes.router)
 
-    @app.get("/health", include_in_schema=False)
+    @app.get(
+        "/health",
+        tags=["Health"],
+        responses={
+            200: {
+                "description": "Ready",
+                "content": {"application/json": {"example": {"status": "ok"}}},
+            },
+            503: {
+                "description": "Starting: loading stations and inventory",
+                "content": {"application/json": {"example": {"status": "starting"}}},
+            },
+        },
+    )
     async def health() -> JSONResponse:
         """
-        Readiness check: passes (200) once the instance can serve requests,
-        returns 503 while it's starting
+        Readiness check
+
+        Returns 200 once the instance can serve requests (both the HTTP API
+        and the MCP server), and 503 while it loads the weather stations and
+        their inventory at startup.
         """
         headers = {"Cache-Control": "no-store"}
         if app.state.ready:
             return JSONResponse({"status": "ok"}, headers=headers)
         return JSONResponse({"status": "starting"}, status_code=503, headers=headers)
+
+    openapi.configure_openapi(app)
 
     if mcp_app:
         app.mount(MCP_PATH, mcp_app)

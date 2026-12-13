@@ -12,6 +12,7 @@ def test_find_stations(client):
     assert body["data"][0] == {
         "id": "03772",
         "name": "London Heathrow Airport",
+        "names": {},
         "country": "GB",
         "region": "ENG",
         "latitude": 51.4833,
@@ -67,7 +68,6 @@ def test_find_stations_pagination_and_fields(client):
         "id": "10637",
         "name": "Frankfurt Airport",
         "names": {
-            "en": "Frankfurt Airport",
             "de": "Frankfurt Flughafen",
             "es": "Aeropuerto de Fráncfort",
         },
@@ -105,7 +105,10 @@ def test_get_station(client):
     assert response.status_code == 200
     assert body["meta"] == {}
     assert body["data"]["name"] == "Frankfurt Airport"
-    assert "names" not in body["data"]
+    assert body["data"]["names"] == {
+        "de": "Frankfurt Flughafen",
+        "es": "Aeropuerto de Fráncfort",
+    }
     assert "distance" not in body["data"]
     assert body["data"]["identifiers"]["wmo"] == "10637"
 
@@ -116,7 +119,6 @@ def test_get_station_fields(client):
     assert body["data"] == {
         "id": "10637",
         "names": {
-            "en": "Frankfurt Airport",
             "de": "Frankfurt Flughafen",
             "es": "Aeropuerto de Fráncfort",
         },

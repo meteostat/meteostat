@@ -2,8 +2,8 @@
 Offline data sources for tests
 
 The station source is the default implementation, reading the offline test
-data instead of the library's Parquet files. Time series and observations
-come from fakes with the same behavior as the library-based sources.
+data instead of the library's Parquet files. Time series come from
+fakes with the same behavior as the library-based sources.
 """
 
 from datetime import datetime, timezone
@@ -48,6 +48,19 @@ def _within(df: pd.DataFrame, request: TimeSeriesRequest) -> pd.DataFrame:
     if end is not None:
         mask &= df.index <= end
     return df[mask.to_numpy()]
+
+
+def _average(frames: list[pd.DataFrame]) -> pd.DataFrame:
+    """
+    Average of several stations' data, with the first source of each value
+    (instead of interpolation)
+    """
+    combined = pd.concat(frames)
+    values = [c for c in combined.columns if not c.endswith("_source")]
+    df = combined[values].groupby(level=0).mean().round(1)
+    sources = combined[[f"{v}_source" for v in values]].groupby(level=0).first()
+    df = pd.concat([df, sources], axis=1)
+    return df[[c for v in values for c in (v, f"{v}_source")]]
 
 
 def _normals(df: pd.DataFrame, period: tuple[int, int]) -> pd.DataFrame:
@@ -105,55 +118,24 @@ class FakeTimeSeriesSource:
         Average of the stations' data (instead of interpolation)
         """
         self.requests.append((point, request))
-        results = [self._fetch(s, request) for s in point.stations]
-        frames = [r.df for r in results if r.df is not None]
-        if not frames:
-            return TimeSeriesData(df=None, completeness=0)
-        combined = pd.concat(frames)
-        values = [c for c in combined.columns if not c.endswith("_source")]
-        df = combined[values].groupby(level=0).mean().round(1)
-        sources = combined[[f"{v}_source" for v in values]].groupby(level=0).first()
-        df = pd.concat([df, sources], axis=1)
-        df = df[[c for v in values for c in (v, f"{v}_source")]]
-        completeness = results[0].completeness if results else None
-        return TimeSeriesData(df=df, completeness=completeness)
-
-
-class FakeObservationSource:
-    """
-    Observations set by tests, per station
-    """
-
-    def __init__(self) -> None:
-        self.data: dict[str, pd.DataFrame] = {}
-        self.requests: list[tuple[str, datetime, datetime]] = []
-
-    def add(self, station_id: str, rows: dict[datetime, dict]) -> None:
-        """
-        Add hourly observations: {time: {"temp": (value, source), ...}}
-        """
-        records = {}
-        for time, values in rows.items():
-            record = {}
-            for parameter, (value, source) in values.items():
-                record[parameter] = value
-                record[f"{parameter}_source"] = source
-            records[pd.Timestamp(time).tz_convert("UTC")] = record
-        df = pd.DataFrame.from_dict(records, orient="index").sort_index()
-        df.index.name = "time"
-        self.data[station_id] = df
-
-    def hourly(
-        self, station_id: str, start: datetime, end: datetime, parameters: list[str]
-    ) -> pd.DataFrame | None:
-        self.requests.append((station_id, start, end))
-        df = self.data.get(station_id)
-        if df is None:
-            return None
-        df = df[(df.index >= start) & (df.index <= end)]
-        columns = [c for p in parameters if p in df.columns for c in (p, f"{p}_source")]
-        df = df[columns].dropna(how="all")
-        return df if not df.empty else None
+        used: dict[str, TimeSeriesData] = {}
+        for station in point.stations:
+            if len(used) >= point.limit:
+                break
+            result = self._fetch(station, request)
+            if result.df is not None:
+                used[station] = result
+        if not used:
+            normals = request.granularity == "normals"
+            return TimeSeriesData(
+                df=None, completeness=0 if normals else None, stations=[]
+            )
+        first = next(iter(used.values()))
+        return TimeSeriesData(
+            df=_average([r.df for r in used.values() if r.df is not None]),
+            completeness=first.completeness,
+            stations=list(used),
+        )
 
 
 def utc(*args: int) -> datetime:
