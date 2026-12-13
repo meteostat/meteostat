@@ -33,6 +33,9 @@ logger = logging.getLogger("meteostat_api")
 
 EARTH_RADIUS = 6371000  # Mean earth radius in meters
 
+# Wait after a failed reload before trying again (seconds)
+RELOAD_RETRY_DELAY = 300
+
 
 def configure_user_agent(version: str) -> None:
     """
@@ -206,7 +209,9 @@ class LibraryStationSource:
     Keeps both DataFrames in memory and reloads them in the background when
     the library's TTLs (``MS_STATIONS_PARQUET_TTL``,
     ``MS_INVENTORY_PARQUET_TTL``) expire, serving the previous data until
-    then.
+    then. After a failed reload, it waits ``retry_delay`` seconds before
+    trying again. The first load of each DataFrame runs once: concurrent
+    callers wait for it.
     """
 
     def __init__(
@@ -216,17 +221,25 @@ class LibraryStationSource:
         stations_ttl: int | None = None,
         inventory_ttl: int | None = None,
         clock: Callable[[], float] = time.monotonic,
+        retry_delay: float = RELOAD_RETRY_DELAY,
     ) -> None:
         self._load_stations = stations or ms.stations
         self._load_inventory = inventory or (lambda: ms.inventory().df)
         self._stations_ttl = stations_ttl
         self._inventory_ttl = inventory_ttl
         self._clock = clock
+        self._retry_delay = retry_delay
         self._lock = threading.Lock()
+        # Serialize the first load of each DataFrame
+        self._first_load = {
+            "stations": threading.Lock(),
+            "inventory": threading.Lock(),
+        }
         self._index: _StationIndex | None = None
         self._inventory: pd.DataFrame | None = None
         self._loaded_at: dict[str, float] = {}
         self._reloading: set[str] = set()
+        self._failed_at: dict[str, float] = {}
 
     def _ttl(self, name: str) -> int:
         if name == "stations":
@@ -248,13 +261,26 @@ class LibraryStationSource:
                 self._inventory = df
         with self._lock:
             self._loaded_at[name] = self._clock()
+            self._failed_at.pop(name, None)
+
+    def _read_once(self, name: str) -> None:
+        """
+        Load data unless it's loaded, waiting for a load in progress
+        """
+        with self._first_load[name]:
+            if name not in self._loaded_at:
+                self._read(name)
 
     def _reload(self, name: str) -> None:
         try:
             self._read(name)
             logger.info("Reloaded %s", name)
         except Exception:
-            logger.exception("Failed to reload %s", name)
+            logger.exception(
+                "Failed to reload %s, retrying in %s s", name, self._retry_delay
+            )
+            with self._lock:
+                self._failed_at[name] = self._clock()
         finally:
             with self._lock:
                 self._reloading.discard(name)
@@ -265,12 +291,16 @@ class LibraryStationSource:
         """
         loaded = self._loaded_at.get(name)
         if loaded is None:
-            self._read(name)
+            self._read_once(name)
             return
-        if self._clock() - loaded <= self._ttl(name):
+        now = self._clock()
+        if now - loaded <= self._ttl(name):
             return
         with self._lock:
             if name in self._reloading:
+                return
+            failed = self._failed_at.get(name)
+            if failed is not None and now - failed < self._retry_delay:
                 return
             self._reloading.add(name)
         threading.Thread(target=self._reload, args=(name,), daemon=True).start()
@@ -279,8 +309,8 @@ class LibraryStationSource:
         """
         Load stations and inventory (at startup)
         """
-        self._read("stations")
-        self._read("inventory")
+        self._read_once("stations")
+        self._read_once("inventory")
 
     @property
     def _stations(self) -> _StationIndex:

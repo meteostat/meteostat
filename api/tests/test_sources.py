@@ -1,3 +1,5 @@
+import threading
+import time
 from datetime import date
 
 import pandas as pd
@@ -148,13 +150,75 @@ def test_reloads_when_expired():
 
     now[0] = 61.0
     assert source.get("10637") is not None
-    for _ in range(100):
-        if len(loads) == 2:
-            break
-        import time
-
-        time.sleep(0.01)
+    _wait_for(lambda: len(loads) == 2)
     assert loads == [0.0, 61.0]
+
+
+def _wait_for(condition) -> None:
+    deadline = time.monotonic() + 5
+    while not condition():
+        assert time.monotonic() < deadline, "timed out"
+        time.sleep(0.01)
+
+
+def test_first_use_waits_for_startup_load():
+    started, release = threading.Event(), threading.Event()
+    loads = []
+
+    def load():
+        loads.append(1)
+        started.set()
+        release.wait(5)
+        return data.stations()
+
+    source = LibraryStationSource(stations=load, inventory=data.inventory)
+    startup = threading.Thread(target=source.load)
+    startup.start()
+    started.wait(5)
+
+    results = []
+    request = threading.Thread(target=lambda: results.append(source.get("10637")))
+    request.start()
+    release.set()
+    startup.join(5)
+    request.join(5)
+
+    assert len(loads) == 1
+    assert results[0] is not None
+
+
+def test_waits_after_failed_reload():
+    now = [0.0]
+    loads = []
+
+    def load():
+        loads.append(now[0])
+        if len(loads) > 1:
+            raise RuntimeError("network error")
+        return data.stations()
+
+    source = LibraryStationSource(
+        stations=load,
+        inventory=data.inventory,
+        stations_ttl=60,
+        clock=lambda: now[0],
+        retry_delay=300,
+    )
+    source.load()
+
+    now[0] = 61.0
+    source.get("10637")
+    _wait_for(lambda: len(loads) == 2 and not source._reloading)
+
+    # Requests keep getting the previous data without retrying the reload
+    now[0] = 100.0
+    assert source.get("10637") is not None
+    time.sleep(0.05)
+    assert loads == [0.0, 61.0]
+
+    now[0] = 362.0
+    source.get("10637")
+    _wait_for(lambda: len(loads) == 3)
 
 
 def test_normalize():
