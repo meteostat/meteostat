@@ -24,7 +24,7 @@ export const MAP_MODES: MapModeDefinition[] = [
   { id: 'observations', icon: 'tower-broadcast', available: true, beta: true },
   { id: 'hourly', icon: 'clock', available: true, beta: true },
   { id: 'daily', icon: 'calendar-day', available: true, beta: true },
-  { id: 'monthly', icon: 'calendar-days', available: false }
+  { id: 'monthly', icon: 'calendar-days', available: true, beta: true }
 ];
 
 /** Parameter columns of observations.parquet the map reads */
@@ -58,8 +58,11 @@ export const DAILY_COLUMNS = [
   'tsun'
 ] as const;
 
+/** Parameter columns of the monthly bulk file the map reads */
+export const MONTHLY_COLUMNS = ['temp', 'tmin', 'tmax', 'txmn', 'txmx', 'prcp', 'pres', 'tsun'] as const;
+
 /** Columns of any data set the map reads */
-export type MapColumn = ObservationColumn | (typeof DAILY_COLUMNS)[number];
+export type MapColumn = ObservationColumn | (typeof DAILY_COLUMNS)[number] | (typeof MONTHLY_COLUMNS)[number];
 
 export type UnitSystem = 'metric' | 'imperial';
 
@@ -124,7 +127,7 @@ export const MAP_PARAMETERS: MapParameter[] = [
   {
     id: 'tmin',
     icon: 'temperature-low',
-    modes: ['daily'],
+    modes: ['daily', 'monthly'],
     min: -30,
     max: 40,
     colors: tempScale,
@@ -136,7 +139,33 @@ export const MAP_PARAMETERS: MapParameter[] = [
   {
     id: 'tmax',
     icon: 'temperature-high',
-    modes: ['daily'],
+    modes: ['daily', 'monthly'],
+    min: -30,
+    max: 40,
+    colors: tempScale,
+    ticks: [-30, -15, 0, 15, 30],
+    unit: { metric: '°C', imperial: '°F' },
+    imperial: (v) => (v * 9) / 5 + 32,
+    digits: { metric: 0, imperial: 0 }
+  },
+  {
+    // Lowest temperature of the month
+    id: 'txmn',
+    icon: 'temperature-arrow-down',
+    modes: ['monthly'],
+    min: -30,
+    max: 40,
+    colors: tempScale,
+    ticks: [-30, -15, 0, 15, 30],
+    unit: { metric: '°C', imperial: '°F' },
+    imperial: (v) => (v * 9) / 5 + 32,
+    digits: { metric: 0, imperial: 0 }
+  },
+  {
+    // Highest temperature of the month
+    id: 'txmx',
+    icon: 'temperature-arrow-up',
+    modes: ['monthly'],
     min: -30,
     max: 40,
     colors: tempScale,
@@ -170,7 +199,8 @@ export const MAP_PARAMETERS: MapParameter[] = [
     digits: { metric: 1, imperial: 2 },
     // Daily and monthly totals are much larger than hourly ones
     scales: {
-      daily: { min: 0, max: 40, ticks: [0, 10, 20, 30, 40] }
+      daily: { min: 0, max: 40, ticks: [0, 10, 20, 30, 40] },
+      monthly: { min: 0, max: 200, ticks: [0, 50, 100, 150, 200], digits: { metric: 0, imperial: 1 } }
     }
   },
   {
@@ -189,7 +219,7 @@ export const MAP_PARAMETERS: MapParameter[] = [
   {
     id: 'wspd',
     icon: 'wind',
-    modes: ['observations', 'hourly', 'daily', 'monthly'],
+    modes: ['observations', 'hourly', 'daily'],
     min: 0,
     max: 80,
     colors: wspdScale,
@@ -202,7 +232,7 @@ export const MAP_PARAMETERS: MapParameter[] = [
   {
     id: 'wpgt',
     icon: 'wind',
-    modes: ['observations', 'hourly', 'daily', 'monthly'],
+    modes: ['observations', 'hourly', 'daily'],
     min: 0,
     max: 120,
     colors: wspdScale,
@@ -235,10 +265,10 @@ export const MAP_PARAMETERS: MapParameter[] = [
     digits: { metric: 0, imperial: 0 }
   },
   {
-    // Minutes of sunshine per hour (observations, hourly data) or day (daily data)
+    // Minutes of sunshine per hour (observations, hourly data), day (daily data) or month (monthly data)
     id: 'tsun',
     icon: 'sun',
-    modes: ['observations', 'hourly', 'daily'],
+    modes: ['observations', 'hourly', 'daily', 'monthly'],
     min: 0,
     max: 60,
     colors: sunScale,
@@ -254,6 +284,15 @@ export const MAP_PARAMETERS: MapParameter[] = [
         ticks: [0, 180, 360, 540, 720],
         unit: both('h'),
         digits: { metric: 1, imperial: 1 },
+        display: (minutes) => minutes / 60
+      },
+      // Monthly sums: shown in hours, the scale spans 0–400 h
+      monthly: {
+        min: 0,
+        max: 24000,
+        ticks: [0, 6000, 12000, 18000, 24000],
+        unit: both('h'),
+        digits: { metric: 0, imperial: 0 },
         display: (minutes) => minutes / 60
       }
     }

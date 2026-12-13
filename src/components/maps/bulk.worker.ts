@@ -1,10 +1,10 @@
 /**
- * Web Worker: reads a time range of the hourly or daily bulk files (range requests for the
- * range's row groups: one per UTC day or date) and stations.parquet, and posts the series per
- * station and parameter.
+ * Web Worker: reads a time range of the hourly, daily or monthly bulk files (range requests for
+ * the range's row groups: one per UTC day, date or year) and stations.parquet, and posts the
+ * series per station and parameter.
  *
  * Unlike observations.worker.ts, it stays alive while the map is open: it keeps the file
- * metadata (~1 MB per year) and the stations, so switching days or months only fetches their data.
+ * metadata (~1 MB per year) and the stations, so switching days, months or years only fetches their data.
  *
  * Message in:  { id: number, dataset: BulkDataset, from: number, to: number, locale: string }
  * Message out: { id: number, ok: true, data: ObservationData } | { id: number, ok: false, error: string }
@@ -17,10 +17,11 @@ import {
   type FileMetaData
 } from 'hyparquet';
 import { compressors } from 'hyparquet-compressors';
-import { DAILY_COLUMNS, OBSERVATION_COLUMNS, type MapColumn } from './parameters';
+import { DAILY_COLUMNS, MONTHLY_COLUMNS, OBSERVATION_COLUMNS, type MapColumn } from './parameters';
 import { buildObservations, transferables, type ObservationRow, type StationRow } from './observations';
 import { HOURLY_FIRST_YEAR, hourlyUrl, rowRange, yearsOf, type RowGroupInfo } from './hourly';
 import { DAILY_FIRST_YEAR, DAY, dailyUrl } from './daily';
+import { MONTHLY_FIRST_YEAR, monthlyUrl, nextMonth } from './monthly';
 import type { BulkDataset } from './loadBulk';
 
 interface DatasetDefinition {
@@ -29,14 +30,54 @@ interface DatasetDefinition {
   /** Time column (row groups are split by it) */
   time: string;
   columns: readonly MapColumn[];
-  /** Period a row covers: it's complete (not a forecast) once it has passed */
-  duration: number;
+  /** End of the period a row covers: it's complete (not a forecast) once that has passed */
+  end: (time: number) => number;
+  /** Time unit of the series (see buildObservations) */
+  unit: number;
+  /**
+   * Longest time range a row group may cover: files not yet organized by time (e.g. one row
+   * group per station) would have to be read whole, so they fail instead
+   */
+  maxSpan?: number;
 }
 
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+
 const DATASETS: Record<BulkDataset, DatasetDefinition> = {
-  hourly: { url: hourlyUrl, firstYear: HOURLY_FIRST_YEAR, time: 'time', columns: OBSERVATION_COLUMNS, duration: 0 },
-  daily: { url: dailyUrl, firstYear: DAILY_FIRST_YEAR, time: 'date', columns: DAILY_COLUMNS, duration: DAY }
+  hourly: {
+    url: hourlyUrl,
+    firstYear: HOURLY_FIRST_YEAR,
+    time: 'time',
+    columns: OBSERVATION_COLUMNS,
+    end: (time) => time,
+    unit: MINUTE
+  },
+  daily: {
+    url: dailyUrl,
+    firstYear: DAILY_FIRST_YEAR,
+    time: 'date',
+    columns: DAILY_COLUMNS,
+    end: (time) => time + DAY,
+    unit: MINUTE
+  },
+  // A single file with one row group per year: a year of months exceeds 45 days of minutes
+  monthly: {
+    url: monthlyUrl,
+    firstYear: MONTHLY_FIRST_YEAR,
+    time: 'date',
+    columns: MONTHLY_COLUMNS,
+    end: nextMonth,
+    unit: HOUR,
+    maxSpan: 366 * DAY
+  }
 };
+
+/**
+ * Files organized by time have small metadata (~1 MB for a year of daily row groups). Larger
+ * metadata means many more row groups, e.g. one per station: don't download it.
+ */
+const MAX_METADATA = 8 * 1024 * 1024;
 
 const STATIONS_URL = 'https://data.meteostat.net/stations.parquet';
 
@@ -80,7 +121,7 @@ let stations: Promise<StationRow[]> | null = null;
 const toMs = (value: unknown): number | null =>
   value instanceof Date ? value.getTime() : typeof value === 'bigint' ? Number(value) : null;
 
-async function openFile(url: string, timeColumn: string): Promise<BulkFile> {
+async function openFile(url: string, timeColumn: string, maxSpan = Infinity): Promise<BulkFile> {
   // Size and date from the first byte (Content-Range is exposed via CORS): no separate HEAD request
   const probe = await rangeFetch(url, { headers: { Range: 'bytes=0-0' }, signal: AbortSignal.timeout(30_000) });
   await probe.body?.cancel();
@@ -88,6 +129,11 @@ async function openFile(url: string, timeColumn: string): Promise<BulkFile> {
   if (!Number.isInteger(byteLength) || byteLength <= 0) throw new Error(`${url}: unknown file size`);
   const modified = Date.parse(probe.headers.get('last-modified') ?? '');
   const file = await asyncBufferFromUrl({ url, byteLength, fetch: rangeFetch });
+  // Footer: metadata length (little-endian), then "PAR1"
+  const footer = new DataView(await file.slice(byteLength - 8, byteLength));
+  const metadataLength = footer.getUint32(0, true);
+  if (metadataLength > MAX_METADATA)
+    throw new Error(`${url}: not organized by time (${metadataLength} bytes of metadata)`);
   const metadata = await parquetMetadataAsync(file);
   // Time range per row group (one per day). Without it, every row group would have to be read
   // (the whole year): fail instead.
@@ -98,6 +144,7 @@ async function openFile(url: string, timeColumn: string): Promise<BulkFile> {
     const max = toMs(statistics?.max_value);
     if (!column) throw new Error(`${url}: no ${timeColumn} column`);
     if (min === null || max === null) throw new Error(`${url}: no time range in row group ${index}`);
+    if (max - min > maxSpan) throw new Error(`${url}: not organized by time (row group ${index} spans too long)`);
     return { rows: Number(group.num_rows), min, max };
   });
   return {
@@ -110,13 +157,13 @@ async function openFile(url: string, timeColumn: string): Promise<BulkFile> {
   };
 }
 
-async function getFile(url: string, timeColumn: string, fresh: boolean): Promise<BulkFile> {
+async function getFile(url: string, timeColumn: string, fresh: boolean, maxSpan?: number): Promise<BulkFile> {
   const cached = files.get(url);
   if (cached && !fresh) {
     const file = await cached.catch(() => null);
     if (file && Date.now() - file.loaded < METADATA_TTL) return file;
   }
-  const opened = openFile(url, timeColumn);
+  const opened = openFile(url, timeColumn, maxSpan);
   files.set(url, opened);
   opened.catch(() => files.delete(url));
   return opened;
@@ -146,7 +193,7 @@ async function readRows(
 ): Promise<ObservationRow[]> {
   let file: BulkFile;
   try {
-    file = await getFile(dataset.url(year), dataset.time, fresh);
+    file = await getFile(dataset.url(year), dataset.time, fresh, dataset.maxSpan);
   } catch (error) {
     // No file yet: a new year (a local day can reach into the next UTC year)
     if ((error as { status?: number }).status === 404) return [];
@@ -173,8 +220,7 @@ async function readRows(
     const ms = toMs(time) ?? (time as number);
     // The map doesn't read the bulk files' *_source columns (only observations show sources):
     // keep the row layout of observations.parquet
-    if (ms >= from && ms < to && ms + dataset.duration <= latest)
-      rows.push([station, ms, null, ...values] as ObservationRow);
+    if (ms >= from && ms < to && dataset.end(ms) <= latest) rows.push([station, ms, null, ...values] as ObservationRow);
   }
   return rows;
 }
@@ -192,7 +238,7 @@ async function load(name: BulkDataset, from: number, to: number, locale: string)
     read(false).catch(() => read(true)),
     getStations()
   ]);
-  return buildObservations(rows, dataset.columns, stationRows, locale);
+  return buildObservations(rows, dataset.columns, stationRows, locale, Infinity, dataset.unit);
 }
 
 type Message = { id: number; dataset: BulkDataset; from: number; to: number; locale: string };

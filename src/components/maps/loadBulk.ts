@@ -2,18 +2,18 @@ import type { ObservationData } from './observations';
 
 type Response = { id: number; ok: boolean; data?: ObservationData; error?: string };
 
-/** Bulk data sets with one row group per day, which the map reads in parts */
-export type BulkDataset = 'hourly' | 'daily';
+/** Bulk data sets with one row group per day (hourly, daily) or year (monthly), which the map reads in parts */
+export type BulkDataset = 'hourly' | 'daily' | 'monthly';
 
 export interface BulkLoader {
-  /** Load the hourly or daily data of [from, to) (ms since epoch) */
+  /** Load the hourly, daily or monthly data of [from, to) (ms since epoch) */
   load(dataset: BulkDataset, from: number, to: number, locale: string): Promise<ObservationData>;
   /** Stop the worker */
   dispose(): void;
 }
 
 /**
- * Load days of hourly or daily data in a Web Worker (browser only). The worker keeps the file
+ * Load days of hourly, daily or monthly data in a Web Worker (browser only). The worker keeps the file
  * metadata between requests, so keep one loader while the map is open and dispose it afterwards.
  */
 export function createBulkLoader(): BulkLoader {

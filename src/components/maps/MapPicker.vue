@@ -50,7 +50,11 @@
       </span>
       <span class="map-picker-text">
         <small>{{ label }}</small>
-        {{ current.label }}
+        <!-- Truncated if the button is narrower: the tooltip shows the whole name -->
+        <span
+          class="map-picker-value"
+          :title="current.label"
+        >{{ current.label }}</span>
       </span>
       <icon :icon="['fas', 'chevron-up']" class="map-picker-chevron" />
     </button>
@@ -209,6 +213,12 @@ export default defineComponent({
   line-height: 1.15;
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  small,
+  .map-picker-value {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
   small {
     color: var(--ms-subtle);

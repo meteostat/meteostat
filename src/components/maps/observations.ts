@@ -40,7 +40,7 @@ export interface MapStation {
  */
 export interface ObservationSeries {
   offsets: Int32Array;
-  /** Minutes since ObservationData.base */
+  /** Time since ObservationData.base, in ObservationData.unit (minutes unless set) */
   minutes: Uint16Array;
   values: Float32Array;
   /**
@@ -56,6 +56,11 @@ export interface ObservationData {
   series: Partial<Record<MapColumn, ObservationSeries>>;
   /** Time of minute 0 of the series (ms since epoch) */
   base: number;
+  /**
+   * Time unit of the series' `minutes` (ms), default one minute. Uint16 spans 45 days of
+   * minutes: a year of monthly data uses hours instead.
+   */
+  unit?: number;
   /** Oldest and newest observation time (ms since epoch); null if there are no observations */
   oldest: number | null;
   updated: number | null;
@@ -87,20 +92,24 @@ const isValue = (value: unknown): value is number => typeof value === 'number' &
  * @param stationRows Weather station metadata
  * @param locale      Language of the station names
  * @param latest      Ignore observations after this time (ms since epoch), e.g. when the file was generated
+ * @param unit        Time unit of the series (ms): all times must be multiples of it; the series
+ *                    cover 0xfffe units before the newest time
  */
 export function buildObservations(
   allRows: ObservationRow[],
   columns: readonly MapColumn[],
   stationRows: StationRow[],
   locale = 'en',
-  latest = Infinity
+  latest = Infinity,
+  unit = MINUTE
 ): ObservationData {
   // A single row with a wrong (future) time would move "now" and hide all other observations
   const rows = Number.isFinite(latest) ? allRows.filter((row) => toMs(row[1]) <= latest) : allRows;
   let updated = -Infinity;
   for (const row of rows) updated = Math.max(updated, toMs(row[1]));
-  // Minutes are stored as Uint16: keep the window within 45 days (the file covers a few days)
-  const base = Number.isFinite(updated) ? Math.floor((updated - 0xfffe * MINUTE) / MINUTE) * MINUTE : 0;
+  // Times are stored as Uint16: keep the window within 0xfffe units, e.g. 45 days of minutes
+  // (observations.parquet covers a few days)
+  const base = Number.isFinite(updated) ? Math.floor((updated - 0xfffe * unit) / unit) * unit : 0;
 
   // Stations that have coordinates and at least one observation
   const reporting = new Set(rows.map((row) => row[0]));
@@ -160,7 +169,7 @@ export function buildObservations(
       const value = row[c + 3];
       if (!isValue(value)) continue;
       const position = next[station]++;
-      minutes[position] = Math.round((time - base) / MINUTE);
+      minutes[position] = Math.round((time - base) / unit);
       values[position] = value;
       if (ids && row[2]) ids[position] = sourceIds.get(row[2]) ?? 0;
     }
@@ -171,6 +180,7 @@ export function buildObservations(
     stations,
     series,
     base,
+    ...(unit === MINUTE ? {} : { unit }),
     oldest: Number.isFinite(oldest) ? oldest : null,
     updated: Number.isFinite(updated) ? updated : null,
     sources
@@ -179,13 +189,14 @@ export function buildObservations(
 
 /** Position of the latest entry of a station at or before `time`, if it's at most `maxAge` old */
 function entryAt(
-  data: Pick<ObservationData, 'base'>,
+  data: Pick<ObservationData, 'base' | 'unit'>,
   series: ObservationSeries,
   station: number,
   time: number,
   maxAge: number
 ): number | undefined {
-  const target = (time - data.base) / MINUTE;
+  const unit = data.unit ?? MINUTE;
+  const target = (time - data.base) / unit;
   let low = series.offsets[station];
   let high = series.offsets[station + 1] - 1;
   if (high < low || series.minutes[low] > target) return undefined;
@@ -195,7 +206,7 @@ function entryAt(
     if (series.minutes[middle] <= target) low = middle;
     else high = middle - 1;
   }
-  return time - (data.base + series.minutes[low] * MINUTE) > maxAge ? undefined : low;
+  return time - (data.base + series.minutes[low] * unit) > maxAge ? undefined : low;
 }
 
 /**
@@ -203,7 +214,7 @@ function entryAt(
  * (hourly data: 0, only values of exactly that hour)
  */
 export function valueAt(
-  data: Pick<ObservationData, 'base'>,
+  data: Pick<ObservationData, 'base' | 'unit'>,
   series: ObservationSeries | undefined,
   station: number,
   time: number,
@@ -212,12 +223,12 @@ export function valueAt(
   const entry = series && entryAt(data, series, station, time, maxAge);
   if (entry === undefined) return undefined;
   // Float32 → the value as reported (e.g. 1013.2, not 1013.2000122)
-  return [Number(series!.values[entry].toPrecision(6)), data.base + series!.minutes[entry] * MINUTE];
+  return [Number(series!.values[entry].toPrecision(6)), data.base + series!.minutes[entry] * (data.unit ?? MINUTE)];
 }
 
 /** Source of the value `valueAt()` returns, if known */
 export function sourceAt(
-  data: Pick<ObservationData, 'base' | 'sources'>,
+  data: Pick<ObservationData, 'base' | 'unit' | 'sources'>,
   series: ObservationSeries | undefined,
   station: number,
   time: number,

@@ -196,6 +196,11 @@ export default defineComponent({
       type: String,
       required: true
     },
+    /** Move the focus to the panel when it opens */
+    autofocus: {
+      type: Boolean,
+      default: true
+    },
     /** Render in place instead of in <body> (the map is fullscreen) */
     inline: {
       type: Boolean,
@@ -293,7 +298,7 @@ export default defineComponent({
   },
 
   mounted() {
-    (this.$refs.panel as HTMLElement).focus({ preventScroll: true });
+    if (this.autofocus) (this.$refs.panel as HTMLElement).focus({ preventScroll: true });
   },
 
   methods: {

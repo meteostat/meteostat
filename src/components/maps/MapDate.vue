@@ -14,16 +14,13 @@
     >
       <icon :icon="['fas', 'chevron-left']" />
     </button>
-    <!-- Same calendar as the dashboards (v-calendar), above the button (compact: right-aligned to it, as it's on the right of the screen) -->
-    <DatePicker
-      :model-value="selectedDate"
-      :min-date="minDate"
-      :max-date="maxDate"
-      :locale="locale"
-      :attributes="attributes"
-      :popover="{ visibility: 'click', placement: compact ? 'top-end' : 'top-start' }"
-      color="blue"
-      class="map-date-calendar"
+    <!--
+      Same calendar as the dashboards (v-calendar), above the button (compact: right-aligned to
+      it, as it's on the right of the screen). Months: a month picker that opens the same way.
+    -->
+    <component
+      :is="unit === 'month' ? 'MapMonthPicker' : 'DatePicker'"
+      v-bind="pickerProps"
       @update:model-value="onPick"
     >
       <template #default="{ togglePopover }">
@@ -50,7 +47,7 @@
           <span class="map-date-short">{{ displayShort }}</span>
         </button>
       </template>
-    </DatePicker>
+    </component>
     <button
       v-if="!compact"
       type="button"
@@ -68,21 +65,29 @@
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue';
 import { formatDate, parseDate, shiftDate } from './hourly';
+import { shiftMonth } from './monthly';
+import MapMonthPicker from './MapMonthPicker.vue';
 
 export interface MapDateLabels {
   date: string;
   previous: string;
   next: string;
+  /** Month picker (unit="month") */
+  previousYear?: string;
+  nextYear?: string;
 }
 
 const toDate = (value: string): Date => new Date(parseDate(value) ?? Date.now());
 
 /**
  * Day selection (v-model: YYYY-MM-DD), styled like the map pickers. `compact`: only a button
- * that opens the calendar, showing `label` (e.g. the selected time), for the timeline on phones
+ * that opens the calendar, showing `label` (e.g. the selected time), for the timeline on phones.
+ * unit="month": month selection (v-model: its first day, YYYY-MM-01) with a month picker.
  */
 export default defineComponent({
   name: 'MapDate',
+
+  components: { MapMonthPicker },
 
   props: {
     modelValue: {
@@ -114,6 +119,11 @@ export default defineComponent({
     label: {
       type: String,
       default: ''
+    },
+    /** Select days or months */
+    unit: {
+      type: String as PropType<'day' | 'month'>,
+      default: 'day'
     }
   },
 
@@ -132,13 +142,33 @@ export default defineComponent({
       return toDate(this.max);
     },
 
+    /** Props of the day calendar (v-calendar) or the month picker */
+    pickerProps(): Record<string, unknown> {
+      const placement = this.compact ? 'top-end' : 'top-start';
+      const common = { modelValue: this.selectedDate, minDate: this.minDate, maxDate: this.maxDate, locale: this.locale };
+      if (this.unit === 'month') {
+        const labels = { previousYear: this.labels.previousYear ?? '', nextYear: this.labels.nextYear ?? '' };
+        return { ...common, labels, placement };
+      }
+      return {
+        ...common,
+        attributes: this.attributes,
+        popover: { visibility: 'click', placement },
+        color: 'blue',
+        class: 'map-date-calendar'
+      };
+    },
+
     /** Today highlighted, as on the dashboards */
     attributes() {
       return [{ key: 'today', highlight: { color: 'blue', fillMode: 'light' }, dates: new Date() }];
     },
 
-    /** Small screens, e.g. "Dec 5" (with the year if it isn't the current one) */
+    /** Small screens, e.g. "Dec 5" (with the year if it isn't the current one) or "Dec 2026" */
     displayShort(): string {
+      if (this.unit === 'month') {
+        return this.selectedDate.toLocaleDateString(this.locale, { month: 'short', year: 'numeric' });
+      }
       const thisYear = this.selectedDate.getFullYear() === new Date().getFullYear();
       return this.selectedDate.toLocaleDateString(this.locale, {
         day: 'numeric',
@@ -147,8 +177,11 @@ export default defineComponent({
       });
     },
 
-    /** e.g. "Sat, Dec 5, 2026" */
+    /** e.g. "Sat, Dec 5, 2026" or "December 2026" */
     display(): string {
+      if (this.unit === 'month') {
+        return this.selectedDate.toLocaleDateString(this.locale, { month: 'long', year: 'numeric' });
+      }
       return this.selectedDate.toLocaleDateString(this.locale, {
         weekday: 'short',
         day: 'numeric',
@@ -165,12 +198,14 @@ export default defineComponent({
       this.$emit('update:modelValue', value);
     },
 
-    step(days: number) {
-      this.select(shiftDate(this.modelValue, days));
+    step(count: number) {
+      this.select(this.unit === 'month' ? shiftMonth(this.modelValue, count) : shiftDate(this.modelValue, count));
     },
 
     onPick(date: Date | null) {
-      if (date) this.select(formatDate(date.getTime()));
+      if (!date) return;
+      const value = formatDate(date.getTime());
+      this.select(this.unit === 'month' ? `${value.slice(0, 7)}-01` : value);
     }
   }
 });

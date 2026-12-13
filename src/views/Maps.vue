@@ -7,6 +7,7 @@
     <div
       ref="stage"
       class="maps-stage"
+      :style="{ '--list-inset': `${listInset}px` }"
     >
       <StationMap
         ref="map"
@@ -58,7 +59,7 @@
           :aria-label="t('list.open')"
           :aria-expanded="listOpen"
           :aria-controls="listOpen ? 'maps-station-list' : undefined"
-          @click="toggleList()"
+          @click="toggleList(true)"
         >
           <icon :icon="['fas', 'list']" />
         </button>
@@ -91,6 +92,7 @@
         :locale="locale"
         :selected="selected?.id ?? null"
         :labels="listLabels"
+        :autofocus="listFocus"
         :condition-name="(code: number) => t(`conditions.${code}`)"
         @select="selectFromList"
         @hover="hovered = $event?.id ?? null"
@@ -178,7 +180,10 @@
 
       <!-- Parameter, timeline and legend -->
       <div class="maps-controls">
-        <div class="maps-controls-pickers">
+        <div
+          class="maps-controls-pickers"
+          :class="{ 'has-date': mode !== 'observations' }"
+        >
           <MapPicker
             :model-value="mode"
             :options="modeOptions"
@@ -200,6 +205,7 @@
             :max="maxDate"
             :locale="locale"
             :labels="dateLabels"
+            :unit="mode === 'monthly' ? 'month' : 'day'"
             @update:model-value="setDate"
           />
         </div>
@@ -209,7 +215,7 @@
           class="maps-controls-timeline"
           :steps="steps"
           :live="loaded?.mode === 'observations'"
-          :unit="loaded?.mode === 'daily' ? 'day' : 'hour'"
+          :unit="timelineUnit"
           :locale="locale"
           :labels="timelineLabels"
           :has-previous="hasPrevious"
@@ -233,6 +239,7 @@
               :max="maxDate"
               :locale="locale"
               :labels="dateLabels"
+              :unit="mode === 'monthly' ? 'month' : 'day'"
               @update:model-value="setDate"
             />
           </template>
@@ -316,6 +323,14 @@ import {
   monthRange,
   utcDate
 } from '~/components/maps/daily';
+import {
+  firstMonthlyDate,
+  formatMonth,
+  lastMonthlyDate,
+  monthlyDate,
+  monthlySteps,
+  yearRange
+} from '~/components/maps/monthly';
 import providers from '~/data/providers.json';
 import {
   valueAt,
@@ -370,14 +385,14 @@ const LOADING_KEYS: Record<MapMode, string> = {
   observations: 'loadingData',
   hourly: 'loadingHourly',
   daily: 'loadingDaily',
-  monthly: 'loadingData'
+  monthly: 'loadingMonthly'
 };
 
 const NO_DATA_KEYS: Record<MapMode, string> = {
   observations: 'noData',
   hourly: 'noHourlyData',
   daily: 'noDailyData',
-  monthly: 'noData'
+  monthly: 'noMonthlyData'
 };
 
 /** Sections of the info panel and their icons */
@@ -424,7 +439,7 @@ export default defineComponent({
   data() {
     return {
       data: null as ObservationData | null,
-      /** What `data` contains: the mode and, for hourly and daily data, the day or month [from, to) */
+      /** What `data` contains: the mode and, for hourly, daily and monthly data, the day, month or year [from, to) */
       loaded: null as { mode: MapMode; from: number; to: number } | null,
       /** A (non-background) load is in progress */
       loading: false,
@@ -455,6 +470,8 @@ export default defineComponent({
       listOpen: false,
       /** Visible area of the map, without the part the station list covers */
       bounds: null as MapBounds | null,
+      /** Move the focus to the station list when it opens (not when it opens with the page) */
+      listFocus: true,
       /** Width of the map the station list covers (px): 0 while closed */
       listInset: 0,
       /** Station hovered in the list: highlighted on the map */
@@ -500,11 +517,16 @@ export default defineComponent({
      * Selected day and time step from the URL.
      * Hourly data: ?time=YYYY-MM-DDTHHZ (UTC: the same moment in every time zone; the day is its
      * local day), else ?date=YYYY-MM-DD, else yesterday. Daily data: ?date=YYYY-MM-DD, else yesterday.
+     * Monthly data: ?date=YYYY-MM, else the previous month (date: its first day, YYYY-MM-01).
      * time: the step to select (an hour or a date's UTC midnight), null if the URL doesn't name one
      */
     selection(): { date: string; time: number | null } {
       if (this.mode === 'daily') {
         const date = dailyDate(this.$route.query.date);
+        return { date, time: utcDate(date) };
+      }
+      if (this.mode === 'monthly') {
+        const date = monthlyDate(this.$route.query.date);
         return { date, time: utcDate(date) };
       }
       return hourlySelection(this.$route.query);
@@ -514,50 +536,71 @@ export default defineComponent({
       return this.selection.date;
     },
 
-    /** Hour or date from the URL (hourly and daily data only) */
+    /** Hour, date or month from the URL (hourly, daily and monthly data only) */
     urlTime(): number | null {
       return this.mode === 'observations' ? null : this.selection.time;
     },
 
     minDate(): string {
+      if (this.mode === 'monthly') return firstMonthlyDate();
       return this.mode === 'daily' ? firstDailyDate() : firstDate();
     },
 
     maxDate(): string {
+      if (this.mode === 'monthly') return lastMonthlyDate();
       return this.mode === 'daily' ? lastDailyDate() : lastDate();
     },
 
-    /** Time range to load: the local day (hourly data) or the month (daily data) */
+    /** Time range to load: the local day (hourly data), the month (daily data) or the year (monthly data) */
     range(): [number, number] {
       if (this.mode === 'hourly') return dayRange(this.date);
       if (this.mode === 'daily') return monthRange(this.date);
+      if (this.mode === 'monthly') return yearRange(this.date);
       return [0, 0];
     },
 
-    /** What to load: changes reload the data (daily data: another date of the month doesn't) */
+    /**
+     * What to load: changes reload the data (daily data: another date of the month doesn't;
+     * monthly data: another month of the year doesn't)
+     */
     source(): string {
       return this.mode === 'observations' ? this.mode : `${this.mode}:${this.range[0]}`;
     },
 
-    /** The day (hourly data) or month (daily data) before the loaded one is available */
+    /** The day (hourly data), month (daily data) or year (monthly data) before the loaded one is available */
     hasPrevious(): boolean {
       if (this.mode === 'hourly') return this.date > this.minDate;
-      if (this.mode === 'daily') return formatUtcDate(this.range[0]) > this.minDate;
+      if (this.mode === 'daily' || this.mode === 'monthly') return formatUtcDate(this.range[0]) > this.minDate;
       return false;
     },
 
-    /** The day or month after the loaded one is available */
+    /** The day, month or year after the loaded one is available */
     hasNext(): boolean {
       if (this.mode === 'hourly') return this.date < this.maxDate;
-      if (this.mode === 'daily') return formatUtcDate(this.range[1]) <= this.maxDate;
+      if (this.mode === 'daily' || this.mode === 'monthly') return formatUtcDate(this.range[1]) <= this.maxDate;
       return false;
     },
 
     dateLabels(): MapDateLabels {
+      if (this.mode === 'monthly') {
+        return {
+          date: this.t('month'),
+          previous: this.t('previousMonth'),
+          next: this.t('nextMonth'),
+          previousYear: this.t('previousYear'),
+          nextYear: this.t('nextYear')
+        };
+      }
       return { date: this.t('date'), previous: this.t('previousDay'), next: this.t('nextDay') };
     },
 
-    /** Observations are shown for a while; hourly and daily data only at their hour or date */
+    /** Steps of the loaded data: hours, dates or months */
+    timelineUnit(): 'hour' | 'day' | 'month' {
+      if (this.loaded?.mode === 'daily') return 'day';
+      return this.loaded?.mode === 'monthly' ? 'month' : 'hour';
+    },
+
+    /** Observations are shown for a while; hourly, daily and monthly data only at their hour, date or month */
     maxAge(): number {
       return this.loaded?.mode === 'observations' ? MAX_AGE : 0;
     },
@@ -584,15 +627,15 @@ export default defineComponent({
     },
 
     /**
-     * Overlays on the map: not on the daily map (an image shows a moment, not a whole day). The
-     * URL keeps them for the other modes.
+     * Overlays on the map: not on the daily and monthly maps (an image shows a moment, not a
+     * whole day or month). The URL keeps them for the other modes.
      */
     shownOverlays(): OverlayId[] {
-      return this.mode === 'daily' ? [] : this.overlays;
+      return this.mode === 'daily' || this.mode === 'monthly' ? [] : this.overlays;
     },
 
     layerOptions(): MapLayerOption[] {
-      if (this.mode === 'daily') return [];
+      if (this.mode === 'daily' || this.mode === 'monthly') return [];
       return MAP_OVERLAYS.map(({ id, source }) => {
         let note = this.t(`layers.${id}Info`);
         if (this.overlays.includes(id) && id in this.overlayTimes) {
@@ -632,11 +675,15 @@ export default defineComponent({
       return { download: this.t('download.title'), failed: this.t('download.failed') };
     },
 
-    /** File name of a map image: parameter and time (UTC), e.g. meteostat-temp-2026-12-09-1400 */
+    /**
+     * File name of a map image: parameter and time (UTC), e.g. meteostat-temp-2026-12-09-1400
+     * (monthly data: the month, e.g. meteostat-temp-2026-11)
+     */
     downloadName(): string {
       // 2026-12-09T14:00 → 2026-12-09-1400
-      const stamp =
+      let stamp =
         this.time === null ? null : new Date(this.time).toISOString().slice(0, 16).replace('T', '-').replace(':', '');
+      if (this.time !== null && this.loaded?.mode === 'monthly') stamp = formatMonth(this.time);
       return ['meteostat', this.parameter.id, stamp].filter(Boolean).join('-');
     },
 
@@ -646,7 +693,10 @@ export default defineComponent({
       const mode = this.loaded?.mode ?? this.mode;
       const unit = parameter.unit[this.units];
       let when = '';
-      if (time !== null) {
+      if (time !== null && mode === 'monthly') {
+        // Months are UTC months
+        when = new Date(time).toLocaleDateString(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      } else if (time !== null) {
         when =
           mode === 'daily'
             ? // Dates are UTC days
@@ -708,6 +758,7 @@ export default defineComponent({
       if (!data || !loaded) return [];
       if (loaded.mode === 'hourly') return hourlySteps(loaded.from, loaded.to, data.updated);
       if (loaded.mode === 'daily') return dailySteps(loaded.from, loaded.to, data.updated);
+      if (loaded.mode === 'monthly') return monthlySteps(loaded.from, loaded.to, data.updated);
       return timelineSteps(data);
     },
 
@@ -729,7 +780,7 @@ export default defineComponent({
           station,
           value: observed[0],
           time: observed[1],
-          // Not in the daily data
+          // Not in the daily and monthly data
           wdir: parameter.direction ? valueAt(data, data.series.wdir, station.index, time, this.maxAge)?.[0] : undefined
         });
       }
@@ -808,6 +859,10 @@ export default defineComponent({
         labels.time = this.t('date');
         labels.previous = this.t('previousDay');
         labels.next = this.t('nextDay');
+      } else if (this.loaded?.mode === 'monthly') {
+        labels.time = this.t('month');
+        labels.previous = this.t('previousMonth');
+        labels.next = this.t('nextMonth');
       }
       return labels;
     }
@@ -846,15 +901,15 @@ export default defineComponent({
     },
 
     /**
-     * Other hour of the same day or date of the same month in the URL (e.g. the date picker or
-     * back/forward in the browser)
+     * Other hour of the same day, date of the same month or month of the same year in the URL
+     * (e.g. the date picker or back/forward in the browser)
      */
     urlTime(time: number | null) {
       if (time === null || this.loaded?.mode !== this.mode || this.loaded.mode === 'observations') return;
       const index = this.steps.indexOf(time);
       if (index >= 0) this.step = index;
-      // Daily data: a date of the loaded month without data yet → the latest date (also in the URL)
-      else if (this.loaded.mode === 'daily' && this.loaded.from === this.range[0] && this.steps.length) {
+      // Daily / monthly data: a date or month of the loaded range without data yet → the latest one (also in the URL)
+      else if (this.loaded.mode !== 'hourly' && this.loaded.from === this.range[0] && this.steps.length) {
         this.step = this.steps.length - 1;
         this.writeTime();
       }
@@ -863,6 +918,8 @@ export default defineComponent({
 
   mounted() {
     this.load();
+    // Desktop: the list of stations in view is open from the start (phones: it covers the map)
+    if (window.matchMedia('(min-width: 992px)').matches) this.toggleList(false);
     this.refreshTimer = setInterval(() => {
       // Only the observations change every few minutes
       if (document.visibilityState === 'visible' && this.mode === 'observations') this.load(true);
@@ -893,11 +950,13 @@ export default defineComponent({
       });
     },
 
-    toggleList() {
+    /** @param focus Move the focus to the list when it opens */
+    toggleList(focus = true) {
       if (this.listOpen) {
         this.closeList();
         return;
       }
+      this.listFocus = focus;
       this.listOpen = true;
       window.addEventListener('resize', this.measureList);
       this.$nextTick(() => this.measureList());
@@ -941,7 +1000,7 @@ export default defineComponent({
       try {
         let data: ObservationData;
         const range = this.range;
-        if (mode === 'hourly' || mode === 'daily') {
+        if (mode === 'hourly' || mode === 'daily' || mode === 'monthly') {
           if (!this.bulkLoader) {
             const { createBulkLoader } = await import('~/components/maps/loadBulk');
             this.bulkLoader ??= markRaw(createBulkLoader());
@@ -993,8 +1052,8 @@ export default defineComponent({
       if (this.loaded?.mode !== 'observations' && this.urlTime !== null && steps.includes(this.urlTime)) {
         return steps.indexOf(this.urlTime);
       }
-      // Daily data: the URL names the date to show; without data for it yet, the latest one
-      if (this.loaded?.mode === 'daily') return Math.max(0, last);
+      // Daily / monthly data: the URL names the date or month to show; without data for it yet, the latest one
+      if (this.loaded?.mode === 'daily' || this.loaded?.mode === 'monthly') return Math.max(0, last);
       if (time === null) return Math.max(0, last);
       if (this.loaded?.mode === 'observations') {
         // Refreshed observations: the same time, unless the latest observations were selected
@@ -1009,13 +1068,13 @@ export default defineComponent({
     setMode(mode: string) {
       if (mode === this.mode || !MAP_MODES.find((item) => item.id === mode)?.available) return;
       this.edge = null;
-      // Hourly ↔ daily: the same day
+      // Hourly ↔ daily: the same day; monthly data: its month (from monthly data: the 1st of the month)
       const date = this.mode === 'observations' ? this.$route.query.date : this.date;
       const query = {
         ...this.$route.query,
         mode: mode === 'observations' ? undefined : mode,
-        // The day applies to hourly and daily data, the hour only to hourly data
-        date: mode === 'hourly' || mode === 'daily' ? date : undefined,
+        // The day applies to hourly, daily and monthly data, the hour only to hourly data
+        date: mode === 'observations' ? undefined : mode === 'monthly' && typeof date === 'string' ? date.slice(0, 7) : date,
         time: undefined
       };
       this.$router.replace({ query });
@@ -1024,36 +1083,46 @@ export default defineComponent({
     /**
      * Other day. Hourly data: the hour is set once its data is loaded (the same hour of the day,
      * if available). Daily data: the date is selected, after loading its month if needed.
+     * Monthly data: the month (YYYY-MM or a date of it), after loading its year if needed.
      */
     setDate(date: string, edge: 'first' | 'last' | null = null) {
       clearTimeout(this.timeTimer);
       this.edge = edge;
-      this.$router.replace({ query: { ...this.$route.query, date, time: undefined } });
+      const value = this.mode === 'monthly' ? date.slice(0, 7) : date;
+      this.$router.replace({ query: { ...this.$route.query, date: value, time: undefined } });
     },
 
-    /** Timeline before its first step: the last hour of the previous day or date of the previous month */
+    /**
+     * Timeline before its first step: the last hour of the previous day, date of the previous
+     * month or month of the previous year
+     */
     previousRange() {
       if (!this.hasPrevious) return;
-      this.setDate(this.mode === 'daily' ? formatUtcDate(this.range[0] - DAY) : shiftDate(this.date, -1), 'last');
+      if (this.mode === 'monthly') this.setDate(formatMonth(this.range[0] - DAY), 'last');
+      else this.setDate(this.mode === 'daily' ? formatUtcDate(this.range[0] - DAY) : shiftDate(this.date, -1), 'last');
     },
 
-    /** Timeline after its last step (also while playing): the first hour of the next day or date of the next month */
+    /**
+     * Timeline after its last step (also while playing): the first hour of the next day, date of
+     * the next month or month of the next year
+     */
     nextRange() {
       if (!this.hasNext) return;
-      this.setDate(this.mode === 'daily' ? formatUtcDate(this.range[1]) : shiftDate(this.date, 1), 'first');
+      if (this.mode === 'monthly') this.setDate(formatMonth(this.range[1]), 'first');
+      else this.setDate(this.mode === 'daily' ? formatUtcDate(this.range[1]) : shiftDate(this.date, 1), 'first');
     },
 
     /**
      * Selected step → URL. Hourly data: the hour (replaces ?date, which it implies);
-     * daily data: the date.
+     * daily data: the date; monthly data: the month (YYYY-MM).
      */
     writeTime() {
       const { loaded, time } = this;
       // Only for the loaded day or month: not while another one is loading
       if (this.mode === 'observations' || loaded?.mode !== this.mode || time === null || this.loading) return;
       if (loaded.from !== this.range[0]) return;
-      if (loaded.mode === 'daily') {
-        const date = formatUtcDate(time);
+      if (loaded.mode === 'daily' || loaded.mode === 'monthly') {
+        const date = loaded.mode === 'monthly' ? formatMonth(time) : formatUtcDate(time);
         if (this.$route.query.date !== date) this.$router.replace({ query: { ...this.$route.query, date } });
         return;
       }
@@ -1133,6 +1202,11 @@ $navbar-height: 61px;
   right: 10px;
   z-index: 1001;
 
+  // Left of the open station list (phones: the list covers the map, it closes to show it)
+  @include media-breakpoint-up(md) {
+    right: calc(10px + var(--list-inset, 0px));
+  }
+
   @include media-breakpoint-down(md) {
     top: 0.6rem;
     right: 0.6rem;
@@ -1179,8 +1253,16 @@ $navbar-height: 61px;
   right: 0.75rem;
   bottom: 1.6rem;
   left: 0.75rem;
+
+  // Centered in the part of the map the station list leaves free
+  @include media-breakpoint-up(md) {
+    right: calc(0.75rem + var(--list-inset, 0px));
+  }
+
   display: grid;
-  grid-template-columns: 1fr minmax(0, 720px) 1fr;
+  // Timeline centered if there's room, otherwise next to the pickers (never over them, e.g.
+  // while the station list narrows the map)
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, 720px) minmax(0, 1fr);
   align-items: end;
   gap: 0.75rem;
   // The map stays draggable between the controls
@@ -1193,13 +1275,15 @@ $navbar-height: 61px;
   // Picker above the full-width timeline
   @include media-breakpoint-down(lg) {
     grid-template-columns: minmax(0, 1fr);
-    right: 0.6rem;
+    right: calc(0.6rem + var(--list-inset, 0px));
     left: 0.6rem;
     gap: 3.25rem;
   }
 
   // Phones: the pickers and the play button in a row, the legend below
   @include media-breakpoint-down(md) {
+    // The list covers the whole map
+    right: 0.6rem;
     bottom: 1.4rem;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
@@ -1236,6 +1320,15 @@ $navbar-height: 61px;
   // Side by side above the timeline
   :deep(.map-picker-button) {
     width: 100%;
+  }
+
+  // Stacked with the date: the date sets the width, longer names are truncated (width 0 keeps
+  // the pickers out of the column's width, min-width fills it again)
+  @include media-breakpoint-up(lg) {
+    &.has-date > :deep(.map-picker) {
+      width: 0;
+      min-width: 100%;
+    }
   }
 
   @include media-breakpoint-down(lg) {
@@ -1507,6 +1600,13 @@ $navbar-height: 61px;
   margin-top: 0.1rem;
 }
 
+// Zoom control and attribution: left of the open station list
+@include media-breakpoint-up(md) {
+  :deep(.leaflet-right) {
+    right: var(--list-inset, 0px);
+  }
+}
+
 // Above the timeline
 :deep(.leaflet-bottom.leaflet-right) {
   z-index: 1002;
@@ -1528,21 +1628,31 @@ $navbar-height: 61px;
     "betaNotes": {
       "observations": "Beta: still in development",
       "hourly": "Beta: from 2026 on",
-      "daily": "Beta: from 2026 on"
+      "daily": "Beta: from 2026 on",
+      "monthly": "Beta: from 1900 on"
     },
     "date": "Date",
     "previousDay": "Previous day",
     "nextDay": "Next day",
+    "month": "Month",
+    "previousMonth": "Previous month",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "nextMonth": "Next month",
     "loadingHourly": "Loading hourly data…",
     "noHourlyData": "No hourly data for this parameter",
     "loadingDaily": "Loading daily data…",
     "noDailyData": "No daily data for this parameter",
+    "loadingMonthly": "Loading monthly data…",
+    "noMonthlyData": "No monthly data for this parameter",
     "comingSoon": "Coming soon",
     "parameter": "Parameter",
     "params": {
       "temp": "Temperature",
       "tmin": "Minimum Temperature",
       "tmax": "Maximum Temperature",
+      "txmn": "Absolute Minimum Temperature",
+      "txmx": "Absolute Maximum Temperature",
       "rhum": "Humidity",
       "prcp": "Precipitation",
       "snwd": "Snow Depth",
@@ -1636,7 +1746,7 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Datasets",
-          "text": "Live shows the latest observations of the past three days. Hourly and daily show historical data for any day from 2026 on. All datasets are in beta."
+          "text": "Live shows the latest observations of the past three days. Hourly and daily show historical data for any day from 2026 on, monthly for any month from 1900 on. All datasets are in beta."
         },
         "parameters": {
           "heading": "Parameters",
@@ -1644,7 +1754,7 @@ $navbar-height: 61px;
         },
         "timeline": {
           "heading": "Timeline",
-          "text": "Step through the hours or days, or press play to animate them. The arrows continue into the previous or next day or month. Use the date picker to jump to another date."
+          "text": "Step through the hours, days or months, or press play to animate them. The arrows continue into the previous or next day, month or year. Use the date picker to jump to another date."
         },
         "stations": {
           "heading": "Stations",
@@ -1699,21 +1809,31 @@ $navbar-height: 61px;
     "betaNotes": {
       "observations": "Beta: noch in Entwicklung",
       "hourly": "Beta: ab 2026",
-      "daily": "Beta: ab 2026"
+      "daily": "Beta: ab 2026",
+      "monthly": "Beta: ab 1900"
     },
     "date": "Datum",
     "previousDay": "Vorheriger Tag",
     "nextDay": "Nächster Tag",
+    "month": "Monat",
+    "previousMonth": "Vorheriger Monat",
+    "previousYear": "Vorheriges Jahr",
+    "nextYear": "Nächstes Jahr",
+    "nextMonth": "Nächster Monat",
     "loadingHourly": "Stündliche Daten werden geladen…",
     "noHourlyData": "Keine stündlichen Daten für diesen Parameter",
     "loadingDaily": "Tägliche Daten werden geladen…",
     "noDailyData": "Keine täglichen Daten für diesen Parameter",
+    "loadingMonthly": "Monatliche Daten werden geladen…",
+    "noMonthlyData": "Keine monatlichen Daten für diesen Parameter",
     "comingSoon": "Demnächst verfügbar",
     "parameter": "Parameter",
     "params": {
       "temp": "Temperatur",
       "tmin": "Tiefsttemperatur",
       "tmax": "Höchsttemperatur",
+      "txmn": "Absolute Tiefsttemperatur",
+      "txmx": "Absolute Höchsttemperatur",
       "rhum": "Luftfeuchte",
       "prcp": "Niederschlag",
       "snwd": "Schneehöhe",
@@ -1807,7 +1927,7 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Datensätze",
-          "text": "Live zeigt die neuesten Beobachtungen der letzten drei Tage. Stündlich und Täglich zeigen historische Daten für jeden Tag ab 2026. Alle Datensätze sind in der Beta-Phase."
+          "text": "Live zeigt die neuesten Beobachtungen der letzten drei Tage. Stündlich und Täglich zeigen historische Daten für jeden Tag ab 2026, Monatlich für jeden Monat ab 1900. Alle Datensätze sind in der Beta-Phase."
         },
         "parameters": {
           "heading": "Parameter",
@@ -1815,7 +1935,7 @@ $navbar-height: 61px;
         },
         "timeline": {
           "heading": "Zeitleiste",
-          "text": "Gehe Stunde für Stunde oder Tag für Tag durch die Daten oder starte die Animation. Die Pfeile führen in den vorherigen oder nächsten Tag bzw. Monat. Mit der Datumsauswahl springst du zu einem anderen Datum."
+          "text": "Gehe Stunde für Stunde, Tag für Tag oder Monat für Monat durch die Daten oder starte die Animation. Die Pfeile führen in den vorherigen oder nächsten Tag, Monat bzw. das vorherige oder nächste Jahr. Mit der Datumsauswahl springst du zu einem anderen Datum."
         },
         "stations": {
           "heading": "Stationen",
@@ -1870,21 +1990,31 @@ $navbar-height: 61px;
     "betaNotes": {
       "observations": "Beta: ancora in fase di sviluppo",
       "hourly": "Beta: dal 2026",
-      "daily": "Beta: dal 2026"
+      "daily": "Beta: dal 2026",
+      "monthly": "Beta: dal 1900"
     },
     "date": "Data",
     "previousDay": "Giorno precedente",
     "nextDay": "Giorno successivo",
+    "month": "Mese",
+    "previousMonth": "Mese precedente",
+    "previousYear": "Anno precedente",
+    "nextYear": "Anno successivo",
+    "nextMonth": "Mese successivo",
     "loadingHourly": "Caricamento dei dati orari…",
     "noHourlyData": "Nessun dato orario per questo parametro",
     "loadingDaily": "Caricamento dei dati giornalieri…",
     "noDailyData": "Nessun dato giornaliero per questo parametro",
+    "loadingMonthly": "Caricamento dei dati mensili…",
+    "noMonthlyData": "Nessun dato mensile per questo parametro",
     "comingSoon": "Prossimamente",
     "parameter": "Parametro",
     "params": {
       "temp": "Temperatura",
       "tmin": "Temperatura minima",
       "tmax": "Temperatura massima",
+      "txmn": "Temperatura minima assoluta",
+      "txmx": "Temperatura massima assoluta",
       "rhum": "Umidità",
       "prcp": "Precipitazioni",
       "snwd": "Neve al suolo",
@@ -1978,7 +2108,7 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Set di dati",
-          "text": "Live mostra le ultime osservazioni degli ultimi tre giorni. Orario e Giornaliero mostrano dati storici per qualsiasi giorno dal 2026. Tutti i set di dati sono in beta."
+          "text": "Live mostra le ultime osservazioni degli ultimi tre giorni. Orario e Giornaliero mostrano dati storici per qualsiasi giorno dal 2026, Mensile per qualsiasi mese dal 1900. Tutti i set di dati sono in beta."
         },
         "parameters": {
           "heading": "Parametri",
@@ -1986,7 +2116,7 @@ $navbar-height: 61px;
         },
         "timeline": {
           "heading": "Linea temporale",
-          "text": "Scorri ore o giorni, oppure premi play per animarli. Le frecce proseguono nel giorno o mese precedente o successivo. Usa il selettore di data per passare a un’altra data."
+          "text": "Scorri ore, giorni o mesi, oppure premi play per animarli. Le frecce proseguono nel giorno, mese o anno precedente o successivo. Usa il selettore di data per passare a un’altra data."
         },
         "stations": {
           "heading": "Stazioni",
@@ -2041,21 +2171,31 @@ $navbar-height: 61px;
     "betaNotes": {
       "observations": "Beta: todavía en desarrollo",
       "hourly": "Beta: desde 2026",
-      "daily": "Beta: desde 2026"
+      "daily": "Beta: desde 2026",
+      "monthly": "Beta: desde 1900"
     },
     "date": "Fecha",
     "previousDay": "Día anterior",
     "nextDay": "Día siguiente",
+    "month": "Mes",
+    "previousMonth": "Mes anterior",
+    "previousYear": "Año anterior",
+    "nextYear": "Año siguiente",
+    "nextMonth": "Mes siguiente",
     "loadingHourly": "Cargando datos por hora…",
     "noHourlyData": "No hay datos por hora para este parámetro",
     "loadingDaily": "Cargando datos diarios…",
     "noDailyData": "No hay datos diarios para este parámetro",
+    "loadingMonthly": "Cargando datos mensuales…",
+    "noMonthlyData": "No hay datos mensuales para este parámetro",
     "comingSoon": "Próximamente",
     "parameter": "Parámetro",
     "params": {
       "temp": "Temperatura",
       "tmin": "Temperatura mínima",
       "tmax": "Temperatura máxima",
+      "txmn": "Temperatura mínima absoluta",
+      "txmx": "Temperatura máxima absoluta",
       "rhum": "Humedad",
       "prcp": "Precipitación",
       "snwd": "Espesor de nieve",
@@ -2149,7 +2289,7 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Conjuntos de datos",
-          "text": "En vivo muestra las últimas observaciones de los tres últimos días. Por hora y Diario muestran datos históricos de cualquier día desde 2026. Todos los conjuntos de datos están en beta."
+          "text": "En vivo muestra las últimas observaciones de los tres últimos días. Por hora y Diario muestran datos históricos de cualquier día desde 2026, Mensual de cualquier mes desde 1900. Todos los conjuntos de datos están en beta."
         },
         "parameters": {
           "heading": "Parámetros",
@@ -2157,7 +2297,7 @@ $navbar-height: 61px;
         },
         "timeline": {
           "heading": "Línea de tiempo",
-          "text": "Recorre las horas o los días, o pulsa reproducir para animarlos. Las flechas continúan en el día o mes anterior o siguiente. Usa el selector de fecha para ir a otra fecha."
+          "text": "Recorre las horas, los días o los meses, o pulsa reproducir para animarlos. Las flechas continúan en el día, mes o año anterior o siguiente. Usa el selector de fecha para ir a otra fecha."
         },
         "stations": {
           "heading": "Estaciones",
@@ -2212,21 +2352,31 @@ $navbar-height: 61px;
     "betaNotes": {
       "observations": "Bèta: nog in ontwikkeling",
       "hourly": "Bèta: vanaf 2026",
-      "daily": "Bèta: vanaf 2026"
+      "daily": "Bèta: vanaf 2026",
+      "monthly": "Bèta: vanaf 1900"
     },
     "date": "Datum",
     "previousDay": "Vorige dag",
     "nextDay": "Volgende dag",
+    "month": "Maand",
+    "previousMonth": "Vorige maand",
+    "previousYear": "Vorig jaar",
+    "nextYear": "Volgend jaar",
+    "nextMonth": "Volgende maand",
     "loadingHourly": "Uurgegevens laden…",
     "noHourlyData": "Geen uurgegevens voor deze parameter",
     "loadingDaily": "Daggegevens laden…",
     "noDailyData": "Geen daggegevens voor deze parameter",
+    "loadingMonthly": "Maandgegevens laden…",
+    "noMonthlyData": "Geen maandgegevens voor deze parameter",
     "comingSoon": "Binnenkort beschikbaar",
     "parameter": "Parameter",
     "params": {
       "temp": "Temperatuur",
       "tmin": "Minimumtemperatuur",
       "tmax": "Maximumtemperatuur",
+      "txmn": "Absolute minimumtemperatuur",
+      "txmx": "Absolute maximumtemperatuur",
       "rhum": "Luchtvochtigheid",
       "prcp": "Neerslag",
       "snwd": "Sneeuwhoogte",
@@ -2320,7 +2470,7 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Datasets",
-          "text": "Live toont de nieuwste waarnemingen van de afgelopen drie dagen. Per uur en Dagelijks tonen historische gegevens voor elke dag vanaf 2026. Alle datasets zijn in bèta."
+          "text": "Live toont de nieuwste waarnemingen van de afgelopen drie dagen. Per uur en Dagelijks tonen historische gegevens voor elke dag vanaf 2026, Maandelijks voor elke maand vanaf 1900. Alle datasets zijn in bèta."
         },
         "parameters": {
           "heading": "Parameters",
@@ -2328,7 +2478,7 @@ $navbar-height: 61px;
         },
         "timeline": {
           "heading": "Tijdlijn",
-          "text": "Stap door de uren of dagen, of druk op afspelen om ze te animeren. De pijlen gaan verder naar de vorige of volgende dag of maand. Met de datumkiezer spring je naar een andere datum."
+          "text": "Stap door de uren, dagen of maanden, of druk op afspelen om ze te animeren. De pijlen gaan verder naar de vorige of volgende dag, maand of het vorige of volgende jaar. Met de datumkiezer spring je naar een andere datum."
         },
         "stations": {
           "heading": "Stations",
@@ -2383,21 +2533,31 @@ $navbar-height: 61px;
     "betaNotes": {
       "observations": "Bêta : encore en développement",
       "hourly": "Bêta : à partir de 2026",
-      "daily": "Bêta : à partir de 2026"
+      "daily": "Bêta : à partir de 2026",
+      "monthly": "Bêta : à partir de 1900"
     },
     "date": "Date",
     "previousDay": "Jour précédent",
     "nextDay": "Jour suivant",
+    "month": "Mois",
+    "previousMonth": "Mois précédent",
+    "previousYear": "Année précédente",
+    "nextYear": "Année suivante",
+    "nextMonth": "Mois suivant",
     "loadingHourly": "Chargement des données horaires…",
     "noHourlyData": "Aucune donnée horaire pour ce paramètre",
     "loadingDaily": "Chargement des données journalières…",
     "noDailyData": "Aucune donnée journalière pour ce paramètre",
+    "loadingMonthly": "Chargement des données mensuelles…",
+    "noMonthlyData": "Aucune donnée mensuelle pour ce paramètre",
     "comingSoon": "Bientôt disponible",
     "parameter": "Paramètre",
     "params": {
       "temp": "Température",
       "tmin": "Température minimale",
       "tmax": "Température maximale",
+      "txmn": "Température minimale absolue",
+      "txmx": "Température maximale absolue",
       "rhum": "Humidité",
       "prcp": "Précipitations",
       "snwd": "Hauteur de neige",
@@ -2491,7 +2651,7 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Jeux de données",
-          "text": "En direct affiche les dernières observations des trois derniers jours. Horaire et Quotidien affichent des données historiques pour n’importe quel jour depuis 2026. Tous les jeux de données sont en bêta."
+          "text": "En direct affiche les dernières observations des trois derniers jours. Horaire et Quotidien affichent des données historiques pour n’importe quel jour depuis 2026, Mensuel pour n’importe quel mois depuis 1900. Tous les jeux de données sont en bêta."
         },
         "parameters": {
           "heading": "Paramètres",
@@ -2499,7 +2659,7 @@ $navbar-height: 61px;
         },
         "timeline": {
           "heading": "Chronologie",
-          "text": "Parcourez les heures ou les jours, ou appuyez sur lecture pour les animer. Les flèches continuent vers le jour ou le mois précédent ou suivant. Utilisez le sélecteur de date pour passer à une autre date."
+          "text": "Parcourez les heures, les jours ou les mois, ou appuyez sur lecture pour les animer. Les flèches continuent vers le jour, le mois ou l’année précédents ou suivants. Utilisez le sélecteur de date pour passer à une autre date."
         },
         "stations": {
           "heading": "Stations",
@@ -2554,21 +2714,31 @@ $navbar-height: 61px;
     "betaNotes": {
       "observations": "Beta: ainda em desenvolvimento",
       "hourly": "Beta: a partir de 2026",
-      "daily": "Beta: a partir de 2026"
+      "daily": "Beta: a partir de 2026",
+      "monthly": "Beta: a partir de 1900"
     },
     "date": "Data",
     "previousDay": "Dia anterior",
     "nextDay": "Dia seguinte",
+    "month": "Mês",
+    "previousMonth": "Mês anterior",
+    "previousYear": "Ano anterior",
+    "nextYear": "Ano seguinte",
+    "nextMonth": "Mês seguinte",
     "loadingHourly": "A carregar dados horários…",
     "noHourlyData": "Sem dados horários para este parâmetro",
     "loadingDaily": "A carregar dados diários…",
     "noDailyData": "Sem dados diários para este parâmetro",
+    "loadingMonthly": "A carregar dados mensais…",
+    "noMonthlyData": "Sem dados mensais para este parâmetro",
     "comingSoon": "Em breve",
     "parameter": "Parâmetro",
     "params": {
       "temp": "Temperatura",
       "tmin": "Temperatura mínima",
       "tmax": "Temperatura máxima",
+      "txmn": "Temperatura mínima absoluta",
+      "txmx": "Temperatura máxima absoluta",
       "rhum": "Umidade",
       "prcp": "Precipitação",
       "snwd": "Altura da neve",
@@ -2662,7 +2832,7 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Conjuntos de dados",
-          "text": "Ao vivo mostra as últimas observações dos últimos três dias. Por hora e Diário mostram dados históricos de qualquer dia a partir de 2026. Todos os conjuntos de dados estão em beta."
+          "text": "Ao vivo mostra as últimas observações dos últimos três dias. Por hora e Diário mostram dados históricos de qualquer dia a partir de 2026, Mensal de qualquer mês a partir de 1900. Todos os conjuntos de dados estão em beta."
         },
         "parameters": {
           "heading": "Parâmetros",
@@ -2670,7 +2840,7 @@ $navbar-height: 61px;
         },
         "timeline": {
           "heading": "Linha do tempo",
-          "text": "Percorra as horas ou os dias, ou prima reproduzir para os animar. As setas continuam para o dia ou mês anterior ou seguinte. Use o seletor de data para ir para outra data."
+          "text": "Percorra as horas, os dias ou os meses, ou prima reproduzir para os animar. As setas continuam para o dia, mês ou ano anterior ou seguinte. Use o seletor de data para ir para outra data."
         },
         "stations": {
           "heading": "Estações",
@@ -2725,21 +2895,31 @@ $navbar-height: 61px;
     "betaNotes": {
       "observations": "Бета: ещё в разработке",
       "hourly": "Бета: с 2026 года",
-      "daily": "Бета: с 2026 года"
+      "daily": "Бета: с 2026 года",
+      "monthly": "Бета: с 1900 года"
     },
     "date": "Дата",
     "previousDay": "Предыдущий день",
     "nextDay": "Следующий день",
+    "month": "Месяц",
+    "previousMonth": "Предыдущий месяц",
+    "previousYear": "Предыдущий год",
+    "nextYear": "Следующий год",
+    "nextMonth": "Следующий месяц",
     "loadingHourly": "Загрузка почасовых данных…",
     "noHourlyData": "Нет почасовых данных для этого параметра",
     "loadingDaily": "Загрузка суточных данных…",
     "noDailyData": "Нет суточных данных для этого параметра",
+    "loadingMonthly": "Загрузка месячных данных…",
+    "noMonthlyData": "Нет месячных данных для этого параметра",
     "comingSoon": "Скоро появится",
     "parameter": "Параметр",
     "params": {
       "temp": "Температура",
       "tmin": "Минимальная температура",
       "tmax": "Максимальная температура",
+      "txmn": "Абсолютный минимум температуры",
+      "txmx": "Абсолютный максимум температуры",
       "rhum": "Влажность",
       "prcp": "Осадки",
       "snwd": "Высота снега",
@@ -2833,7 +3013,7 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Наборы данных",
-          "text": "«Сейчас» показывает последние наблюдения за три дня. «По часам» и «По дням» показывают архивные данные за любой день начиная с 2026 года. Все наборы данных находятся в бета-версии."
+          "text": "«Сейчас» показывает последние наблюдения за три дня. «По часам» и «По дням» показывают архивные данные за любой день начиная с 2026 года, «По месяцам» — за любой месяц начиная с 1900 года. Все наборы данных находятся в бета-версии."
         },
         "parameters": {
           "heading": "Параметры",
@@ -2841,7 +3021,7 @@ $navbar-height: 61px;
         },
         "timeline": {
           "heading": "Шкала времени",
-          "text": "Переключайте часы или дни либо нажмите воспроизведение для анимации. Стрелки переходят к предыдущему или следующему дню или месяцу. Чтобы перейти к другой дате, используйте выбор даты."
+          "text": "Переключайте часы, дни или месяцы либо нажмите воспроизведение для анимации. Стрелки переходят к предыдущему или следующему дню, месяцу или году. Чтобы перейти к другой дате, используйте выбор даты."
         },
         "stations": {
           "heading": "Станции",

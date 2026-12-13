@@ -160,7 +160,8 @@ export interface TimelineLabels {
 
 /**
  * Timeline of the map: hourly steps (ms since epoch) and, if `live`, the latest observations as
- * the last step; or daily steps (dates as UTC midnights, shown in UTC). v-model is the index of
+ * the last step; or daily or monthly steps (dates or first days of months as UTC midnights, shown
+ * in UTC). v-model is the index of
  * the selected step. Previous, next and playback continue into the previous or next range
  * (`hasPrevious` / `hasNext`), which the parent loads.
  */
@@ -189,9 +190,9 @@ export default defineComponent({
       type: Boolean,
       default: true
     },
-    /** Steps are hours (local time) or dates (UTC midnights) */
+    /** Steps are hours (local time), dates or months (UTC midnights) */
     unit: {
-      type: String as PropType<'hour' | 'day'>,
+      type: String as PropType<'hour' | 'day' | 'month'>,
       default: 'hour'
     },
     /** There are steps before the first one / after the last one (the previous or next day or month) */
@@ -243,6 +244,7 @@ export default defineComponent({
 
     ticks(): Array<{ index: number; position: number; label: string; day: boolean; wide: boolean }> {
       if (this.unit === 'day') return this.dayTicks;
+      if (this.unit === 'month') return this.monthTicks;
       const weekday = new Intl.DateTimeFormat(this.locale, { weekday: 'short' });
       const isLatest = (index: number) =>
         this.live && index === this.steps.length - 1 && this.steps[index] % HOUR !== 0;
@@ -278,10 +280,28 @@ export default defineComponent({
       });
     },
 
-    /** Phones: e.g. "Sat 01:00 PM" (live), "Dec 5, 01:00 PM" (hourly) or "Sat, Dec 5" (daily) */
+    /** Months: each one's name (every third one on narrow screens), January marked as the year's start */
+    monthTicks(): Array<{ index: number; position: number; label: string; day: boolean; wide: boolean }> {
+      const month = new Intl.DateTimeFormat(this.locale, { month: 'short', timeZone: 'UTC' });
+      return this.steps.map((time, index) => {
+        const number = new Date(time).getUTCMonth();
+        return {
+          index,
+          position: index / this.last,
+          label: month.format(time),
+          day: number === 0,
+          wide: number % 3 === 0
+        };
+      });
+    },
+
+    /** Phones: e.g. "Sat 01:00 PM" (live), "Dec 5, 01:00 PM" (hourly), "Sat, Dec 5" (daily) or "Dec 2026" (monthly) */
     compactTime(): string {
       const time = this.steps[this.modelValue];
       if (time === undefined) return '';
+      if (this.unit === 'month') {
+        return new Date(time).toLocaleDateString(this.locale, { month: 'short', year: 'numeric', timeZone: 'UTC' });
+      }
       if (this.unit === 'day') {
         return new Date(time).toLocaleDateString(this.locale, {
           weekday: 'short',
@@ -302,6 +322,10 @@ export default defineComponent({
     bubble(): { title: string; subtitle: string } {
       const time = this.steps[this.modelValue];
       if (time === undefined) return { title: '', subtitle: '' };
+      if (this.unit === 'month') {
+        const month = new Date(time).toLocaleDateString(this.locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+        return { title: month, subtitle: this.info };
+      }
       if (this.unit === 'day') {
         const date = new Date(time).toLocaleDateString(this.locale, {
           weekday: 'short',
