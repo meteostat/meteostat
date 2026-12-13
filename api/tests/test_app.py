@@ -44,8 +44,8 @@ def test_mcp_mounted(client):
         assert "Meteostat" in response.text
 
 
-def test_mcp_disabled():
-    app = create_app(settings=Settings(mcp=False))
+def test_mcp_disabled(sources):
+    app = create_app(sources=sources, settings=Settings(mcp=False))
 
     assert app.state.mcp is None
     with TestClient(app) as client:
