@@ -40,3 +40,18 @@ def test_to_csv():
 
 def test_to_csv_empty():
     assert to_csv([]) == "\n"
+
+
+def test_to_csv_columns():
+    rows = [
+        {"time": "2024-01-01", "temp": None, "prcp": 1.0, "sources": {"prcp": "a"}},
+        {"time": "2024-01-02", "temp": 2.0, "prcp": 0.0, "sources": {"temp": "b"}},
+    ]
+    columns = ["time", "temp", "prcp", "temp_source", "prcp_source"]
+
+    assert to_csv(rows, columns) == (
+        "time,temp,prcp,temp_source,prcp_source\n"
+        "2024-01-01,,1.0,,a\n"
+        "2024-01-02,2.0,0.0,b,\n"
+    )
+    assert to_csv([], columns) == "time,temp,prcp,temp_source,prcp_source\n"

@@ -10,6 +10,7 @@ from fastmcp.tools.base import ToolResult
 from pydantic import Field
 
 from meteostat_api.core import timeseries
+from meteostat_api.core.catalog import DEFAULT_NORMALS_PERIOD
 from meteostat_api.core.context import Context
 from meteostat_api.core.models import NormalsResponse, TimeSeriesResponse
 from meteostat_api.mcp.dependencies import context_dependency
@@ -31,6 +32,7 @@ def register(mcp: FastMCP, context: Context) -> None:
     """
     ContextDep = context_dependency(context)
     settings = context.settings
+    normals_start, normals_end = DEFAULT_NORMALS_PERIOD
 
     @mcp.tool(
         annotations=READ_ONLY,
@@ -96,9 +98,9 @@ def register(mcp: FastMCP, context: Context) -> None:
         description=cleandoc(f"""
         Get climate normals (long-term monthly averages) for a weather
         station: one row per month (`time` 1-12). Without start/end, the
-        standard reference period 1991-2020 is used. Custom periods are
-        given as years and must span at least {settings.normals_min_years}
-        years, otherwise no data is returned. `meta.period` is the period
+        standard reference period {normals_start}-{normals_end} is used.
+        Custom periods are given as years and must span at least
+        {settings.normals_min_years} years, otherwise no data is returned. `meta.period` is the period
         used, `meta.completeness` the share of available monthly values in
         percent.
         """),
@@ -114,8 +116,11 @@ def register(mcp: FastMCP, context: Context) -> None:
         ] = None,
         parameters: Parameters = None,
         units: Units = "metric",
+        model: Model = True,
         context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
         return result(
-            timeseries.station_normals(context, station, start, end, parameters, units)
+            timeseries.station_normals(
+                context, station, start, end, parameters, units, model
+            )
         )

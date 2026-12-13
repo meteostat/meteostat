@@ -7,7 +7,7 @@ def test_defaults():
     settings = Settings.from_env({})
 
     assert settings.hourly_max_days == 30
-    assert settings.daily_max_days == 3650
+    assert settings.daily_max_days == 3660
     assert settings.latest_max_age == 10800
     assert settings.normals_min_years == 10
     assert settings.mcp is True
@@ -27,7 +27,7 @@ def test_from_env():
     assert settings.hourly_max_days == 60
     assert settings.point_power == 3.0
     assert settings.mcp is False
-    assert settings.daily_max_days == 3650
+    assert settings.daily_max_days == 3660
 
 
 def test_latest_max_age_is_capped():

@@ -38,6 +38,7 @@ Successful responses are JSON objects with two keys, `meta` and `data`:
 - Unknown resources (e.g. an unknown station) return `404`.
 - A valid request without data in the requested range returns `200` with `data: []`.
 - Time series endpoints also return CSV when requested with `Accept: text/csv`.
+  CSV always has a header with `time`, the requested parameters and, with `sources=true`, one `<parameter>_source` column per parameter.
 
 Data endpoints include the following in `meta`:
 
@@ -172,7 +173,7 @@ GET /stations/{id}/normals
 | `start`   | Start year  |
 | `end`     | End year    |
 
-Plus `parameters` and `units`. One row per month.
+Plus `parameters`, `units` and `model`. One row per month.
 
 - **Default period:** the default reference period of the Meteostat Python library (currently 1991–2020).
 - **Custom periods:** `start` and `end` together, at least `MS_API_NORMALS_MIN_YEARS` long. Shorter periods return no data.
@@ -220,7 +221,7 @@ The Meteostat API is configured through environment variables with the prefix `M
 | Variable                   | Default | Description                              |
 | -------------------------- | ------- | ---------------------------------------- |
 | `MS_API_HOURLY_MAX_DAYS`   | `30`    | Maximum date range for hourly data       |
-| `MS_API_DAILY_MAX_DAYS`    | `3650`  | Maximum date range for daily data        |
+| `MS_API_DAILY_MAX_DAYS`    | `3660`  | Maximum date range for daily data        |
 | `MS_API_NORMALS_MIN_YEARS` | `10`    | Minimum length of normals periods        |
 | `MS_API_MCP`               | `true`  | Serve the MCP server at `/mcp`           |
 

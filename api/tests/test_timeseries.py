@@ -178,6 +178,53 @@ def test_csv(client):
     )
 
 
+@pytest.mark.parametrize(
+    "url, header",
+    [
+        (
+            f"{HOURLY}?start=2020-01-01&end=2020-01-02&parameters=temp,prcp"
+            "&sources=true",
+            "time,temp,prcp,temp_source,prcp_source",
+        ),
+        ("/stations/10637/normals?start=2015&end=2020&parameters=temp", "time,temp"),
+    ],
+)
+def test_csv_without_data_has_header(client, url, header):
+    response = client.get(url, headers={"Accept": "text/csv"})
+
+    assert response.status_code == 200
+    assert response.text == f"{header}\n"
+
+
+def test_daily_ten_years(client):
+    response = client.get("/stations/10637/daily?start=2015-01-01&end=2024-12-31")
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("granularity", ["daily", "monthly"])
+async def test_timezone_only_hourly(client, mcp_client, granularity):
+    response = client.get(
+        f"/stations/10637/{granularity}?timezone=Europe/Berlin"
+        + ("&start=2024-01-01&end=2024-01-02" if granularity == "daily" else "")
+    )
+
+    assert response.status_code == 400
+    assert response.json()["invalid_params"][0]["name"] == "timezone"
+    with pytest.raises(ToolError) as info:
+        await mcp_client.call_tool(
+            "get_weather",
+            {
+                "station": "10637",
+                "granularity": granularity,
+                "start": "2024-01-01" if granularity == "daily" else None,
+                "end": "2024-01-02" if granularity == "daily" else None,
+                "timezone": "Europe/Berlin",
+            },
+        )
+    assert str(info.value) == response.json()["detail"]
+
+
 def test_csv_errors_are_problem_json(client):
     response = client.get(
         "/stations/10637/daily?start=2024-01-01", headers={"Accept": "text/csv"}
@@ -213,6 +260,13 @@ def test_normals_too_short(client, sources):
     assert body["meta"]["period"] == {"start": 2015, "end": 2020}
     assert body["meta"]["completeness"] == 0
     assert len(sources.timeseries.requests) == count
+
+
+@pytest.mark.parametrize("query, model", [("", True), ("?model=false", False)])
+def test_normals_model(client, sources, query, model):
+    client.get(f"/stations/10637/normals{query}")
+
+    assert _last_request(sources).model is model
 
 
 @pytest.mark.parametrize("query", ["start=1991", "start=2020&end=1991", "end=x"])
@@ -272,14 +326,16 @@ async def test_mcp_get_weather_timezone_only_hourly(mcp_client):
         )
 
 
-async def test_mcp_get_climate_normals(client, mcp_client):
+async def test_mcp_get_climate_normals(client, sources, mcp_client):
     result = await mcp_client.call_tool(
-        "get_climate_normals", {"station": "10637", "start": 1991, "end": 2020}
+        "get_climate_normals",
+        {"station": "10637", "start": 1991, "end": 2020, "model": False},
     )
 
+    assert _last_request(sources).model is False
     assert (
         result.structured_content
-        == client.get("/stations/10637/normals?start=1991&end=2020").json()
+        == client.get("/stations/10637/normals?start=1991&end=2020&model=false").json()
     )
 
 

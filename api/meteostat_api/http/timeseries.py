@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import Response
 
 from meteostat_api.core import timeseries
-from meteostat_api.core.catalog import Granularity
+from meteostat_api.core.catalog import DEFAULT_NORMALS_PERIOD, Granularity
 from meteostat_api.core.models import NormalsResponse, TimeSeriesResponse
 from meteostat_api.http.dependencies import ContextDep
 from meteostat_api.http.errors import ERROR_RESPONSES, NOT_FOUND_RESPONSE
@@ -21,6 +21,10 @@ from meteostat_api.http.params import (
     UnitsQuery,
 )
 from meteostat_api.http.responses import CSV_RESPONSE, respond
+
+# Hourly only, but accepted (and rejected) by the other granularities, so
+# that HTTP and MCP report the same error
+HiddenTimezoneQuery = Annotated[str | None, Query(include_in_schema=False)]
 
 router = APIRouter(
     tags=["Weather stations"],
@@ -101,7 +105,7 @@ def station_daily(
         str | None,
         Query(
             description="End date (inclusive): YYYY-MM-DD (required); at most "
-            "`MS_API_DAILY_MAX_DAYS` (default 3650) days",
+            "`MS_API_DAILY_MAX_DAYS` (default 3660) days",
             examples=["2024-12-31"],
         ),
     ] = None,
@@ -109,6 +113,7 @@ def station_daily(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
     Get a weather station's daily data
@@ -124,7 +129,7 @@ def station_daily(
             parameters,
             units,
             model,
-            None,
+            timezone,
             sources,
         ),
         csv_allowed=True,
@@ -159,6 +164,7 @@ def station_monthly(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
     Get a weather station's monthly data
@@ -174,7 +180,7 @@ def station_monthly(
             parameters,
             units,
             model,
-            None,
+            timezone,
             sources,
         ),
         csv_allowed=True,
@@ -194,7 +200,8 @@ def station_normals(
         int | None,
         Query(
             description="Start year (optional, together with `end`; default: the "
-            "library's reference period, currently 1991-2020)",
+            "library's reference period, currently "
+            f"{DEFAULT_NORMALS_PERIOD[0]}-{DEFAULT_NORMALS_PERIOD[1]})",
             examples=[1961],
         ),
     ] = None,
@@ -204,6 +211,7 @@ def station_normals(
     ] = None,
     parameters: ParametersQuery = None,
     units: UnitsQuery = None,
+    model: ModelQuery = None,
 ) -> Response:
     """
     Get a weather station's climate normals
@@ -215,6 +223,8 @@ def station_normals(
     """
     return respond(
         request,
-        timeseries.station_normals(context, station, start, end, parameters, units),
+        timeseries.station_normals(
+            context, station, start, end, parameters, units, model
+        ),
         csv_allowed=True,
     )

@@ -209,6 +209,17 @@ def rows(
     return result
 
 
+def columns(parameters: list[str], sources: bool = False) -> list[str]:
+    """
+    The CSV columns of a time series: ``time``, the parameters and, with
+    ``sources``, ``<parameter>_source`` per parameter
+    """
+    result = ["time", *parameters]
+    if sources:
+        result.extend(f"{p}_source" for p in parameters)
+    return result
+
+
 def _selected(df: pd.DataFrame | None, parameters: list[str]) -> pd.DataFrame | None:
     """
     Only the requested parameters and their sources
@@ -236,7 +247,7 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
     Build a time series response from source data
     """
     df = _selected(data.df, opts.parameters)
-    return TimeSeriesResponse(
+    response = TimeSeriesResponse(
         meta=meta(df, opts.granularity, opts.parameters, opts.units),
         data=rows(
             df,
@@ -247,6 +258,8 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
             opts.sources,
         ),
     )
+    response.with_columns(columns(opts.parameters, opts.sources))
+    return response
 
 
 def station_timeseries(
@@ -291,6 +304,7 @@ def normals_options(
     end: int | str | None,
     parameters: ListValue = None,
     units: str | None = None,
+    model: bool | None = None,
 ) -> NormalsOptions:
     """
     Validate the arguments of a climate normals request
@@ -313,6 +327,7 @@ def normals_options(
             parameters=selected,
             start=used[0],
             end=used[1],
+            model=model is not False,
         ),
     )
 
@@ -335,7 +350,7 @@ def normals_response(
     """
     df = _selected(data.df, opts.parameters) if data else None
     base = meta(df, Granularity.NORMALS, opts.parameters, opts.units)
-    return NormalsResponse(
+    response = NormalsResponse(
         meta=NormalsMeta(
             **base.model_dump(),
             period=Period(start=opts.request.start, end=opts.request.end),
@@ -343,6 +358,8 @@ def normals_response(
         ),
         data=rows(df, Granularity.NORMALS, opts.parameters, opts.units),
     )
+    response.with_columns(columns(opts.parameters))
+    return response
 
 
 def station_normals(
@@ -352,6 +369,7 @@ def station_normals(
     end: int | str | None = None,
     parameters: ListValue = None,
     units: str | None = None,
+    model: bool | None = None,
 ) -> NormalsResponse:
     """
     Get a weather station's climate normals
@@ -361,7 +379,7 @@ def station_normals(
     data.
     """
     record = require_station(context, station)
-    opts = normals_options(start, end, parameters, units)
+    opts = normals_options(start, end, parameters, units, model)
     if too_short(context, opts.period):
         return normals_response(opts, None)
     data = context.sources.timeseries.station(record.id, opts.request)
