@@ -59,14 +59,14 @@ const MAPS_TITLE: Localized = {
 };
 
 const MAPS_DESCRIPTION: Localized = {
-  en: 'Interactive weather maps with live, hourly and daily data from thousands of stations worldwide, plus radar, lightning and satellite clouds.',
-  de: 'Interaktive Wetterkarten mit aktuellen, stündlichen und täglichen Daten tausender Stationen weltweit, dazu Radar, Blitze und Satellitenwolken.',
-  it: 'Mappe meteo interattive con dati attuali, orari e giornalieri di migliaia di stazioni nel mondo, oltre a radar, fulmini e nuvole da satellite.',
-  es: 'Mapas meteorológicos interactivos con datos actuales, horarios y diarios de miles de estaciones del mundo, además de radar, rayos y nubes por satélite.',
-  nl: 'Interactieve weerkaarten met actuele, uurlijkse en dagelijkse gegevens van duizenden stations wereldwijd, plus radar, bliksem en satellietwolken.',
-  fr: 'Cartes météo interactives avec données actuelles, horaires et journalières de milliers de stations dans le monde, plus radar, foudre et nuages satellite.',
-  pt: 'Mapas meteorológicos interativos com dados atuais, horários e diários de milhares de estações no mundo, além de radar, raios e nuvens de satélite.',
-  ru: 'Интерактивные карты погоды с текущими, почасовыми и суточными данными тысяч станций мира, а также радар, молнии и спутниковые снимки облаков.'
+  en: 'Interactive weather maps with live, hourly, daily and monthly data from thousands of stations worldwide, plus climate normals, anomalies and radar.',
+  de: 'Interaktive Wetterkarten mit aktuellen, stündlichen, täglichen und monatlichen Daten tausender Stationen weltweit, dazu Klimanormalwerte, Abweichungen und Radar.',
+  it: 'Mappe meteo interattive con dati attuali, orari, giornalieri e mensili di migliaia di stazioni nel mondo, oltre a valori normali, anomalie e radar.',
+  es: 'Mapas meteorológicos interactivos con datos actuales, horarios, diarios y mensuales de miles de estaciones del mundo, además de valores normales, anomalías y radar.',
+  nl: 'Interactieve weerkaarten met actuele, uurlijkse, dagelijkse en maandelijkse gegevens van duizenden stations wereldwijd, plus klimaatnormalen, afwijkingen en radar.',
+  fr: 'Cartes météo interactives avec données actuelles, horaires, journalières et mensuelles de milliers de stations dans le monde, plus normales, anomalies et radar.',
+  pt: 'Mapas meteorológicos interativos com dados atuais, horários, diários e mensais de milhares de estações no mundo, além de normais, anomalias e radar.',
+  ru: 'Интерактивные карты погоды с текущими, почасовыми, суточными и месячными данными тысяч станций мира, а также климатические нормы, аномалии и радар.'
 };
 
 const STATION_DESCRIPTION: Localized = {

@@ -9,7 +9,10 @@
  * years (as in the WMO guidelines on the calculation of climate normals).
  *
  * The "normals" map mode shows them: one step per calendar month, as UTC midnight of the month's
- * first day in the period's first year (only the month is shown). The URL names it as ?month=1–12.
+ * first day in the period's first year (only the month is shown), then the year (ANNUAL: January
+ * 1st of the following year). The URL names it as ?month=1–12 or ?month=year. The annual normals
+ * are the mean (temperature, pressure) or sum (precipitation, sunshine) of the monthly ones, for
+ * stations with all 12 months.
  *
  * The monthly data's anomalies: the deviation of a month from the station's normal
  * - tanm: temperature anomaly, temp − normal (°C)
@@ -57,7 +60,17 @@ export const periodLabel = ({ start, end }: ReferencePeriod): string => `${start
 
 /** Steps of the normals map: the calendar months as UTC midnights of their first day in the period's first year */
 export const normalsSteps = ({ start }: ReferencePeriod): number[] =>
-  Array.from({ length: 12 }, (_, month) => Date.UTC(start, month, 1));
+  Array.from({ length: 13 }, (_, month) => Date.UTC(start, month, 1));
+
+/** Index of the annual step (after the 12 calendar months) */
+export const ANNUAL = 12;
+
+/** The step of the annual normals */
+export const isAnnual = (time: number, { start }: ReferencePeriod): boolean => time >= Date.UTC(start + 1, 0, 1);
+
+/** Index of a step (0–11: calendar month, ANNUAL: the year) */
+export const normalsIndex = (time: number, period: ReferencePeriod): number =>
+  isAnnual(time, period) ? ANNUAL : new Date(time).getUTCMonth();
 
 /** The normals map's range: the period's first year as [from, to) */
 export const normalsRange = ({ start }: ReferencePeriod): [number, number] => [
@@ -65,14 +78,37 @@ export const normalsRange = ({ start }: ReferencePeriod): [number, number] => [
   Date.UTC(start + 1, 0, 1)
 ];
 
-/** Calendar month (0–11) from the URL (?month=1–12); the current month if missing or invalid */
+/**
+ * Step from the URL: calendar month (0–11, ?month=1–12) or ANNUAL (?month=year); the current
+ * month if missing or invalid
+ */
 export function normalsMonth(value: unknown, now = Date.now()): number {
+  if (value === 'year') return ANNUAL;
   const month = typeof value === 'string' && /^\d{1,2}$/.test(value) ? Number(value) : NaN;
   return month >= 1 && month <= 12 ? month - 1 : new Date(now).getUTCMonth();
 }
 
-/** Calendar month (0–11) → URL (?month=1–12) */
-export const formatNormalsMonth = (month: number): string => String(month + 1);
+/** Step (calendar month 0–11 or ANNUAL) → URL (?month=1–12 or ?month=year) */
+export const formatNormalsMonth = (month: number): string => (month === ANNUAL ? 'year' : String(month + 1));
+
+/** How the annual normal of each column (NORMALS_COLUMNS) follows from the monthly ones */
+const ANNUAL_AGGREGATION: Record<(typeof NORMALS_COLUMNS)[number], 'mean' | 'sum'> = {
+  temp: 'mean',
+  prcp: 'sum',
+  pres: 'mean',
+  tsun: 'sum'
+};
+
+/** Annual normal of a column (NORMALS_COLUMNS): NaN unless all 12 months have one */
+export function annualNormal(normals: StationNormals, column: number): number {
+  let sum = 0;
+  for (let month = 0; month < 12; month++) {
+    const value = normals[column * 12 + month];
+    if (Number.isNaN(value)) return NaN;
+    sum += value;
+  }
+  return ANNUAL_AGGREGATION[NORMALS_COLUMNS[column]] === 'sum' ? sum : sum / 12;
+}
 
 const COLUMNS = NORMALS_COLUMNS.length;
 const TEMP = NORMALS_COLUMNS.indexOf('temp');

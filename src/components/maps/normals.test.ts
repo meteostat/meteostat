@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ANNUAL,
+  annualNormal,
   DEFAULT_REFERENCE_PERIOD,
+  isAnnual,
+  normalsIndex,
   formatNormalsMonth,
   NormalsAccumulator,
   normalOf,
@@ -124,11 +128,14 @@ describe('anomaly parameters', () => {
 describe('normals map', () => {
   const period = { start: 1991, end: 2020 };
 
-  it('has a step per calendar month in the first year of the period', () => {
+  it('has a step per calendar month in the first year of the period, then the year', () => {
     const steps = normalsSteps(period);
-    expect(steps).toHaveLength(12);
+    expect(steps).toHaveLength(13);
     expect(steps[0]).toBe(month(1991, 1));
     expect(steps[11]).toBe(month(1991, 12));
+    expect(steps[ANNUAL]).toBe(month(1992, 1));
+    expect(steps.map((time) => isAnnual(time, period))).toEqual([...Array(12).fill(false), true]);
+    expect(steps.map((time) => normalsIndex(time, period))).toEqual([...Array(13).keys()]);
     expect(normalsRange(period)).toEqual([month(1991, 1), month(1992, 1)]);
   });
 
@@ -138,6 +145,33 @@ describe('normals map', () => {
     expect(normalsMonth('12', now)).toBe(11);
     for (const value of [undefined, '0', '13', 'x', '1.5']) expect(normalsMonth(value, now)).toBe(11);
     expect(formatNormalsMonth(8)).toBe('9');
+    expect(normalsMonth('year', now)).toBe(ANNUAL);
+    expect(formatNormalsMonth(ANNUAL)).toBe('year');
+  });
+
+  it('aggregates the annual normals: means of temperature and pressure, sums of precipitation and sunshine', () => {
+    // temp, prcp, pres, tsun: months 1–12
+    const normals = new Float32Array(48);
+    for (let m = 0; m < 12; m++) {
+      normals[m] = m; // temp
+      normals[12 + m] = 50; // prcp
+      normals[24 + m] = 1010 + m; // pres
+      normals[36 + m] = 6000; // tsun (100 h)
+    }
+    expect(annualNormal(normals, 0)).toBeCloseTo(5.5);
+    expect(annualNormal(normals, 1)).toBeCloseTo(600);
+    expect(annualNormal(normals, 2)).toBeCloseTo(1015.5);
+    expect(annualNormal(normals, 3)).toBeCloseTo(72000);
+    // A month missing: no annual normal
+    normals[12 + 5] = NaN;
+    expect(annualNormal(normals, 1)).toBeNaN();
+  });
+
+  it('shows annual totals on larger scales', () => {
+    expect(findParameter('prcp', 'annual')!.max).toBe(3000);
+    const tsun = findParameter('tsun', 'annual')!;
+    expect([formatValue(tsun, 120000, 'metric'), tsun.unit.metric]).toEqual(['2,000', 'h']);
+    expect(parametersFor('normals', 'annual').map((p) => p.id)).toEqual(['temp', 'prcp', 'pres', 'tsun']);
   });
 
   it('offers temperature, precipitation, pressure and sunshine on the monthly scales', () => {

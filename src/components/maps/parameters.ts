@@ -10,6 +10,9 @@ import { CONDITION_GROUPS, conditionGroup } from '~/utils/conditions';
 /** Data sets the map can show */
 export type MapMode = 'observations' | 'hourly' | 'daily' | 'monthly' | 'normals';
 
+/** Scales: per mode, and for the annual normals (totals of a year) */
+export type ScaleKey = MapMode | 'annual';
+
 export interface MapModeDefinition {
   id: MapMode;
   /** FontAwesome icon (registered in app.ts) */
@@ -112,10 +115,13 @@ export interface MapParameter {
    * show their most common group instead of an average
    */
   categorical?: boolean;
-  /** Different scale per mode, e.g. for daily totals (and their unit, e.g. hours instead of minutes) */
+  /**
+   * Different scale per mode, e.g. for daily totals (and their unit, e.g. hours instead of
+   * minutes), and for the annual normals
+   */
   scales?: Partial<
     Record<
-      MapMode,
+      ScaleKey,
       Pick<MapParameter, 'min' | 'max' | 'ticks'> & Partial<Pick<MapParameter, 'unit' | 'digits' | 'display'>>
     >
   >;
@@ -253,7 +259,8 @@ export const MAP_PARAMETERS: MapParameter[] = [
     scales: {
       daily: { min: 0, max: 40, ticks: [0, 10, 20, 30, 40] },
       monthly: monthlyPrcp,
-      normals: monthlyPrcp
+      normals: monthlyPrcp,
+      annual: { min: 0, max: 3000, ticks: [0, 750, 1500, 2250, 3000], digits: { metric: 0, imperial: 0 } }
     }
   },
   {
@@ -357,7 +364,16 @@ export const MAP_PARAMETERS: MapParameter[] = [
       },
       // Monthly sums (and their normals): shown in hours, the scale spans 0–400 h
       monthly: monthlyTsun,
-      normals: monthlyTsun
+      normals: monthlyTsun,
+      // Annual sums: 0–4000 h
+      annual: {
+        min: 0,
+        max: 240000,
+        ticks: [0, 60000, 120000, 180000, 240000],
+        unit: both('h'),
+        digits: { metric: 0, imperial: 0 },
+        display: (minutes) => minutes / 60
+      }
     }
   },
   {
@@ -389,20 +405,20 @@ export const clusterRadius = (level: unknown): number =>
   MAP_DENSITIES[typeof level === 'number' && Number.isInteger(level) ? level : DEFAULT_DENSITY] ??
   MAP_DENSITIES[DEFAULT_DENSITY];
 
-/** A parameter with the scale of a mode */
-const withScale = (parameter: MapParameter, mode?: MapMode): MapParameter => {
-  const scale = mode && parameter.scales?.[mode];
+/** A parameter with the scale of a mode (or the annual normals) */
+const withScale = (parameter: MapParameter, key?: ScaleKey): MapParameter => {
+  const scale = key && parameter.scales?.[key];
   return scale ? { ...parameter, ...scale } : parameter;
 };
 
-/** Parameters of a mode, with the mode's scales */
-export const parametersFor = (mode: MapMode): MapParameter[] =>
-  MAP_PARAMETERS.filter((p) => p.modes.includes(mode)).map((p) => withScale(p, mode));
+/** Parameters of a mode, with the mode's scales (or another one's, e.g. the annual normals) */
+export const parametersFor = (mode: MapMode, scale: ScaleKey = mode): MapParameter[] =>
+  MAP_PARAMETERS.filter((p) => p.modes.includes(mode)).map((p) => withScale(p, scale));
 
-/** A parameter by id, with the scale of a mode if given */
-export function findParameter(id: unknown, mode?: MapMode): MapParameter | undefined {
+/** A parameter by id, with the scale of a mode (or the annual normals) if given */
+export function findParameter(id: unknown, scale?: ScaleKey): MapParameter | undefined {
   const parameter = MAP_PARAMETERS.find((p) => p.id === id);
-  return parameter && withScale(parameter, mode);
+  return parameter && withScale(parameter, scale);
 }
 
 const scales = new Map<string, ColorScale>();

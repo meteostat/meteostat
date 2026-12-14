@@ -337,6 +337,8 @@ import {
 } from '~/components/maps/monthly';
 import {
   formatNormalsMonth,
+  isAnnual,
+  normalsIndex,
   normalsMonth,
   normalsRange,
   normalsSteps,
@@ -365,6 +367,7 @@ import {
   legendTicks,
   type MapMode,
   type MapParameter,
+  type ScaleKey,
   type UnitSystem
 } from '~/components/maps/parameters';
 import { MAP_OVERLAYS, OVERLAY_IDS, overlaysQuery, parseOverlays, type OverlayId } from '~/components/maps/overlays';
@@ -510,7 +513,13 @@ export default defineComponent({
     },
 
     parameters(): MapParameter[] {
-      return parametersFor(this.mode);
+      return parametersFor(this.mode, this.scale);
+    },
+
+    /** Scales of the parameters: the mode's, or those of the annual normals (totals of a year) */
+    scale(): ScaleKey {
+      const annual = this.mode === 'normals' && this.time !== null && isAnnual(this.time, referencePeriod());
+      return annual ? 'annual' : this.mode;
     },
 
     modeOptions(): MapPickerOption[] {
@@ -538,10 +547,10 @@ export default defineComponent({
     },
 
     parameter(): MapParameter {
-      const parameter = findParameter(this.$route.query.parameter, this.mode);
+      const parameter = findParameter(this.$route.query.parameter, this.scale);
       return parameter && parameter.modes.includes(this.mode)
         ? parameter
-        : findParameter(DEFAULT_PARAMETER, this.mode)!;
+        : findParameter(DEFAULT_PARAMETER, this.scale)!;
     },
 
     /**
@@ -549,7 +558,7 @@ export default defineComponent({
      * Hourly data: ?time=YYYY-MM-DDTHHZ (UTC: the same moment in every time zone; the day is its
      * local day), else ?date=YYYY-MM-DD, else yesterday. Daily data: ?date=YYYY-MM-DD, else yesterday.
      * Monthly data: ?date=YYYY-MM, else the previous month (date: its first day, YYYY-MM-01).
-     * Normals: ?month=1–12, else the current month (date: its step's date).
+     * Normals: ?month=1–12 or ?month=year, else the current month (date: its step's date).
      * time: the step to select (an hour or a date's UTC midnight), null if the URL doesn't name one
      */
     selection(): { date: string; time: number | null } {
@@ -752,8 +761,9 @@ export default defineComponent({
         this.time === null ? null : new Date(this.time).toISOString().slice(0, 16).replace('T', '-').replace(':', '');
       if (this.time !== null && this.loaded?.mode === 'monthly') stamp = formatMonth(this.time);
       if (this.time !== null && this.loaded?.mode === 'normals') {
-        const { start, end } = referencePeriod();
-        stamp = `normals-${start}-${end}-${formatMonth(this.time).slice(5)}`;
+        const period = referencePeriod();
+        const month = isAnnual(this.time, period) ? 'year' : formatMonth(this.time).slice(5);
+        stamp = `normals-${period.start}-${period.end}-${month}`;
       }
       return ['meteostat', this.parameter.id, stamp].filter(Boolean).join('-');
     },
@@ -765,8 +775,11 @@ export default defineComponent({
       const unit = parameter.unit[this.units];
       let when = '';
       if (time !== null && mode === 'normals') {
-        // A calendar month of the reference period
-        when = `${new Date(time).toLocaleDateString(locale, { month: 'long', timeZone: 'UTC' })} ${this.referencePeriod}`;
+        // A calendar month (or the year) of the reference period
+        const month = isAnnual(time, referencePeriod())
+          ? this.t('annual')
+          : new Date(time).toLocaleDateString(locale, { month: 'long', timeZone: 'UTC' });
+        when = `${month} ${this.referencePeriod}`;
       } else if (time !== null && mode === 'monthly') {
         // Months are UTC months
         when = new Date(time).toLocaleDateString(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -942,6 +955,7 @@ export default defineComponent({
         labels.next = this.t('nextDay');
       } else if (this.loaded?.mode === 'monthly' || this.loaded?.mode === 'normals') {
         labels.time = this.t('month');
+        labels.year = this.t('annual');
         labels.previous = this.t('previousMonth');
         labels.next = this.t('nextMonth');
       }
@@ -1223,7 +1237,7 @@ export default defineComponent({
       if (this.mode === 'observations' || loaded?.mode !== this.mode || time === null || this.loading) return;
       if (loaded.from !== this.range[0]) return;
       if (loaded.mode === 'normals') {
-        const month = formatNormalsMonth(new Date(time).getUTCMonth());
+        const month = formatNormalsMonth(normalsIndex(time, referencePeriod()));
         if (this.$route.query.month !== month) this.$router.replace({ query: { ...this.$route.query, month } });
         return;
       }
@@ -1743,6 +1757,7 @@ $navbar-height: 61px;
     "previousDay": "Previous day",
     "nextDay": "Next day",
     "month": "Month",
+    "annual": "Year",
     "previousMonth": "Previous month",
     "previousYear": "Previous year",
     "nextYear": "Next year",
@@ -1860,7 +1875,7 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Datasets",
-          "text": "Live shows the latest observations of the past three days. Hourly and daily show historical data for any day from 2026 on, monthly for any month from 1900 on. All datasets are in beta. Normals show the {period} average of each calendar month."
+          "text": "Live shows the latest observations of the past three days. Hourly and daily show historical data for any day from 2026 on, monthly for any month from 1900 on. Normals show the {period} average of each calendar month and of the year. All datasets are in beta."
         },
         "parameters": {
           "heading": "Parameters",
@@ -1868,11 +1883,11 @@ $navbar-height: 61px;
         },
         "timeline": {
           "heading": "Timeline",
-          "text": "Step through the hours, days or months, or press play to animate them. The arrows continue into the previous or next day, month or year. Use the date picker to jump to another date."
+          "text": "Step through the hours, days or months, or press play to animate them. The arrows continue into the previous or next day, month or year. Use the date picker to jump to another date. Normals step through the calendar months and the year."
         },
         "stations": {
           "heading": "Stations",
-          "text": "Nearby stations are grouped and show their average (weather condition: the most common one). Zoom in for single stations and select one for its details. The map options set how many stations are shown."
+          "text": "Nearby stations are grouped and show their average (weather condition: the most common one). Zoom in for single stations and select one for its details. The map options set how many stations are shown and whether values have decimals."
         },
         "layers": {
           "heading": "Map layers",
@@ -1932,6 +1947,7 @@ $navbar-height: 61px;
     "previousDay": "Vorheriger Tag",
     "nextDay": "Nächster Tag",
     "month": "Monat",
+    "annual": "Jahr",
     "previousMonth": "Vorheriger Monat",
     "previousYear": "Vorheriges Jahr",
     "nextYear": "Nächstes Jahr",
@@ -2049,7 +2065,7 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Datensätze",
-          "text": "Live zeigt die neuesten Beobachtungen der letzten drei Tage. Stündlich und Täglich zeigen historische Daten für jeden Tag ab 2026, Monatlich für jeden Monat ab 1900. Alle Datensätze sind in der Beta-Phase. Normalwerte zeigen das Mittel {period} jedes Kalendermonats."
+          "text": "Live zeigt die neuesten Beobachtungen der letzten drei Tage. Stündlich und Täglich zeigen historische Daten für jeden Tag ab 2026, Monatlich für jeden Monat ab 1900. Normalwerte zeigen das Mittel {period} jedes Kalendermonats und des Jahres. Alle Datensätze sind in der Beta-Phase."
         },
         "parameters": {
           "heading": "Parameter",
@@ -2057,11 +2073,11 @@ $navbar-height: 61px;
         },
         "timeline": {
           "heading": "Zeitleiste",
-          "text": "Gehe Stunde für Stunde, Tag für Tag oder Monat für Monat durch die Daten oder starte die Animation. Die Pfeile führen in den vorherigen oder nächsten Tag, Monat bzw. das vorherige oder nächste Jahr. Mit der Datumsauswahl springst du zu einem anderen Datum."
+          "text": "Gehe Stunde für Stunde, Tag für Tag oder Monat für Monat durch die Daten oder starte die Animation. Die Pfeile führen in den vorherigen oder nächsten Tag, Monat bzw. das vorherige oder nächste Jahr. Mit der Datumsauswahl springst du zu einem anderen Datum. Bei den Normalwerten gehst du durch die Kalendermonate und das Jahr."
         },
         "stations": {
           "heading": "Stationen",
-          "text": "Benachbarte Stationen werden gruppiert und zeigen ihren Mittelwert (Wetterlage: die häufigste). Zoome hinein, um einzelne Stationen zu sehen, und wähle eine für Details aus. In den Kartenoptionen legst du fest, wie viele Stationen angezeigt werden."
+          "text": "Benachbarte Stationen werden gruppiert und zeigen ihren Mittelwert (Wetterlage: die häufigste). Zoome hinein, um einzelne Stationen zu sehen, und wähle eine für Details aus. In den Kartenoptionen legst du fest, wie viele Stationen angezeigt werden und ob Werte Nachkommastellen haben."
         },
         "layers": {
           "heading": "Kartenebenen",
@@ -2121,6 +2137,7 @@ $navbar-height: 61px;
     "previousDay": "Giorno precedente",
     "nextDay": "Giorno successivo",
     "month": "Mese",
+    "annual": "Anno",
     "previousMonth": "Mese precedente",
     "previousYear": "Anno precedente",
     "nextYear": "Anno successivo",
@@ -2238,7 +2255,7 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Set di dati",
-          "text": "Live mostra le ultime osservazioni degli ultimi tre giorni. Orario e Giornaliero mostrano dati storici per qualsiasi giorno dal 2026, Mensile per qualsiasi mese dal 1900. Tutti i set di dati sono in beta. I valori normali mostrano la media {period} di ogni mese."
+          "text": "Live mostra le ultime osservazioni degli ultimi tre giorni. Orario e Giornaliero mostrano dati storici per qualsiasi giorno dal 2026, Mensile per qualsiasi mese dal 1900. I valori normali mostrano la media {period} di ogni mese e dell’anno. Tutti i set di dati sono in beta."
         },
         "parameters": {
           "heading": "Parametri",
@@ -2246,11 +2263,11 @@ $navbar-height: 61px;
         },
         "timeline": {
           "heading": "Linea temporale",
-          "text": "Scorri ore, giorni o mesi, oppure premi play per animarli. Le frecce proseguono nel giorno, mese o anno precedente o successivo. Usa il selettore di data per passare a un’altra data."
+          "text": "Scorri ore, giorni o mesi, oppure premi play per animarli. Le frecce proseguono nel giorno, mese o anno precedente o successivo. Usa il selettore di data per passare a un’altra data. Per i valori normali, scorri i mesi e l’anno."
         },
         "stations": {
           "heading": "Stazioni",
-          "text": "Le stazioni vicine sono raggruppate e mostrano la loro media (condizioni meteo: la più frequente). Ingrandisci per vedere le singole stazioni e selezionane una per i dettagli. Le opzioni della mappa stabiliscono quante stazioni vengono mostrate."
+          "text": "Le stazioni vicine sono raggruppate e mostrano la loro media (condizioni meteo: la più frequente). Ingrandisci per vedere le singole stazioni e selezionane una per i dettagli. Le opzioni della mappa stabiliscono quante stazioni vengono mostrate e se i valori hanno decimali."
         },
         "layers": {
           "heading": "Livelli della mappa",
@@ -2310,6 +2327,7 @@ $navbar-height: 61px;
     "previousDay": "Día anterior",
     "nextDay": "Día siguiente",
     "month": "Mes",
+    "annual": "Año",
     "previousMonth": "Mes anterior",
     "previousYear": "Año anterior",
     "nextYear": "Año siguiente",
@@ -2427,7 +2445,7 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Conjuntos de datos",
-          "text": "En vivo muestra las últimas observaciones de los tres últimos días. Por hora y Diario muestran datos históricos de cualquier día desde 2026, Mensual de cualquier mes desde 1900. Todos los conjuntos de datos están en beta. Los valores normales muestran el promedio {period} de cada mes."
+          "text": "En vivo muestra las últimas observaciones de los tres últimos días. Por hora y Diario muestran datos históricos de cualquier día desde 2026, Mensual de cualquier mes desde 1900. Los valores normales muestran el promedio {period} de cada mes y del año. Todos los conjuntos de datos están en beta."
         },
         "parameters": {
           "heading": "Parámetros",
@@ -2435,11 +2453,11 @@ $navbar-height: 61px;
         },
         "timeline": {
           "heading": "Línea de tiempo",
-          "text": "Recorre las horas, los días o los meses, o pulsa reproducir para animarlos. Las flechas continúan en el día, mes o año anterior o siguiente. Usa el selector de fecha para ir a otra fecha."
+          "text": "Recorre las horas, los días o los meses, o pulsa reproducir para animarlos. Las flechas continúan en el día, mes o año anterior o siguiente. Usa el selector de fecha para ir a otra fecha. En los valores normales, recorres los meses y el año."
         },
         "stations": {
           "heading": "Estaciones",
-          "text": "Las estaciones cercanas se agrupan y muestran su promedio (estado del tiempo: el más frecuente). Acerca el mapa para ver estaciones individuales y selecciona una para ver sus detalles. Las opciones del mapa definen cuántas estaciones se muestran."
+          "text": "Las estaciones cercanas se agrupan y muestran su promedio (estado del tiempo: el más frecuente). Acerca el mapa para ver estaciones individuales y selecciona una para ver sus detalles. Las opciones del mapa definen cuántas estaciones se muestran y si los valores tienen decimales."
         },
         "layers": {
           "heading": "Capas del mapa",
@@ -2499,6 +2517,7 @@ $navbar-height: 61px;
     "previousDay": "Vorige dag",
     "nextDay": "Volgende dag",
     "month": "Maand",
+    "annual": "Jaar",
     "previousMonth": "Vorige maand",
     "previousYear": "Vorig jaar",
     "nextYear": "Volgend jaar",
@@ -2616,7 +2635,7 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Datasets",
-          "text": "Live toont de nieuwste waarnemingen van de afgelopen drie dagen. Per uur en Dagelijks tonen historische gegevens voor elke dag vanaf 2026, Maandelijks voor elke maand vanaf 1900. Alle datasets zijn in bèta. Normalen tonen het gemiddelde {period} van elke kalendermaand."
+          "text": "Live toont de nieuwste waarnemingen van de afgelopen drie dagen. Per uur en Dagelijks tonen historische gegevens voor elke dag vanaf 2026, Maandelijks voor elke maand vanaf 1900. Normalen tonen het gemiddelde {period} van elke kalendermaand en van het jaar. Alle datasets zijn in bèta."
         },
         "parameters": {
           "heading": "Parameters",
@@ -2624,11 +2643,11 @@ $navbar-height: 61px;
         },
         "timeline": {
           "heading": "Tijdlijn",
-          "text": "Stap door de uren, dagen of maanden, of druk op afspelen om ze te animeren. De pijlen gaan verder naar de vorige of volgende dag, maand of het vorige of volgende jaar. Met de datumkiezer spring je naar een andere datum."
+          "text": "Stap door de uren, dagen of maanden, of druk op afspelen om ze te animeren. De pijlen gaan verder naar de vorige of volgende dag, maand of het vorige of volgende jaar. Met de datumkiezer spring je naar een andere datum. Bij de normalen stap je door de kalendermaanden en het jaar."
         },
         "stations": {
           "heading": "Stations",
-          "text": "Stations die dicht bij elkaar liggen worden gegroepeerd en tonen hun gemiddelde (weersomstandigheden: de meest voorkomende). Zoom in voor afzonderlijke stations en selecteer er een voor details. In de kaartopties stel je in hoeveel stations worden getoond."
+          "text": "Stations die dicht bij elkaar liggen worden gegroepeerd en tonen hun gemiddelde (weersomstandigheden: de meest voorkomende). Zoom in voor afzonderlijke stations en selecteer er een voor details. In de kaartopties stel je in hoeveel stations worden getoond en of waarden decimalen hebben."
         },
         "layers": {
           "heading": "Kaartlagen",
@@ -2688,6 +2707,7 @@ $navbar-height: 61px;
     "previousDay": "Jour précédent",
     "nextDay": "Jour suivant",
     "month": "Mois",
+    "annual": "Année",
     "previousMonth": "Mois précédent",
     "previousYear": "Année précédente",
     "nextYear": "Année suivante",
@@ -2805,7 +2825,7 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Jeux de données",
-          "text": "En direct affiche les dernières observations des trois derniers jours. Horaire et Quotidien affichent des données historiques pour n’importe quel jour depuis 2026, Mensuel pour n’importe quel mois depuis 1900. Tous les jeux de données sont en bêta. Les normales montrent la moyenne {period} de chaque mois."
+          "text": "En direct affiche les dernières observations des trois derniers jours. Horaire et Quotidien affichent des données historiques pour n’importe quel jour depuis 2026, Mensuel pour n’importe quel mois depuis 1900. Les normales montrent la moyenne {period} de chaque mois et de l’année. Tous les jeux de données sont en bêta."
         },
         "parameters": {
           "heading": "Paramètres",
@@ -2813,11 +2833,11 @@ $navbar-height: 61px;
         },
         "timeline": {
           "heading": "Chronologie",
-          "text": "Parcourez les heures, les jours ou les mois, ou appuyez sur lecture pour les animer. Les flèches continuent vers le jour, le mois ou l’année précédents ou suivants. Utilisez le sélecteur de date pour passer à une autre date."
+          "text": "Parcourez les heures, les jours ou les mois, ou appuyez sur lecture pour les animer. Les flèches continuent vers le jour, le mois ou l’année précédents ou suivants. Utilisez le sélecteur de date pour passer à une autre date. Pour les normales, parcourez les mois et l’année."
         },
         "stations": {
           "heading": "Stations",
-          "text": "Les stations proches sont regroupées et affichent leur moyenne (conditions météo : la plus fréquente). Zoomez pour voir les stations individuelles et sélectionnez-en une pour ses détails. Les options de la carte définissent le nombre de stations affichées."
+          "text": "Les stations proches sont regroupées et affichent leur moyenne (conditions météo : la plus fréquente). Zoomez pour voir les stations individuelles et sélectionnez-en une pour ses détails. Les options de la carte définissent le nombre de stations affichées et si les valeurs ont des décimales."
         },
         "layers": {
           "heading": "Calques",
@@ -2877,6 +2897,7 @@ $navbar-height: 61px;
     "previousDay": "Dia anterior",
     "nextDay": "Dia seguinte",
     "month": "Mês",
+    "annual": "Ano",
     "previousMonth": "Mês anterior",
     "previousYear": "Ano anterior",
     "nextYear": "Ano seguinte",
@@ -2994,7 +3015,7 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Conjuntos de dados",
-          "text": "Ao vivo mostra as últimas observações dos últimos três dias. Por hora e Diário mostram dados históricos de qualquer dia a partir de 2026, Mensal de qualquer mês a partir de 1900. Todos os conjuntos de dados estão em beta. As normais mostram a média {period} de cada mês."
+          "text": "Ao vivo mostra as últimas observações dos últimos três dias. Por hora e Diário mostram dados históricos de qualquer dia a partir de 2026, Mensal de qualquer mês a partir de 1900. As normais mostram a média {period} de cada mês e do ano. Todos os conjuntos de dados estão em beta."
         },
         "parameters": {
           "heading": "Parâmetros",
@@ -3002,11 +3023,11 @@ $navbar-height: 61px;
         },
         "timeline": {
           "heading": "Linha do tempo",
-          "text": "Percorra as horas, os dias ou os meses, ou prima reproduzir para os animar. As setas continuam para o dia, mês ou ano anterior ou seguinte. Use o seletor de data para ir para outra data."
+          "text": "Percorra as horas, os dias ou os meses, ou prima reproduzir para os animar. As setas continuam para o dia, mês ou ano anterior ou seguinte. Use o seletor de data para ir para outra data. Nas normais, percorre os meses e o ano."
         },
         "stations": {
           "heading": "Estações",
-          "text": "As estações próximas são agrupadas e mostram a sua média (condições meteorológicas: a mais frequente). Aproxime o mapa para ver estações individuais e selecione uma para ver os detalhes. As opções do mapa definem quantas estações são mostradas."
+          "text": "As estações próximas são agrupadas e mostram a sua média (condições meteorológicas: a mais frequente). Aproxime o mapa para ver estações individuais e selecione uma para ver os detalhes. As opções do mapa definem quantas estações são mostradas e se os valores têm casas decimais."
         },
         "layers": {
           "heading": "Camadas do mapa",
@@ -3066,6 +3087,7 @@ $navbar-height: 61px;
     "previousDay": "Предыдущий день",
     "nextDay": "Следующий день",
     "month": "Месяц",
+    "annual": "Год",
     "previousMonth": "Предыдущий месяц",
     "previousYear": "Предыдущий год",
     "nextYear": "Следующий год",
@@ -3183,7 +3205,7 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Наборы данных",
-          "text": "«Сейчас» показывает последние наблюдения за три дня. «По часам» и «По дням» показывают архивные данные за любой день начиная с 2026 года, «По месяцам» — за любой месяц начиная с 1900 года. Все наборы данных находятся в бета-версии. Нормы показывают среднее за {period} для каждого месяца."
+          "text": "«Сейчас» показывает последние наблюдения за три дня. «По часам» и «По дням» показывают архивные данные за любой день начиная с 2026 года, «По месяцам» — за любой месяц начиная с 1900 года. Нормы показывают среднее за {period} для каждого месяца и для года. Все наборы данных находятся в бета-версии."
         },
         "parameters": {
           "heading": "Параметры",
@@ -3191,11 +3213,11 @@ $navbar-height: 61px;
         },
         "timeline": {
           "heading": "Шкала времени",
-          "text": "Переключайте часы, дни или месяцы либо нажмите воспроизведение для анимации. Стрелки переходят к предыдущему или следующему дню, месяцу или году. Чтобы перейти к другой дате, используйте выбор даты."
+          "text": "Переключайте часы, дни или месяцы либо нажмите воспроизведение для анимации. Стрелки переходят к предыдущему или следующему дню, месяцу или году. Чтобы перейти к другой дате, используйте выбор даты. В режиме норм переключаются месяцы и год."
         },
         "stations": {
           "heading": "Станции",
-          "text": "Соседние станции объединяются в группы и показывают среднее значение (погодные условия: самые частые). Приблизьте карту, чтобы увидеть отдельные станции, и выберите станцию для подробностей. В настройках карты задаётся количество показываемых станций."
+          "text": "Соседние станции объединяются в группы и показывают среднее значение (погодные условия: самые частые). Приблизьте карту, чтобы увидеть отдельные станции, и выберите станцию для подробностей. В настройках карты задаётся количество показываемых станций и отображение десятичных знаков."
         },
         "layers": {
           "heading": "Слои карты",

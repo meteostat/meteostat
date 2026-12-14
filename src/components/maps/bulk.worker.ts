@@ -35,6 +35,8 @@ import { DAILY_FIRST_YEAR, DAY, dailyUrl } from './daily';
 import { MONTHLY_FIRST_YEAR, monthlyUrl, nextMonth } from './monthly';
 import type { BulkDataset } from './loadBulk';
 import {
+  ANNUAL,
+  annualNormal,
   NormalsAccumulator,
   normalOf,
   normalsSteps,
@@ -310,7 +312,7 @@ function withAnomalies(rows: ObservationRow[], normals: Map<string, StationNorma
   });
 }
 
-/** The normals as data: one row per station and calendar month (normalsSteps) */
+/** The normals as data: one row per station and calendar month, and the annual ones (normalsSteps) */
 async function loadNormals(locale: string) {
   const [stationNormals, stationRows] = await Promise.all([getNormals(), getStations()]);
   const steps = normalsSteps(referencePeriod());
@@ -318,7 +320,7 @@ async function loadNormals(locale: string) {
   for (const [station, normals] of stationNormals) {
     steps.forEach((time, month) => {
       const values = NORMALS_COLUMNS.map((_, column) => {
-        const value = normalOf(normals, column, month);
+        const value = month === ANNUAL ? annualNormal(normals, column) : normalOf(normals, column, month);
         return Number.isNaN(value) ? null : value;
       });
       if (values.some((value) => value !== null)) rows.push([station, time, null, ...values]);

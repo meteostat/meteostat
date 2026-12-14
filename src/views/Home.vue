@@ -35,6 +35,42 @@
       </div>
     </section>
 
+    <!-- Weather maps -->
+    <section class="home-section">
+      <div class="home-card home-maps">
+        <div class="home-maps-copy">
+          <span class="home-eyebrow">{{ t('mapsEyebrow') }}</span>
+          <h2>{{ t('mapsTitle') }}</h2>
+          <p>{{ t('mapsText') }}</p>
+          <div class="home-maps-modes">
+            <router-link
+              v-for="item in mapModes"
+              :key="item.id"
+              :to="{ path: $lp('/maps'), query: item.query }"
+              class="home-maps-mode"
+            >
+              <icon :icon="['fas', item.icon]" class="home-maps-mode-icon" />
+              <span class="home-maps-mode-text">
+                <strong>{{ t(`mapModes.${item.id}.label`) }}</strong>
+                <small>{{ t(`mapModes.${item.id}.text`, { period }) }}</small>
+              </span>
+            </router-link>
+          </div>
+        </div>
+        <!-- Decorative: station markers colored by temperature -->
+        <router-link :to="$lp('/maps')" class="home-maps-preview" tabindex="-1" aria-hidden="true">
+          <span
+            v-for="(marker, i) in previewMarkers"
+            :key="i"
+            :class="marker.cluster ? 'home-maps-cluster' : 'home-maps-station'"
+            :style="{ left: `${marker.x}%`, top: `${marker.y}%`, background: marker.color, color: marker.text }"
+          >
+            {{ marker.value }}
+          </span>
+        </router-link>
+      </div>
+    </section>
+
     <!-- Community and developers -->
     <section class="home-section home-cards">
       <div class="home-card">
@@ -84,6 +120,8 @@ import { useI18n } from 'vue-i18n';
 import { encodePlacemark } from '~/utils/placemarks';
 import { fetchJson } from '~/utils/api';
 import HeroStripes from '~/components/home/HeroStripes.vue';
+import { MAP_MODES, colorOf, findParameter, textColorOn } from '~/components/maps/parameters';
+import { periodLabel, referencePeriod } from '~/components/maps/normals';
 
 const icon = (d: string) =>
   `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -110,6 +148,34 @@ const DEV_LINKS = [
   { label: 'datasets', to: '/docs/data' }
 ];
 
+/** Map datasets (weather maps card): the live map has no mode in its URL */
+const MAP_LINKS = MAP_MODES.filter((mode) => mode.available).map(({ id, icon }) => ({
+  id,
+  icon,
+  query: id === 'observations' ? {} : { mode: id }
+}));
+
+/** Preview of the weather maps card: station markers (x, y in %) and clusters with temperatures */
+const PREVIEW = [
+  { x: 14, y: 18, value: 11, cluster: true },
+  { x: 36, y: 12, value: 14 },
+  { x: 58, y: 22, value: 16, cluster: true },
+  { x: 82, y: 14, value: 9 },
+  { x: 24, y: 42, value: 17 },
+  { x: 46, y: 38, value: 19, cluster: true },
+  { x: 70, y: 46, value: 18 },
+  { x: 90, y: 36, value: 13, cluster: true },
+  { x: 12, y: 68, value: 22, cluster: true },
+  { x: 34, y: 64, value: 24 },
+  { x: 56, y: 70, value: 27, cluster: true },
+  { x: 78, y: 66, value: 25 },
+  { x: 28, y: 88, value: 29 },
+  { x: 66, y: 90, value: 31, cluster: true },
+  { x: 88, y: 84, value: 33 }
+];
+
+const temperature = findParameter('temp')!;
+
 export default defineComponent({
   name: 'Home',
 
@@ -118,7 +184,19 @@ export default defineComponent({
   setup(): Record<string, any> {
     const { t } = useI18n();
 
-    return { t, features: FEATURES, devLinks: DEV_LINKS };
+    const previewMarkers = PREVIEW.map((marker) => {
+      const color = colorOf(temperature, marker.value);
+      return { ...marker, color, text: textColorOn(color) };
+    });
+
+    return {
+      t,
+      features: FEATURES,
+      devLinks: DEV_LINKS,
+      mapModes: MAP_LINKS,
+      period: periodLabel(referencePeriod()),
+      previewMarkers
+    };
   },
 
   methods: {
@@ -370,6 +448,124 @@ export default defineComponent({
   }
 }
 
+/* Weather maps -------------------------------------------------------------- */
+.home-maps {
+  display: grid;
+  gap: 2rem;
+  align-items: center;
+
+  @include media-breakpoint-up(lg) {
+    grid-template-columns: 1.15fr 1fr;
+    gap: 3rem;
+  }
+
+  p {
+    max-width: 38rem;
+  }
+}
+
+.home-maps-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 0.5rem;
+}
+
+.home-maps-mode {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--ms-border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ms-ink);
+  text-decoration: none;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+
+  &-icon {
+    flex: none;
+    width: 1.1rem;
+    color: var(--ms-primary);
+  }
+
+  &-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+
+    strong {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    small {
+      color: var(--ms-muted);
+      font-size: 0.75rem;
+      // Long translations (e.g. "Aktuelle Beobachtungen") on narrow buttons
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  &:hover {
+    border-color: rgba(var(--ms-primary-rgb), 0.45);
+    color: var(--ms-primary);
+  }
+}
+
+.home-maps-preview {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--ms-border);
+  border-radius: 12px;
+  background:
+    radial-gradient(circle at 1px 1px, rgba(15, 27, 45, 0.1) 1px, transparent 0) 0 0 / 18px 18px,
+    radial-gradient(420px 260px at 30% 30%, rgba(#9fc9df, 0.35), transparent 70%),
+    linear-gradient(180deg, #eef4f8, #f7f4ee);
+
+  // Phones: the dataset buttons are enough
+  @include media-breakpoint-down(md) {
+    display: none;
+  }
+}
+
+.home-maps-station,
+.home-maps-cluster {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.home-maps-station {
+  min-width: 30px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(15, 27, 45, 0.3);
+}
+
+.home-maps-cluster {
+  width: 36px;
+  height: 36px;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(15, 27, 45, 0.25);
+  font-size: 0.8rem;
+}
+
 .home-dev-links {
   display: grid;
   grid-template-columns: 1fr;
@@ -456,7 +652,17 @@ export default defineComponent({
     "python": "Python library",
     "cli": "Command line",
     "api": "JSON API",
-    "datasets": "Datasets"
+    "datasets": "Datasets",
+    "mapsEyebrow": "Weather maps",
+    "mapsTitle": "Explore the Weather on a Map.",
+    "mapsText": "See temperature, precipitation, wind and more from thousands of weather stations at a glance. Step through the latest hours, any day or month, or compare with the long-term climate.",
+    "mapModes": {
+      "observations": { "label": "Live", "text": "Latest observations" },
+      "hourly": { "label": "Hourly", "text": "Hour by hour" },
+      "daily": { "label": "Daily", "text": "Day by day" },
+      "monthly": { "label": "Monthly", "text": "Since 1900" },
+      "normals": { "label": "Normals", "text": "{period}" }
+    }
   },
   "de": {
     "$slogan": "Wetterrückblick und Klimadaten",
@@ -497,7 +703,17 @@ export default defineComponent({
     "python": "Python-Bibliothek",
     "cli": "Kommandozeile",
     "api": "JSON-API",
-    "datasets": "Datensätze"
+    "datasets": "Datensätze",
+    "mapsEyebrow": "Wetterkarten",
+    "mapsTitle": "Das Wetter auf der Karte.",
+    "mapsText": "Temperatur, Niederschlag, Wind und mehr von tausenden Wetterstationen auf einen Blick. Gehen Sie durch die letzten Stunden, jeden Tag oder Monat, oder vergleichen Sie mit dem langjährigen Klima.",
+    "mapModes": {
+      "observations": { "label": "Live", "text": "Aktuelle Beobachtungen" },
+      "hourly": { "label": "Stündlich", "text": "Stunde für Stunde" },
+      "daily": { "label": "Täglich", "text": "Tag für Tag" },
+      "monthly": { "label": "Monatlich", "text": "Seit 1900" },
+      "normals": { "label": "Normalwerte", "text": "{period}" }
+    }
   },
   "it": {
     "$slogan": "L'archivio del meteo",
@@ -538,7 +754,17 @@ export default defineComponent({
     "python": "Libreria Python",
     "cli": "Riga di comando",
     "api": "API JSON",
-    "datasets": "Dataset"
+    "datasets": "Dataset",
+    "mapsEyebrow": "Mappe meteo",
+    "mapsTitle": "Il meteo sulla mappa.",
+    "mapsText": "Temperatura, precipitazioni, vento e altro da migliaia di stazioni meteo a colpo d’occhio. Scorri le ultime ore, qualsiasi giorno o mese, o confronta con il clima di lungo periodo.",
+    "mapModes": {
+      "observations": { "label": "Live", "text": "Ultime osservazioni" },
+      "hourly": { "label": "Orario", "text": "Ora per ora" },
+      "daily": { "label": "Giornaliero", "text": "Giorno per giorno" },
+      "monthly": { "label": "Mensile", "text": "Dal 1900" },
+      "normals": { "label": "Normali", "text": "{period}" }
+    }
   },
   "es": {
     "$slogan": "El archivo del tiempo",
@@ -579,7 +805,17 @@ export default defineComponent({
     "python": "Biblioteca Python",
     "cli": "Línea de comandos",
     "api": "API JSON",
-    "datasets": "Conjuntos de datos"
+    "datasets": "Conjuntos de datos",
+    "mapsEyebrow": "Mapas meteorológicos",
+    "mapsTitle": "El tiempo en el mapa.",
+    "mapsText": "Temperatura, precipitación, viento y más de miles de estaciones meteorológicas de un vistazo. Recorre las últimas horas, cualquier día o mes, o compara con el clima a largo plazo.",
+    "mapModes": {
+      "observations": { "label": "En vivo", "text": "Últimas observaciones" },
+      "hourly": { "label": "Por hora", "text": "Hora a hora" },
+      "daily": { "label": "Diario", "text": "Día a día" },
+      "monthly": { "label": "Mensual", "text": "Desde 1900" },
+      "normals": { "label": "Normales", "text": "{period}" }
+    }
   },
   "nl": {
     "$slogan": "Het geheugen van het weer",
@@ -620,7 +856,17 @@ export default defineComponent({
     "python": "Python-bibliotheek",
     "cli": "Opdrachtregel",
     "api": "JSON-API",
-    "datasets": "Datasets"
+    "datasets": "Datasets",
+    "mapsEyebrow": "Weerkaarten",
+    "mapsTitle": "Het weer op de kaart.",
+    "mapsText": "Temperatuur, neerslag, wind en meer van duizenden weerstations in één oogopslag. Blader door de afgelopen uren, elke dag of maand, of vergelijk met het langjarige klimaat.",
+    "mapModes": {
+      "observations": { "label": "Live", "text": "Nieuwste waarnemingen" },
+      "hourly": { "label": "Per uur", "text": "Uur voor uur" },
+      "daily": { "label": "Dagelijks", "text": "Dag voor dag" },
+      "monthly": { "label": "Maandelijks", "text": "Sinds 1900" },
+      "normals": { "label": "Normalen", "text": "{period}" }
+    }
   },
   "fr": {
     "$slogan": "La mémoire de la météo",
@@ -661,7 +907,17 @@ export default defineComponent({
     "python": "Bibliothèque Python",
     "cli": "Ligne de commande",
     "api": "API JSON",
-    "datasets": "Jeux de données"
+    "datasets": "Jeux de données",
+    "mapsEyebrow": "Cartes météo",
+    "mapsTitle": "La météo sur la carte.",
+    "mapsText": "Température, précipitations, vent et plus encore de milliers de stations météo en un coup d’œil. Parcourez les dernières heures, n’importe quel jour ou mois, ou comparez avec le climat à long terme.",
+    "mapModes": {
+      "observations": { "label": "En direct", "text": "Dernières observations" },
+      "hourly": { "label": "Horaire", "text": "Heure par heure" },
+      "daily": { "label": "Quotidien", "text": "Jour après jour" },
+      "monthly": { "label": "Mensuel", "text": "Depuis 1900" },
+      "normals": { "label": "Normales", "text": "{period}" }
+    }
   },
   "pt": {
     "$slogan": "O arquivo do tempo",
@@ -702,7 +958,17 @@ export default defineComponent({
     "python": "Biblioteca Python",
     "cli": "Linha de comandos",
     "api": "API JSON",
-    "datasets": "Conjuntos de dados"
+    "datasets": "Conjuntos de dados",
+    "mapsEyebrow": "Mapas meteorológicos",
+    "mapsTitle": "O tempo no mapa.",
+    "mapsText": "Temperatura, precipitação, vento e muito mais de milhares de estações meteorológicas num relance. Percorra as últimas horas, qualquer dia ou mês, ou compare com o clima de longo prazo.",
+    "mapModes": {
+      "observations": { "label": "Ao vivo", "text": "Últimas observações" },
+      "hourly": { "label": "Por hora", "text": "Hora a hora" },
+      "daily": { "label": "Diário", "text": "Dia a dia" },
+      "monthly": { "label": "Mensal", "text": "Desde 1900" },
+      "normals": { "label": "Normais", "text": "{period}" }
+    }
   },
   "ru": {
     "$slogan": "Летопись погоды",
@@ -743,7 +1009,17 @@ export default defineComponent({
     "python": "Библиотека Python",
     "cli": "Командная строка",
     "api": "JSON API",
-    "datasets": "Наборы данных"
+    "datasets": "Наборы данных",
+    "mapsEyebrow": "Карты погоды",
+    "mapsTitle": "Погода на карте.",
+    "mapsText": "Температура, осадки, ветер и многое другое с тысяч метеостанций — с одного взгляда. Листайте последние часы, любой день или месяц или сравнивайте с многолетним климатом.",
+    "mapModes": {
+      "observations": { "label": "Сейчас", "text": "Последние наблюдения" },
+      "hourly": { "label": "По часам", "text": "Час за часом" },
+      "daily": { "label": "По дням", "text": "День за днём" },
+      "monthly": { "label": "По месяцам", "text": "С 1900 года" },
+      "normals": { "label": "Нормы", "text": "{period}" }
+    }
   }
 }
 </i18n>

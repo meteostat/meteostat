@@ -159,6 +159,8 @@ export interface TimelineLabels {
   latest: string;
   now: string;
   localTime: string;
+  /** Calendar months: the step after December (the annual normals) */
+  year?: string;
 }
 
 /**
@@ -288,6 +290,10 @@ export default defineComponent({
       const month = new Intl.DateTimeFormat(this.locale, { month: 'short', timeZone: 'UTC' });
       return this.steps.map((time, index) => {
         const number = new Date(time).getUTCMonth();
+        // Calendar months: the year after December
+        if (this.isYear(time)) {
+          return { index, position: index / this.last, label: this.labels.year!, day: true, wide: true };
+        }
         return {
           index,
           position: index / this.last,
@@ -386,8 +392,20 @@ export default defineComponent({
       this.go(Number((event.target as HTMLInputElement).value));
     },
 
-    /** Name of a calendar month, e.g. "September" */
+    /** Calendar months: the step after December (in the next year) is the year */
+    isYear(time: number): boolean {
+      const first = this.steps[0];
+      return (
+        this.unit === 'calendarMonth' &&
+        this.labels.year !== undefined &&
+        first !== undefined &&
+        new Date(time).getUTCFullYear() > new Date(first).getUTCFullYear()
+      );
+    },
+
+    /** Name of a calendar month, e.g. "September", or the year label */
     monthName(time: number): string {
+      if (this.isYear(time)) return this.labels.year!;
       return new Date(time).toLocaleDateString(this.locale, { month: 'long', timeZone: 'UTC' });
     },
 
