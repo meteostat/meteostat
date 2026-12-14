@@ -18,7 +18,7 @@ __appname__ = "meteostat"
 try:
     __version__ = version("meteostat")
 except PackageNotFoundError:  # pragma: no cover
-    __version__ = "0.0.0"
+    __version__ = "2.3.1"
 
 from meteostat.api.daily import daily
 from meteostat.api.hourly import hourly
