@@ -10,7 +10,7 @@
 <!-- PROJECT LOGO -->
 <br />
 <div align="center">
-  <a href="https://github.com/meteostat/cli">
+  <a href="https://github.com/meteostat/meteostat/tree/main/cli">
     <img src="https://media.meteostat.net/icon.svg" alt="Meteostat Logo" width="80" height="80">
   </a>
 
@@ -19,12 +19,12 @@
   <p align="center">
     Access weather and climate data through the terminal.
     <p>
-      <a href="https://dev.meteostat.net/cli"><strong>Explore the docs »</strong></a>
+      <a href="https://meteostat.net/docs/cli"><strong>Explore the docs »</strong></a>
     </p>
     <p>
       <a href="https://meteostat.net">Visit Website</a>
       &middot;
-      <a href="https://github.com/meteostat/cli/issues">Report Bug</a>
+      <a href="https://github.com/meteostat/meteostat/issues">Report Bug</a>
       &middot;
       <a href="https://github.com/orgs/meteostat/discussions">Request Feature</a>
     </p>
@@ -45,7 +45,7 @@ For plotting capabilities (`png` and `svg` output), install the `plot` extra:
 uv tool install "meteostat-cli[plot]"
 ```
 
-To [contribute to the weather stations directory](https://dev.meteostat.net/cli/stations/contributing) using `meteo station add`, `edit`, `validate` and `build`, install the `contrib` extra:
+To [contribute to the weather stations directory](https://meteostat.net/docs/cli/stations/contributing) using `meteo station add`, `edit`, `validate` and `build`, install the `contrib` extra:
 
 ```bash
 uv tool install "meteostat-cli[contrib]"
@@ -87,13 +87,15 @@ station
 
 ## 📖 Documentation
 
-Please refer to the [official documentation](https://dev.meteostat.net/cli) for detailed usage instructions and examples.
+Please refer to the [official documentation](https://meteostat.net/docs/cli) for detailed usage instructions and examples.
 
 ## 🤝 Contributing
 
-Please read our [contributing guidelines](https://dev.meteostat.net/contributing) for details on how to contribute to Meteostat.
+Please read our [contributing guidelines](https://github.com/meteostat/meteostat/blob/main/CONTRIBUTING.md) for details on how to contribute to Meteostat. The CLI lives in the `cli/` folder of the [Meteostat monorepo](https://github.com/meteostat/meteostat).
 
 ### Local Development
+
+From inside the `cli/` folder, run:
 
 ```bash
 uv tool install --force -e ".[plot,contrib,providers]"
@@ -107,13 +109,13 @@ meteo [YOUR_COMMAND]
 
 ## 📄 License
 
-The Meteostat CLI is licensed under the [**MIT License**](https://github.com/meteostat/cli/blob/main/LICENSE). Data provided by Meteostat is licensed under [**Creative Commons Attribution 4.0 International (CC BY 4.0)**](https://creativecommons.org/licenses/by/4.0). See the [documentation](https://dev.meteostat.net/license) for details.
+The Meteostat CLI is licensed under the [**MIT License**](https://github.com/meteostat/meteostat/blob/main/cli/LICENSE). Data provided by Meteostat is licensed under [**Creative Commons Attribution 4.0 International (CC BY 4.0)**](https://creativecommons.org/licenses/by/4.0). See the [documentation](https://meteostat.net/docs/license) for details.
 
 <!-- MARKDOWN LINKS & IMAGES -->
 
 [pypi-shield]: https://img.shields.io/pypi/v/meteostat-cli
 [pypi-url]: https://pypi.org/project/meteostat-cli/
-[issues-shield]: https://img.shields.io/github/issues/meteostat/cli.svg
-[issues-url]: https://github.com/meteostat/cli/issues
-[license-shield]: https://img.shields.io/github/license/meteostat/cli.svg
-[license-url]: https://github.com/meteostat/cli/blob/main/LICENSE
+[issues-shield]: https://img.shields.io/github/issues/meteostat/meteostat.svg
+[issues-url]: https://github.com/meteostat/meteostat/issues
+[license-shield]: https://img.shields.io/github/license/meteostat/meteostat.svg
+[license-url]: https://github.com/meteostat/meteostat/blob/main/cli/LICENSE

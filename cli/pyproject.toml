@@ -44,9 +44,10 @@ meteo = "meteo.cli:main"
 meteostat-cli = "meteo.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/meteostat/cli"
-Repository = "https://github.com/meteostat/cli"
-Issues = "https://github.com/meteostat/cli/issues"
+Homepage = "https://meteostat.net/docs/cli"
+Repository = "https://github.com/meteostat/meteostat/tree/main/cli"
+Issues = "https://github.com/meteostat/meteostat/issues"
+Changelog = "https://github.com/meteostat/meteostat/blob/main/cli/CHANGELOG.md"
 
 [dependency-groups]
 dev = [
