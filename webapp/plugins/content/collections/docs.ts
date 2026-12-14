@@ -8,7 +8,7 @@ import matter from 'gray-matter';
 import type { Crumb, DocMeta, Section, SidebarConfigItem, SidebarItem, SidebarsConfig } from '../types.ts';
 
 export const DOCS_BASE = '/docs';
-const EDIT_BASE = 'https://github.com/meteostat/webapp/edit/main/';
+const EDIT_BASE = 'https://github.com/meteostat/meteostat/edit/main/webapp/';
 
 export interface DocEntry {
   /** Docusaurus doc id, e.g. python/timeseries/hourly or data-bulk-overview */
