@@ -19,14 +19,14 @@ For Claude, run the following command:
 
 ```bash
 curl -o .claude/skills/meteo/SKILL.md \
-  https://raw.githubusercontent.com/meteostat/cli/refs/heads/main/.claude/skills/meteo/SKILL.md
+  https://raw.githubusercontent.com/meteostat/meteostat/refs/heads/main/cli/.claude/skills/meteo/SKILL.md
 ```
 
 or using `wget`:
 
 ```bash
 wget -O .claude/skills/meteo/SKILL.md \
-  https://raw.githubusercontent.com/meteostat/cli/refs/heads/main/.claude/skills/meteo/SKILL.md
+  https://raw.githubusercontent.com/meteostat/meteostat/refs/heads/main/cli/.claude/skills/meteo/SKILL.md
 ```
 
 :::::
@@ -36,14 +36,14 @@ For GitHub Copilot, run the following command:
 
 ```bash
 curl -o .copilot/skills/meteo/SKILL.md \
-  https://raw.githubusercontent.com/meteostat/cli/refs/heads/main/.copilot/skills/meteo/SKILL.md
+  https://raw.githubusercontent.com/meteostat/meteostat/refs/heads/main/cli/.claude/skills/meteo/SKILL.md
 ```
 
 or using `wget`:
 
 ```bash
 wget -O .copilot/skills/meteo/SKILL.md \
-  https://raw.githubusercontent.com/meteostat/cli/refs/heads/main/.copilot/skills/meteo/SKILL.md
+  https://raw.githubusercontent.com/meteostat/meteostat/refs/heads/main/cli/.claude/skills/meteo/SKILL.md
 ```
 
 :::::
@@ -53,14 +53,14 @@ For OpenCode, run the following command:
 
 ```bash
 curl -o .opencode/skills/meteo/SKILL.md \
-  https://raw.githubusercontent.com/meteostat/cli/refs/heads/main/.opencode/skills/meteo/SKILL.md
+  https://raw.githubusercontent.com/meteostat/meteostat/refs/heads/main/cli/.claude/skills/meteo/SKILL.md
 ```
 
   or using `wget`:
 
 ```bash
 wget -O .opencode/skills/meteo/SKILL.md \
-  https://raw.githubusercontent.com/meteostat/cli/refs/heads/main/.opencode/skills/meteo/SKILL.md
+  https://raw.githubusercontent.com/meteostat/meteostat/refs/heads/main/cli/.claude/skills/meteo/SKILL.md
 ```
 
 :::::
@@ -70,14 +70,14 @@ For Kiro, run the following command:
 
 ```bash
 curl -o .kiro/skills/meteo/SKILL.md \
-  https://raw.githubusercontent.com/meteostat/cli/refs/heads/main/.kiro/skills/meteo/SKILL.md
+  https://raw.githubusercontent.com/meteostat/meteostat/refs/heads/main/cli/.claude/skills/meteo/SKILL.md
 ```
 
   or using `wget`:
 
 ```bash
 wget -O .kiro/skills/meteo/SKILL.md \
-  https://raw.githubusercontent.com/meteostat/cli/refs/heads/main/.kiro/skills/meteo/SKILL.md
+  https://raw.githubusercontent.com/meteostat/meteostat/refs/heads/main/cli/.claude/skills/meteo/SKILL.md
 ```
 
 :::::

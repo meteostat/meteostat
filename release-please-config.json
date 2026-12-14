@@ -16,6 +16,20 @@
       "component": "api",
       "initial-version": "0.1.0",
       "changelog-path": "CHANGELOG.md"
+    },
+    "cli": {
+      "release-type": "python",
+      "package-name": "meteostat-cli",
+      "component": "cli",
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        "meteo/__init__.py",
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name==\"meteostat-cli\")].version"
+        }
+      ]
     }
   }
 }

@@ -6,6 +6,7 @@ name: Release
 #
 #   python/  →  v<version>      →  PyPI
 #   api/     →  api-v<version>  →  Docker Hub and GHCR (meteostat/api)
+#   cli/     →  cli-v<version>  →  PyPI (meteostat-cli)
 #
 # Releases created with GITHUB_TOKEN don't trigger other workflows, so
 # publishing is called from here.
@@ -29,6 +30,8 @@ jobs:
       python_tag: ${{ steps.release.outputs['python--tag_name'] }}
       api_release: ${{ steps.release.outputs['api--release_created'] }}
       api_tag: ${{ steps.release.outputs['api--tag_name'] }}
+      cli_release: ${{ steps.release.outputs['cli--release_created'] }}
+      cli_tag: ${{ steps.release.outputs['cli--tag_name'] }}
     steps:
       - id: release
         uses: googleapis/release-please-action@v4
@@ -57,4 +60,16 @@ jobs:
     uses: ./.github/workflows/api-publish.yml
     with:
       tag: ${{ needs.release-please.outputs.api_tag }}
+    secrets: inherit
+
+  cli:
+    name: Publish CLI package
+    needs: release-please
+    if: ${{ needs.release-please.outputs.cli_release == 'true' }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/cli-publish.yml
+    with:
+      tag: ${{ needs.release-please.outputs.cli_tag }}
     secrets: inherit
