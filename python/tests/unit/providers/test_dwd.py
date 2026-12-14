@@ -206,6 +206,44 @@ class TestDwdClimat:
         assert pd.isna(df.loc[datetime(2025, 3, 1), P.TSUN])  # missing
 
 
+class TestDwdClimatFindFile:
+    """Matching a station's file, by WMO ID, in an FTP listing"""
+
+    class Listing:
+        def __init__(self, files: list[str]):
+            self.files = files
+
+        def cwd(self, path: str) -> None:
+            pass
+
+        def nlst(self) -> list[str]:
+            return self.files
+
+    def find(self, files: list[str], mode: str, station_code: str):
+        return climat.find_file(
+            self.Listing(files), mode, "air_temperature_mean", station_code
+        )
+
+    def test_ignores_start_date_matching_wmo_id(self):
+        # Vostok's record starts in 1957-04, which reads like Griffith's 95704
+        files = ["89606_195704_202312.txt", "94203_195202_202312.txt"]
+        assert self.find(files, "historical", "95704") is None
+        assert self.find(files, "historical", "95202") is None
+
+    def test_picks_latest_historical_file_of_station(self):
+        files = [
+            "10637_194901_202212.txt",
+            "10637_194901_202312.txt",
+            "76342_106370_202312.txt",
+        ]
+        assert self.find(files, "historical", "10637") == "10637_194901_202312.txt"
+
+    def test_recent_file_matches_whole_name(self):
+        files = ["10637.txt", "110637.txt", "106370.txt"]
+        assert self.find(files, "recent", "10637") == "10637.txt"
+        assert self.find(files, "recent", "06370") is None
+
+
 class TestDwdPoi:
     """POI files of Dresden-Klotzsche (10488) and Fichtelberg (10578), 2026-12-06/07"""
 
