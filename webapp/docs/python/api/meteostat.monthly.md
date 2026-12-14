@@ -9,7 +9,7 @@ sidebar_position: 2
 Get monthly weather data for a specific station or location.
 
 - **Type:** _Function_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/monthly.py)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/monthly.py)
 
 ## Parameters
 

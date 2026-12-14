@@ -9,7 +9,7 @@ sidebar_position: 5
 Fetch the actual weather/climate data as a Pandas [`DataFrame`](https://pandas.pydata.org/docs/reference/frame.html).
 
 - **Type:** _Method_ of [`TimeSeries`](./meteostat.TimeSeries.md)
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/timeseries.py#L180)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/timeseries.py#L180)
 
 ## Parameters
 

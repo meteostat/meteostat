@@ -9,7 +9,7 @@ sidebar_position: 25
 Change configuration settings temporarily.
 
 - **Type:** _Method_ of [`meteostat.config`](./meteostat.config.md)
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/config.py#L128)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/config.py#L128)
 
 `override` is a context manager: the settings apply to everything inside the `with` block, and the previous settings
 apply again when the block exits, also on errors. Do everything that needs the settings inside the block, including

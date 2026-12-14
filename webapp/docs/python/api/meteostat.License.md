@@ -9,7 +9,7 @@ sidebar_position: 21
 A data license specification.
 
 - **Type:** _Dataclass_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/typing.py#L40)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/typing.py#L40)
 
 The `License` dataclass represents licensing information for meteorological data. It contains details about whether a data source can be used commercially and attribution information. License objects are typically accessed through provider or dataset metadata.
 

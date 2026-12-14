@@ -9,7 +9,7 @@ sidebar_position: 13
 Get the list of all weather stations.
 
 - **Type:** _Function_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/stations.py)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/stations.py)
 
 The list is read from the Meteostat [weather stations](/data/weather-stations) Parquet file, which is cached locally
 (see [`stations_parquet_ttl`](./meteostat.config.md#properties)). Filter it with pandas to find the stations you need.

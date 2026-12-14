@@ -9,13 +9,13 @@ sidebar_position: 24
 Configure the behavior of the Meteostat Python library.
 
 - **Type:** _Singleton_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/config.py)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/config.py)
 
 The `meteostat.config` module allows you to customize how the Meteostat library retrieves, caches, and processes weather data. Configuration options can be modified at runtime, changed temporarily with [`override`](./meteostat.config.override.md), and set via environment variables (e.g. `MS_CACHE_DIRECTORY`, see [`get_env_name`](./meteostat.config.get_env_name.md)).
 
 ## Properties
 
-For default values, please refer to the [source code](https://github.com/meteostat/meteostat/blob/main/meteostat/api/config.py#L195).
+For default values, please refer to the [source code](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/config.py#L195).
 
 | Property                         | Description                                                                                                                                                                                                                      | Type                                          |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |

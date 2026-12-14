@@ -9,7 +9,7 @@ sidebar_position: 10
 Estimate weather data at a specific geographical point based on nearby weather stations.
 
 - **Type:** _Function_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/interpolate.py)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/interpolate.py)
 
 ## Parameters
 

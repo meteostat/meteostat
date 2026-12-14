@@ -9,7 +9,7 @@ sidebar_position: 18
 A class representing a geographical point with latitude, longitude, and optional elevation.
 
 - **Type:** _Class_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/point.py)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/point.py)
 
 ## Parameters
 

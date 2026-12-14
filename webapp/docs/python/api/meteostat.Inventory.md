@@ -9,7 +9,7 @@ sidebar_position: 16
 A weather station's data inventory.
 
 - **Type:** _Class_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/inventory.py)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/inventory.py)
 
 The `Inventory` class represents the available data for a weather station across different parameters and date ranges. It is returned by [`meteostat.inventory`](./meteostat.inventory-function.md) and provides information about which meteorological parameters are available and the time period covered by the data.
 
