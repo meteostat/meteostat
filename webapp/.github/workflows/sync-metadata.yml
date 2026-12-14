@@ -1,0 +1,83 @@
+name: Sync Metadata
+
+# Regenerates src/data/{parameters,providers}.json from Meteostat Python.
+# Ported from meteostat/docs; opens a pull request instead of pushing to main.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout webapp
+        uses: actions/checkout@v4
+
+      - name: Checkout Meteostat Python
+        uses: actions/checkout@v4
+        with:
+          repository: meteostat/meteostat-python
+          ref: next
+          path: meteostat-python
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Install Meteostat Python
+        run: pip install -e ./meteostat-python
+
+      - name: Generate JSON files
+        run: |
+          python - <<'PY'
+          import importlib
+          import json
+          from meteostat.parameters import DEFAULT_PARAMETERS
+          from meteostat.providers.index import DEFAULT_PROVIDERS
+
+          _defaults = {}
+
+          def default_parameters(granularity):
+              name = granularity.value if hasattr(granularity, "value") else str(granularity).lower()
+              if name not in _defaults:
+                  try:
+                      module = importlib.import_module(f"meteostat.api.{name}")
+                      _defaults[name] = set(getattr(module, "DEFAULT_PARAMETERS", []))
+                  except Exception:
+                      _defaults[name] = set()
+              return _defaults[name]
+
+          parameters = [
+              {
+                  "id": p.id,
+                  "name": p.name,
+                  "granularity": p.granularity,
+                  "unit": p.unit,
+                  "dtype": p.dtype,
+                  "default": p.id in default_parameters(p.granularity),
+              }
+              for p in DEFAULT_PARAMETERS
+          ]
+          providers = [
+              {"id": p.id, "name": p.name, "granularity": p.granularity, "parameters": p.parameters}
+              for p in DEFAULT_PROVIDERS
+          ]
+
+          with open("src/data/parameters.json", "w") as f:
+              json.dump(parameters, f, indent=2)
+          with open("src/data/providers.json", "w") as f:
+              json.dump(providers, f, indent=2)
+          PY
+
+      - name: Open pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: chore/sync-metadata
+          add-paths: src/data/*.json
+          commit-message: 'docs: sync parameters and providers with Meteostat Python'
+          title: 'docs: sync parameters and providers with Meteostat Python'
+          body: Automated update of `src/data/parameters.json` and `src/data/providers.json` from `meteostat/meteostat-python@next`.

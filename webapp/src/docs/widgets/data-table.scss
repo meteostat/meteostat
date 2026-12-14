@@ -1,0 +1,166 @@
+@import '~/style/variables';
+
+.data-table {
+  margin: 0 0 1.5rem;
+
+  .data-table-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .data-search {
+    display: flex;
+    flex: 1 1 220px;
+    align-items: center;
+    gap: 0.5rem;
+    height: 38px;
+    padding: 0 0.75rem;
+    border: 1px solid var(--ms-border);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--ms-subtle);
+    transition: all 0.15s;
+
+    &:focus-within {
+      border-color: $primary;
+      box-shadow: 0 0 0 3px rgba($primary, 0.15);
+    }
+
+    input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--ms-ink);
+      font-size: 0.875rem;
+    }
+  }
+
+  .data-select {
+    height: 38px;
+    padding: 0 2rem 0 0.75rem;
+    border: 1px solid var(--ms-border);
+    border-radius: 9px;
+    appearance: none;
+    background: #fff
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235d6b7e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      no-repeat right 0.6rem center / 14px;
+    color: var(--ms-ink);
+    font-size: 0.875rem;
+
+    &:focus {
+      border-color: $primary;
+      outline: 0;
+      box-shadow: 0 0 0 3px rgba($primary, 0.15);
+    }
+  }
+
+  .data-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--ms-text);
+    font-size: 0.875rem;
+    cursor: pointer;
+    user-select: none;
+
+    input {
+      position: absolute;
+      opacity: 0;
+    }
+
+    .track {
+      position: relative;
+      width: 34px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--ms-border-strong);
+      transition: background 0.15s;
+    }
+
+    .thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      transition: transform 0.15s;
+    }
+
+    input:checked + .track {
+      background: $primary;
+
+      .thumb {
+        transform: translateX(14px);
+      }
+    }
+
+    input:focus-visible + .track {
+      box-shadow: 0 0 0 3px rgba($primary, 0.25);
+    }
+  }
+
+  .data-count {
+    margin-left: auto;
+    color: var(--ms-subtle);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .granularities,
+  .param-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .granularities {
+    min-width: 11.5rem;
+  }
+
+  .param-list {
+    min-width: 16rem;
+  }
+
+  .param-list code.match {
+    border-color: rgba($primary, 0.4);
+    background: rgba($primary, 0.1);
+  }
+
+  .data-empty {
+    padding: 2rem !important;
+    color: var(--ms-muted);
+    text-align: center;
+  }
+
+  .data-note {
+    margin-top: 0.6rem;
+    color: var(--ms-muted);
+    font-size: 0.8rem;
+  }
+}
+
+.pill {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--ms-border);
+  border-radius: 999px;
+  background: var(--ms-surface);
+  color: var(--ms-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+
+  &.is-default {
+    border-color: rgba($primary, 0.3);
+    background: rgba($primary, 0.08);
+    color: $primary;
+  }
+}

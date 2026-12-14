@@ -1,0 +1,25 @@
+/**
+ * Design tokens shared by the docs and the app (sub bars, cards, code).
+ */
+:root {
+  // Sticky section bar under the main navbar (docs, station and place pages)
+  --subbar-height: 52px;
+  --ms-primary: #{$primary};
+  --ms-primary-rgb: #{red($primary)}, #{green($primary)}, #{blue($primary)};
+  --ms-ink: #0f1b2d;
+  --ms-text: #2b3442;
+  --ms-muted: #5d6b7e;
+  --ms-subtle: #8693a5;
+  --ms-border: #e3e8ef;
+  --ms-border-strong: #d2d9e3;
+  --ms-surface: #f7f9fc;
+  --ms-surface-2: #eef2f7;
+  --ms-code-bg: #0d1626;
+  --ms-code-header: #15213a;
+  --ms-code-border: #1f2c46;
+  --ms-radius: 10px;
+  --ms-radius-lg: 14px;
+  --ms-shadow-sm: 0 1px 2px rgba(15, 27, 45, 0.06);
+  --ms-shadow: 0 4px 16px -4px rgba(15, 27, 45, 0.12), 0 2px 4px -2px rgba(15, 27, 45, 0.06);
+  --ms-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}

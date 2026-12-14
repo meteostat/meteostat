@@ -1,0 +1,10 @@
+{
+  "position": 2,
+  "label": "Time Series",
+  "collapsible": true,
+  "collapsed": true,
+  "link": {
+    "type": "doc",
+    "id": "data-timeseries-overview"
+  }
+}

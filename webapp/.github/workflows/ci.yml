@@ -1,0 +1,30 @@
+name: CI
+
+# Pull request checks. The build validates all docs content:
+# broken internal links, unknown directives, unknown tags or invalid frontmatter fail it.
+on:
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.head_ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Install
+        run: npm ci
+      - name: Type-check edge worker
+        run: npm run typecheck:worker
+      - name: Test (content integrity, legacy URLs, redirects)
+        run: npm test
+      - name: Build
+        run: npm run build
