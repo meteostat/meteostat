@@ -46,18 +46,12 @@ def connect_to_ftp() -> FTP:
     return ftp
 
 
-def get_flags(string: StringIO) -> list[str]:
+def read_quality_flag(string: StringIO) -> str:
     """
-    Get flags, replacing empty flags with '_' for clarity (' S ' becomes '_S_')
+    Read a value's flags (measurement, quality, source) and return the quality
+    flag, which is blank if the value passed NOAA's quality checks
     """
-    m_flag = string.read(1)
-    m_flag = m_flag if m_flag.strip() else "_"
-    q_flag = string.read(1)
-    q_flag = q_flag if q_flag.strip() else "_"
-    s_flag = string.read(1)
-    s_flag = s_flag if s_flag.strip() else "_"
-
-    return [m_flag + q_flag + s_flag]
+    return string.read(3)[1].strip()
 
 
 def create_df(element: str, dict_element: dict[str, list[str]]) -> pd.DataFrame:
@@ -155,18 +149,17 @@ def dly_to_df(ftp: FTP, station_id: str) -> pd.DataFrame:
                     all_dicts[element]["MONTH"] = []
                     all_dicts[element]["DAY"] = []
                     all_dicts[element][element.upper()] = []
-                    all_dicts[element][element.upper() + "_FLAGS"] = []
 
             value = stream.read(5)
-            flags = get_flags(stream)
-            if value == "-9999":
+            quality_flag = read_quality_flag(stream)
+            # Skip missing values and values that failed NOAA's quality checks
+            if value == "-9999" or quality_flag:
                 continue
             all_dicts[element]["ID"] += [station_id]
             all_dicts[element]["YEAR"] += [year]
             all_dicts[element]["MONTH"] += [month]
             all_dicts[element]["DAY"] += [str(day)]
             all_dicts[element][element.upper()] += [value]
-            all_dicts[element][element.upper() + "_FLAGS"] += flags
 
     # Create dataframes from dict
     all_dfs = {}

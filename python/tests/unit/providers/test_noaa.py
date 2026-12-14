@@ -69,6 +69,13 @@ class TestGhcnd:
         """SNOTEL site USS0009G09S"""
         assert self.get("USS0009G09S").loc[datetime(2012, 7, 1), P.WDIR] == 298  # AWDR
 
+    def test_values_failing_quality_checks_are_dropped(self):
+        """Hilo (USW00021504), March 2021: TMIN -410 with quality flag G"""
+        df = self.get("USW00021504")
+        assert df.loc[datetime(2021, 3, 30), P.TMIN] == 20.0  # 200, no flag
+        assert pd.isna(df.loc[datetime(2021, 3, 31), P.TMIN])  # -410 GW
+        assert df.loc[datetime(2021, 3, 31), P.TMAX] == 27.2  # 272, no flag
+
     def test_cloudiness_from_percent(self):
         """Constructed ACMC line: 0, 25, 50, 75, 100 %"""
         df = self.get("CONSTRUCTED")
