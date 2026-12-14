@@ -16,6 +16,7 @@ All fixtures are **real data**, trimmed to a few records, except where marked _c
 | `gsa/*.json` | GeoSphere Austria Data Hub | Wien Hohe Warte (5904; SYNOP 11035) | hourly/daily 2026-01-09..11; monthly 2026-01..03; SYNOP 2026-11-02 06–12 UTC |
 | `noaa/ghcnd/.../USW00094846.dly` | GHCNd | Chicago O'Hare | January 1984; TAVG January 2005 (no TMAX that month) |
 | `noaa/ghcnd/.../USS0009G09S.dly` | GHCNd | SNOTEL site USS0009G09S | AWDR, July 2012 |
+| `noaa/ghcnd/.../USW00021504.dly` | GHCNd | Hilo International Airport | TMAX/TMIN March 2021 (TMIN on the 31st has quality flag G, downloaded 2026-12-14) |
 | `noaa/ghcnd/.../CONSTRUCTED.dly` | _constructed_ | – | ACMC 0, 25, 50, 75, 100 %: every ACMC value in GHCNd is 0 (checked at all 10 stations that have the element) |
 | `noaa/ghcnh/2024/psv/GHCNh_USW00094846_2024.psv` | GHCNh | Chicago O'Hare | 2024-01-07 11 UTC, 2024-01-09 15–16 UTC |
 | `noaa/isd_lite/2024/725300-94846-2024.gz` | ISD-Lite | Chicago O'Hare | 2024-01-09 15–17 UTC, 2024-01-01 01 UTC (trace precipitation) |
