@@ -9,7 +9,7 @@ sidebar_position: 27
 Get the full name of an environment variable (including prefix) that can be used to set a configuration option.
 
 - **Type:** _Method_ of [`meteostat.config`](./meteostat.config.md)
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/config.py#L169)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/config.py#L169)
 
 ## Parameters
 

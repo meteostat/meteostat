@@ -9,7 +9,7 @@ sidebar_position: 1
 Get daily weather data for a specific station or location.
 
 - **Type:** _Function_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/daily.py)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/daily.py)
 
 ## Parameters
 

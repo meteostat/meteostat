@@ -9,7 +9,7 @@ sidebar_position: 20
 Enumeration of data providers integrated in Meteostat.
 
 - **Type:** _Enumeration_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/enumerations.py#L87)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/enumerations.py#L87)
 
 The `Provider` enumeration defines all available weather data providers that Meteostat can access. Different providers offer different data granularities, parameters, and geographical coverage. You can specify which providers to use when retrieving weather data.
 

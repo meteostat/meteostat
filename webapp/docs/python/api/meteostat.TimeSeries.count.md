@@ -9,7 +9,7 @@ sidebar_position: 6
 Get the number of rows in the whole time series or by parameter. `NaN` values are excluded.
 
 - **Type:** _Method_ of [`TimeSeries`](./meteostat.TimeSeries.md)
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/timeseries.py#L255)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/timeseries.py#L255)
 
 ## Parameters
 

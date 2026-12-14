@@ -9,7 +9,7 @@ sidebar_position: 0
 Get hourly weather data for a specific station or location.
 
 - **Type:** _Function_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/hourly.py)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/hourly.py)
 
 ## Parameters
 

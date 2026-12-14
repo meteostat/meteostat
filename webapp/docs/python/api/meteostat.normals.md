@@ -9,7 +9,7 @@ sidebar_position: 3
 Get climate normals data for a specific station or location.
 
 - **Type:** _Function_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/normals.py)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/normals.py)
 
 ## Parameters
 

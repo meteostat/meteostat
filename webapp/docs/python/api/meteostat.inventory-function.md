@@ -9,7 +9,7 @@ sidebar_position: 15
 Check which data is available for weather stations.
 
 - **Type:** _Function_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/inventory.py)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/inventory.py)
 
 The inventory is read from the Meteostat inventory Parquet file, which is cached locally (see
 [`inventory_parquet_ttl`](./meteostat.config.md#properties)).

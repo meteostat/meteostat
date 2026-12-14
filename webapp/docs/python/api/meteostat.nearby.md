@@ -9,7 +9,7 @@ sidebar_position: 14
 Find weather stations near a geographical point.
 
 - **Type:** _Function_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/nearby.py)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/nearby.py)
 
 ## Parameters
 

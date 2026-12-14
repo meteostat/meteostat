@@ -9,7 +9,7 @@ sidebar_position: 11
 Calculate the lapse rate for temperature parameters based on weather data from multiple stations.
 
 - **Type:** _Function_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/interpolation/lapserate.py)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/interpolation/lapserate.py)
 
 The lapse rate is the rate of temperature change with elevation, expressed in °C per 1000 meters. This function calculates the lapse rate by analyzing temperature data from multiple weather stations at different elevations. This is useful for temperature interpolation and understanding how temperature varies with altitude in a geographical region.
 

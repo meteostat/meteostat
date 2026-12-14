@@ -9,7 +9,7 @@ sidebar_position: 23
 Enumeration of unit systems for meteorological data.
 
 - **Type:** _Enumeration_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/enumerations.py#L77)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/enumerations.py#L77)
 
 The `UnitSystem` enumeration defines the different unit systems available for meteorological parameters in Meteostat. When you fetch data, you can specify which unit system to use, and the data will be automatically converted if necessary. This allows you to work with data in your preferred measurement units.
 

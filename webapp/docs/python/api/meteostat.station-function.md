@@ -9,7 +9,7 @@ sidebar_position: 12
 Get the metadata of a weather station.
 
 - **Type:** _Function_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/station.py)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/station.py)
 
 The metadata is read from the Meteostat [weather stations](/data/weather-stations) Parquet file, which is cached
 locally (see [`stations_parquet_ttl`](./meteostat.config.md#properties)).

@@ -9,7 +9,7 @@ sidebar_position: 26
 Parse environment variables and update the configuration accordingly.
 
 - **Type:** _Method_ of [`meteostat.config`](./meteostat.config.md)
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/config.py#L179)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/config.py#L179)
 
 ## Parameters
 

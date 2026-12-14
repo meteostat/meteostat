@@ -9,7 +9,7 @@ sidebar_position: 9
 Merge multiple time series objects into a single object.
 
 - **Type**: _Function_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/api/merge.py)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/merge.py)
 
 :::warning[Requirements]
 

@@ -9,7 +9,7 @@ sidebar_position: 29
 Delete stale files from the cache.
 
 - **Type:** _Function_
-- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/meteostat/core/cache.py)
+- **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/core/cache.py)
 
 Files in the [cache directory](./meteostat.config.md#properties) which are older than `ttl` seconds are deleted.
 
