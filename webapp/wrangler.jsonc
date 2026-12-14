@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Same script name as the previous vitedge worker, so deploying replaces it on its existing route
+  "name": "webapp",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-18",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Hashed bundles and root files skip the worker; every page goes through it
+    "run_worker_first": ["/*", "!/assets/*", "!/favicon.ico", "!/robots.txt", "!/ads.txt", "!/site.webmanifest"]
+  },
+  // The meteostat.net route is managed in the Cloudflare dashboard. At docs cutover,
+  // dev.meteostat.net must route to this worker too (proxied DNS record + route), e.g.:
+  //   "routes": [{ "pattern": "dev.meteostat.net/*", "zone_name": "meteostat.net" }]
+  // The worker answers every dev.meteostat.net request with a 301 to meteostat.net/docs.
+  "observability": {
+    "enabled": true
+  }
+}

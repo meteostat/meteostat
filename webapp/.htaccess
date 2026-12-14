@@ -1,0 +1,23 @@
+RewriteEngine on
+RewriteBase /
+
+# Remove www
+RewriteCond %{HTTP_HOST} ^www.meteostat.net$ [NC]
+RewriteRule ^(.*)$ https://meteostat.net/$1 [R=301,L]
+
+# Former blog → docs (the edge worker maps each post to its closest docs page)
+RewriteRule ^(?:(?:en|de|it|es|nl|fr|pt|ru)/)?blog(?:/.*)?$ /docs [R=301,L]
+
+# Remove trailing slash
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^([a-z]{2})/(.*)/$ /$1/$2 [R=301,L]
+
+# Pre-rendered docs pages (SSG): /docs/python → docs/python.html
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{DOCUMENT_ROOT}/$1.html -f
+RewriteRule ^(docs(?:/.*)?)$ $1.html [L]
+
+RewriteRule ^index\.html$ - [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . /index.html [L]

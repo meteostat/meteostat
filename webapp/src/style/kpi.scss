@@ -1,0 +1,117 @@
+/**
+ * KPI tiles: period summary above the charts (Briefing) and climate summary (Climate).
+ */
+.card-kpi {
+  display: flex;
+  flex-direction: row;
+  height: 100%;
+  overflow: hidden;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--ms-border);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: var(--ms-shadow-sm);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s;
+
+  &:hover {
+    border-color: var(--ms-border-strong);
+    box-shadow: var(--ms-shadow);
+    transform: translateY(-1px);
+  }
+
+  // No data: nothing to open
+  &.card-kpi-empty {
+    cursor: default;
+
+    &:hover {
+      border-color: var(--ms-border);
+      box-shadow: var(--ms-shadow-sm);
+      transform: none;
+    }
+  }
+
+  .card-body {
+    overflow: hidden;
+    padding: 0 !important;
+
+    h5 {
+      // Same height with a value or "No data", so the labels below line up
+      height: 1.75rem;
+      overflow: hidden;
+      margin-bottom: 0.3rem !important;
+      color: var(--ms-ink);
+      font-size: 1.35rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+
+      small {
+        color: var(--ms-subtle) !important;
+        font-size: 0.8rem;
+        font-weight: 500 !important;
+        letter-spacing: 0;
+      }
+
+      // "No data"
+      > .text-muted {
+        color: var(--ms-subtle) !important;
+        font-size: 0.95rem;
+        font-weight: 500;
+        letter-spacing: 0;
+      }
+    }
+
+    .card-text {
+      color: var(--ms-muted) !important;
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+  }
+
+  .circle {
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    margin-right: 0.4rem;
+    overflow: hidden;
+    border-radius: 50%;
+
+    &-temp {
+      background-color: $red;
+    }
+    &-prcp {
+      background-color: $cyan-600;
+    }
+    &-wspd {
+      background-color: rgb(51, 122, 183);
+    }
+    &-pres {
+      background-color: $green-400;
+    }
+    &-tsun {
+      background-color: rgb(253, 126, 20);
+    }
+
+    // No data: hollow, keeps the label aligned with the other tiles
+    &-none {
+      box-shadow: inset 0 0 0 1.5px var(--ms-border-strong);
+    }
+
+    &-gaps {
+      display: block;
+      height: 100%;
+      background: repeating-linear-gradient(45deg, transparent, transparent 1px, white 1px, white 2px);
+    }
+  }
+
+  .anomaly-negative {
+    color: $blue-700;
+  }
+  .anomaly-positive {
+    color: $red-700;
+  }
+}

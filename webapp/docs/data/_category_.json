@@ -1,0 +1,10 @@
+{
+  "position": 2,
+  "label": "Datasets",
+  "collapsible": true,
+  "collapsed": true,
+  "link": {
+    "type": "generated-index",
+    "title": "Datasets"
+  }
+}

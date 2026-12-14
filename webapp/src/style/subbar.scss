@@ -1,0 +1,85 @@
+/**
+ * Sticky section bar below the main navbar: docs sections (DocsBar) and the
+ * sections of station / place pages (LocationNavbar).
+ */
+.subbar {
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+  height: var(--subbar-height);
+  border-bottom: 1px solid var(--ms-border);
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: saturate(180%) blur(12px);
+
+  // Same horizontal padding as the main navbar (Bootstrap .container-fluid)
+  &-inner {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 100%;
+    padding: 0 calc(var(--bs-gutter-x, 1.5rem) * 0.5);
+  }
+
+  &-tabs {
+    display: flex;
+    align-items: stretch;
+    height: 100%;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  &-tab {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0 0.7rem;
+    color: var(--ms-muted);
+    font-size: 0.9rem;
+    font-weight: 500;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: color 0.15s;
+
+    &:hover {
+      color: var(--ms-ink);
+    }
+
+    &.active {
+      color: $primary;
+
+      &::after {
+        content: '';
+        position: absolute;
+        right: 0.7rem;
+        bottom: -1px;
+        left: 0.7rem;
+        height: 2px;
+        border-radius: 2px;
+        background: $primary;
+      }
+    }
+  }
+
+  &-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+
+  &-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    color: var(--ms-muted);
+    font-size: 1.15rem;
+
+    &:hover {
+      background: var(--ms-surface-2);
+      color: var(--ms-ink);
+    }
+  }
+}
