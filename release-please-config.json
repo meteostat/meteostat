@@ -23,7 +23,12 @@
       "component": "cli",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
-        "meteo/__init__.py"
+        "meteo/__init__.py",
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name==\"meteostat-cli\")].version"
+        }
       ]
     }
   }
