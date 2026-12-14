@@ -1,9 +1,21 @@
-name: Deploy
+name: Webapp Deploy
 
 on:
   push:
     branches:
       - main
+    paths:
+      - "webapp/**"
+      - ".github/workflows/webapp-deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: webapp-deploy
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: webapp
 
 jobs:
   deploy:
@@ -14,6 +26,7 @@ jobs:
         with:
           node-version: '22'
           cache: 'npm'
+          cache-dependency-path: webapp/package-lock.json
       - name: Install
         run: npm ci
       - name: Type-check edge worker
@@ -31,11 +44,12 @@ jobs:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USER }}
           password: ${{ secrets.FTP_PASSWORD }}
-          local-dir: './dist/'
+          local-dir: './webapp/dist/'
       # Edge worker + static assets on meteostat.net
       - name: Deploy worker
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
           accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          workingDirectory: webapp
           command: deploy

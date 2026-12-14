@@ -1,7 +1,7 @@
-name: Sync Metadata
+name: Webapp Sync Metadata
 
-# Regenerates src/data/{parameters,providers}.json from Meteostat Python.
-# Ported from meteostat/docs; opens a pull request instead of pushing to main.
+# Regenerates webapp/src/data/{parameters,providers}.json from the Meteostat
+# Python package in python/ and opens a pull request.
 on:
   workflow_dispatch:
 
@@ -13,15 +13,8 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout webapp
+      - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Checkout Meteostat Python
-        uses: actions/checkout@v4
-        with:
-          repository: meteostat/meteostat-python
-          ref: next
-          path: meteostat-python
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -29,7 +22,7 @@ jobs:
           python-version: '3.x'
 
       - name: Install Meteostat Python
-        run: pip install -e ./meteostat-python
+        run: pip install -e ./python
 
       - name: Generate JSON files
         run: |
@@ -67,17 +60,17 @@ jobs:
               for p in DEFAULT_PROVIDERS
           ]
 
-          with open("src/data/parameters.json", "w") as f:
+          with open("webapp/src/data/parameters.json", "w") as f:
               json.dump(parameters, f, indent=2)
-          with open("src/data/providers.json", "w") as f:
+          with open("webapp/src/data/providers.json", "w") as f:
               json.dump(providers, f, indent=2)
           PY
 
       - name: Open pull request
         uses: peter-evans/create-pull-request@v7
         with:
-          branch: chore/sync-metadata
-          add-paths: src/data/*.json
-          commit-message: 'docs: sync parameters and providers with Meteostat Python'
-          title: 'docs: sync parameters and providers with Meteostat Python'
-          body: Automated update of `src/data/parameters.json` and `src/data/providers.json` from `meteostat/meteostat-python@next`.
+          branch: chore/webapp-sync-metadata
+          add-paths: webapp/src/data/*.json
+          commit-message: 'docs(webapp): sync parameters and providers with Meteostat Python'
+          title: 'docs(webapp): sync parameters and providers with Meteostat Python'
+          body: Automated update of `webapp/src/data/parameters.json` and `webapp/src/data/providers.json` from `python/`.
