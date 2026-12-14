@@ -9,6 +9,7 @@ The code is licensed under the MIT license.
 """
 
 from datetime import datetime
+from ftplib import FTP
 
 import pandas as pd
 import pytest
@@ -209,14 +210,17 @@ class TestDwdClimat:
 class TestDwdClimatFindFile:
     """Matching a station's file, by WMO ID, in an FTP listing"""
 
-    class Listing:
+    class Listing(FTP):
+        """FTP without a connection, listing the given files"""
+
         def __init__(self, files: list[str]):
+            super().__init__()
             self.files = files
 
-        def cwd(self, path: str) -> None:
-            pass
+        def cwd(self, dirname: str) -> str:
+            return ""
 
-        def nlst(self) -> list[str]:
+        def nlst(self, *args: str) -> list[str]:
             return self.files
 
     def find(self, files: list[str], mode: str, station_code: str):
