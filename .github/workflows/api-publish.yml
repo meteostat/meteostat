@@ -1,7 +1,8 @@
 name: API Publish
 
-# Builds the Meteostat API Docker image and pushes it to Docker Hub
-# (meteostat/api) and the GitHub Container Registry (ghcr.io/meteostat/api).
+# Builds the Meteostat API Docker image for linux/amd64 and linux/arm64 and
+# pushes it to Docker Hub (meteostat/api) and the GitHub Container Registry
+# (ghcr.io/meteostat/api).
 # Needs the DOCKER_USERNAME and DOCKER_TOKEN secrets. Called by the
 # Release workflow when release-please creates an API release (tag
 # api-v<version>). Can also be run manually for an existing tag.
@@ -54,6 +55,9 @@ jobs:
             type=semver,pattern={{version}},value=${{ inputs.tag }},match=^api-v(.*)$
             type=semver,pattern={{major}}.{{minor}},value=${{ inputs.tag }},match=^api-v(.*)$
 
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -74,6 +78,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: api
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
