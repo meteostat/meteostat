@@ -64,13 +64,29 @@ PARAMETER_CONFIGS = {
 }
 
 
-def find_file(ftp: FTP, mode: str, directory: str, search_term: str) -> Optional[str]:
+def is_station_file(file: str, mode: str, station_code: str) -> bool:
     """
-    Find a file in the FTP directory matching a pattern.
+    Check if a file name belongs to a station.
+
+    Recent files are named STATION.txt, historical files
+    STATION_STARTDATE_ENDDATE.txt. Match the station at the start of the
+    name only: a WMO ID can equal another station's start date (YYYYMM).
+    """
+    if mode == "recent":
+        return file == f"{station_code}.txt"
+    return file.startswith(f"{station_code}_")
+
+
+def find_file(ftp: FTP, mode: str, directory: str, station_code: str) -> Optional[str]:
+    """
+    Find a station's file in the FTP directory.
+
+    If there are several historical files, the last one by name has the
+    latest end date.
     """
     try:
         ftp.cwd(f"{BASE_DIR}{directory}/{mode}")
-        matches = [f for f in ftp.nlst() if search_term in f]
+        matches = [f for f in ftp.nlst() if is_station_file(f, mode, station_code)]
         return sorted(matches)[-1] if matches else None
     except Exception:
         logger.debug("Error while searching for file", exc_info=True)
@@ -89,8 +105,7 @@ def get_df(parameter: str, mode: str, station_code: str) -> Optional[pd.DataFram
 
     ftp = get_ftp_connection()
     try:
-        search_term = station_code if mode == "recent" else f"{station_code}_"
-        remote_file = find_file(ftp, mode, param_config["dir"], search_term)
+        remote_file = find_file(ftp, mode, param_config["dir"], station_code)
 
         if not remote_file:
             logger.debug(
