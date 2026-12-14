@@ -27,7 +27,7 @@
         {
           "type": "toml",
           "path": "uv.lock",
-          "jsonpath": "$.package[?(@.name==\"meteostat-cli\")].version"
+          "jsonpath": "$.package[?(@.name.value==\"meteostat-cli\")].version"
         }
       ]
     }
