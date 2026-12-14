@@ -1,13 +1,24 @@
-name: Test
+name: CLI Tests
 
 on:
   push:
     branches: [main]
+    paths:
+      - "cli/**"
+      - ".github/workflows/cli-test.yml"
   pull_request:
-    branches: [main]
+    paths:
+      - "cli/**"
+      - ".github/workflows/cli-test.yml"
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: cli
 
 jobs:
   test:
+    name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
     strategy:
       matrix:

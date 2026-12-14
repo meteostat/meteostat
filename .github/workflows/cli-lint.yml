@@ -1,13 +1,24 @@
-name: Lint & Type Check
+name: CLI Lint
 
 on:
   push:
     branches: [main]
+    paths:
+      - "cli/**"
+      - ".github/workflows/cli-lint.yml"
   pull_request:
-    branches: [main]
+    paths:
+      - "cli/**"
+      - ".github/workflows/cli-lint.yml"
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: cli
 
 jobs:
   lint:
+    name: Lint & type check
     runs-on: ubuntu-latest
 
     steps:

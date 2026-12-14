@@ -1,0 +1,61 @@
+name: CLI Publish
+
+# Builds the Meteostat CLI (meteostat-cli) and publishes it to PyPI using
+# Trusted Publishing. Called by the Release workflow when release-please
+# creates a CLI release (tag cli-v<version>). Can also be run manually for an
+# existing tag.
+#
+# PyPI matches the top-level workflow: the meteostat-cli project needs a
+# Trusted Publisher for meteostat/meteostat with release.yml (and with
+# cli-publish.yml for manual runs).
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to publish, e.g. cli-v0.6.0
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish, e.g. cli-v0.6.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$TAG" =~ ^cli-v[0-9] ]]; then
+            echo "::error::'$TAG' is not a CLI release tag (cli-v<version>)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Set up Python
+        run: uv python install 3.13
+
+      - name: Build package
+        working-directory: cli
+        run: uv build
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: cli/dist/
