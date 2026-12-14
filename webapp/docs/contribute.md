@@ -16,4 +16,4 @@ If you are interested in contributing to the Meteostat Python library, please vi
 
 ## Documentation
 
-We strive to keep our documentation accurate and up-to-date. If you notice any errors or have suggestions for improvements, please feel free to submit a pull request: the documentation lives in the [`docs/` folder of the web app repository](https://github.com/meteostat/webapp/tree/main/docs).
+We strive to keep our documentation accurate and up-to-date. If you notice any errors or have suggestions for improvements, please feel free to submit a pull request: the documentation lives in the [`webapp/docs/` folder of the Meteostat repository](https://github.com/meteostat/meteostat/tree/main/webapp/docs).

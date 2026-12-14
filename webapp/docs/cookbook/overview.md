@@ -16,6 +16,6 @@ it, then adapt it to your own locations, periods and parameters.
 
 :::tip[Missing a recipe?]
 Built something with Meteostat that others could learn from? Recipes are plain Markdown files in the
-[webapp repository](https://github.com/meteostat/webapp/tree/main/docs/cookbook). See [Contribute](/contribute) for
+[Meteostat repository](https://github.com/meteostat/meteostat/tree/main/webapp/docs/cookbook). See [Contribute](/contribute) for
 how to propose one.
 :::
