@@ -52,7 +52,7 @@ The response body includes the following properties. Please note that all units 
 | temp          | The air temperature in °C                  | Float    |
 | dwpt          | The dew point in °C                        | Float    |
 | rhum          | The relative humidity in percent (%)       | Integer  |
-| prcp          | The one hour precipitation total in mm     | Float    |
+| prcp          | The precipitation total in mm              | Float    |
 | snow          | The snow depth in mm                       | Integer  |
 | wdir          | The wind direction in degrees (°)          | Integer  |
 | wspd          | The average wind speed in km/h             | Float    |
@@ -60,6 +60,8 @@ The response body includes the following properties. Please note that all units 
 | pres          | The sea-level air pressure in hPa          | Float    |
 | tsun          | The one hour sunshine total in minutes (m) | Integer  |
 | coco          | The weather condition code                 | Integer  |
+
+In the default hourly output, `time` marks the end of the `prcp` interval. For example, a `prcp` value of 2.4 at `05:00` means 2.4 mm fell between `04:00` and `05:00`.
 
 More information on the data formats and weather condition codes is available [here](/formats).
 
