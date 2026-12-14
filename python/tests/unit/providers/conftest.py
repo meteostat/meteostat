@@ -3,8 +3,8 @@ Shared helpers for the unit tests of providers
 
 These tests feed each provider with a fixture of real (trimmed) source data in
 the units of the source and check that the provider returns Meteostat's units:
-°C, mm, cm (snow depth), km/h, °, hPa (MSL), m (visibility), minutes, oktas
-and Meteostat condition codes. They run offline.
+°C, mm, cm (snow depth), km/h, °, hPa (MSL), m (visibility), minutes, oktas,
+W/m² (solar irradiance) and Meteostat condition codes. They run offline.
 
 Fixtures are in tests/fixtures/providers (see the README there).
 

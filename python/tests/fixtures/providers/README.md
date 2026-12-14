@@ -1,19 +1,21 @@
 # Provider fixtures
 
-Data the unit tests in `tests/unit/providers` feed to the providers, in the units of each source. The tests check that the providers return Meteostat's units (°C, mm, cm for snow, km/h, °, hPa at sea level, m for visibility, minutes, oktas).
+Data the unit tests in `tests/unit/providers` feed to the providers, in the units of each source. The tests check that the providers return Meteostat's units (°C, mm, cm for snow, km/h, °, hPa at sea level, m for visibility, minutes, oktas, W/m² for solar irradiance).
 
 All fixtures are **real data**, trimmed to a few records, except where marked _constructed_. Values were downloaded on 2026-12-07.
 
 | Fixture | Source | Station | Period |
 |---|---|---|---|
 | `dwd/ftp/.../hourly/*/recent/stundenwerte_*_01420_akt.zip` | DWD Open Data, hourly observations | Frankfurt/Main (01420) | 2026-11-20 09–14 UTC; sun: 2026-11-24; cloud cover: 2026-01-26 (includes `-1`, sky not visible) |
+| `dwd/ftp/.../hourly/solar/stundenwerte_ST_01420_row.zip` | DWD Open Data, hourly solar (no `recent`/`historical` split; downloaded 2026-12-14) | Frankfurt/Main (01420) | 2026-11-24 06:12–12:12 UTC |
 | `dwd/ftp/.../daily/kl/recent/tageswerte_KL_01048_akt.zip` | DWD Open Data, daily KL | Dresden-Klotzsche (01048) | 2026-01-04..10 (snow depth, sunshine) |
+| `dwd/ftp/.../daily/solar/tageswerte_ST_01048_row.zip` | DWD Open Data, daily solar (no `recent`/`historical` split; downloaded 2026-12-14) | Dresden-Klotzsche (01048) | 2026-01-04..10 |
 | `dwd/ftp/.../monthly/kl/recent/monatswerte_KL_01420_akt.zip` | DWD Open Data, monthly KL | Frankfurt/Main (01420) | 2026-06..08 |
 | `dwd/ftp/.../CLIMAT/monthly/qc/*/recent/10637.txt` | DWD CLIMAT | Frankfurt (10637) | 2025 |
 | `dwd/poi/10488-BEOB.csv`, `10578-BEOB.csv` | DWD POI (`weather/weather_reports/poi`) | Dresden-Klotzsche, Fichtelberg | 2026-12-06/07 |
 | `dwd/mosmix/MOSMIX_L_LATEST_10637.kmz` | DWD MOSMIX_L | Frankfurt (10637) | issued 2026-12-07 09 UTC, 9 time steps |
 | `eccc/*.json` | MSC GeoMet API (api.weather.gc.ca) | Ottawa CDA RCS (6105978), Ottawa Intl (6106001), Toronto Intl A (6158731), Delhi CS (6131983) | hourly 2025-04-03; daily 2025-02-05..10; monthly 2005 |
-| `gsa/*.json` | GeoSphere Austria Data Hub | Wien Hohe Warte (5904; SYNOP 11035) | hourly/daily 2026-01-09..11; monthly 2026-01..03; SYNOP 2026-11-02 06–12 UTC |
+| `gsa/*.json` | GeoSphere Austria Data Hub | Wien Hohe Warte (5904; SYNOP 11035) | hourly/daily 2026-01-09..11; monthly 2026-01..03; SYNOP 2026-11-02 06–12 UTC; global radiation (`cglo`, `cglo_j`) added on 2026-12-14 |
 | `noaa/ghcnd/.../USW00094846.dly` | GHCNd | Chicago O'Hare | January 1984; TAVG January 2005 (no TMAX that month) |
 | `noaa/ghcnd/.../USS0009G09S.dly` | GHCNd | SNOTEL site USS0009G09S | AWDR, July 2012 |
 | `noaa/ghcnd/.../USW00021504.dly` | GHCNd | Hilo International Airport | TMAX/TMIN March 2021 (TMIN on the 31st has quality flag G, downloaded 2026-12-14) |

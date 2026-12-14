@@ -37,3 +37,22 @@ def test_dwd_mosmix_forecast():
     time_index = df.index.get_level_values("time")
     has_target_date = any(t.date() == target_date.date() for t in time_index)
     assert has_target_date, f"No data found for the 7th day ({target_date.date()})"
+
+
+def test_dwd_mosmix_solar():
+    """
+    It should load global radiation forecasts from DWD MOSMIX
+    """
+    now = datetime.now()
+    query = ProviderRequest(
+        start=now,
+        end=now + timedelta(days=7),
+        station=ms.Station(id="10637", identifiers={"mosmix": "10637"}),
+        parameters=[ms.Parameter.SGHI],
+    )
+    df = fetch(query)
+
+    assert df is not None and not df.empty, "No data returned from DWD MOSMIX"
+    assert df["sghi"].notna().sum() > 100, "Insufficient global radiation returned."
+    assert df["sghi"].max() > 0, "No daylight in a week of global radiation."
+    assert df["sghi"].max() < 1200, "Global radiation isn't in W/m²."

@@ -10,8 +10,7 @@ from meteostat.typing import ProviderRequest
 from meteostat.utils.conversions import percentage_to_okta
 
 ENDPOINT = "https://opendata.dwd.de/weather/weather_reports/poi/{station}-BEOB.csv"
-# TODO: add col 11 for solar radiation support (Globalstrahlung)
-USECOLS = [0, 1, 2, 9, 14, 21, 22, 23, 33, 35, 36, 37, 40, 41]
+USECOLS = [0, 1, 2, 9, 11, 14, 21, 22, 23, 33, 35, 36, 37, 40, 41]
 NAMES = {
     "Wolkenbedeckung": Parameter.CLDC,
     "Temperatur (2m)": Parameter.TEMP,
@@ -23,6 +22,7 @@ NAMES = {
     "Windrichtung": Parameter.WDIR,
     "Druck (auf Meereshoehe)": Parameter.PRES,
     "Sonnenscheindauer (letzte Stunde)": Parameter.TSUN,
+    "Globalstrahlung (letzte Stunde)": Parameter.SGHI,  # W/m²
     "aktuelles Wetter": Parameter.COCO,
     "Schneehoehe": Parameter.SNWD,
 }

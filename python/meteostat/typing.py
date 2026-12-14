@@ -78,6 +78,7 @@ class ParameterSpec:
     granularity: Granularity  # The parameter's granularity
     dtype: str  # The parameter's data type
     unit: Optional[Unit] = None  # The parameter's data unit
+    decimals: int = 1  # Decimal places of float values
     validators: List[Validator | Callable] = field(
         default_factory=list
     )  # The parameter's validators

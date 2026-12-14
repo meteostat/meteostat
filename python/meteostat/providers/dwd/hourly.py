@@ -20,7 +20,7 @@ from meteostat.typing import ProviderRequest, Station
 from meteostat.core.cache import cache_service
 from meteostat.utils.data import safe_concat
 from meteostat.api.config import config
-from meteostat.utils.conversions import ms_to_kmh
+from meteostat.utils.conversions import jcm2_to_wm2, ms_to_kmh
 from meteostat.providers.dwd.shared import get_condicode
 from meteostat.providers.dwd.shared import get_ftp_connection
 
@@ -31,7 +31,11 @@ class ParameterDefinition(TypedDict):
     names: Dict[str, str]
     convert: NotRequired[Dict[str, Callable]]
     encoding: NotRequired[str]
-    historical_only: NotRequired[bool]
+    # Time format of MESS_DATUM (default: "%Y%m%d%H")
+    time_format: NotRequired[str]
+    # The files are in the parameter's directory, which isn't divided into
+    # "historical" and "recent"
+    flat: NotRequired[bool]
 
 
 BASE_DIR = "/climate_environment/CDC/observations_germany/climate/hourly/"
@@ -81,14 +85,16 @@ PARAMETERS: List[ParameterDefinition] = [
         "convert": {"coco": get_condicode},
         "encoding": "latin-1",
     },
-    # TODO: Implement solar radiation
-    # {
-    #     "dir": "solar",
-    #     "usecols": [1, 5],
-    #     "names": {"FG_LBERG": "srad"},
-    #     "convert": {"srad": jcm2_to_wm2},
-    #     "historical_only": True,
-    # },
+    {
+        # Hourly sums (J/cm²) of the hour in true local solar time that ends
+        # at MESS_DATUM (UTC, with minutes). Rounded to the nearest full hour.
+        "dir": "solar",
+        "usecols": [1, 4, 5],
+        "names": {"FD_LBERG": Parameter.SDHI, "FG_LBERG": Parameter.SGHI},
+        "convert": {Parameter.SDHI: jcm2_to_wm2, Parameter.SGHI: jcm2_to_wm2},
+        "time_format": "%Y%m%d%H:%M",
+        "flat": True,
+    },
 ]
 
 
@@ -147,13 +153,15 @@ def get_df(parameter_dir: str, mode: str, station_id: str) -> Optional[pd.DataFr
         raw,
         sep=";",
         skipinitialspace=True,
-        date_format="%Y%m%d%H",
         na_values=[-999, "-999"],
         usecols=parameter["usecols"],
         encoding=parameter["encoding"] if "encoding" in parameter else None,
+        dtype={"MESS_DATUM": str},
     )
 
-    df["time"] = pd.to_datetime(df.pop("MESS_DATUM"), format="%Y%m%d%H")
+    df["time"] = pd.to_datetime(
+        df.pop("MESS_DATUM"), format=parameter.get("time_format", "%Y%m%d%H")
+    ).dt.round("h")
 
     logger.debug(f"Found {len(df)} rows in {remote_file}")
 
@@ -210,7 +218,11 @@ def fetch(req: ProviderRequest) -> Optional[pd.DataFrame]:
         modes.append("recent")
 
     columns_list = [
-        get_parameter(parameter["dir"], config.dwd_hourly_modes or modes, req.station)
+        get_parameter(
+            parameter["dir"],
+            [""] if parameter.get("flat") else config.dwd_hourly_modes or modes,
+            req.station,
+        )
         for parameter in PARAMETERS
         if not set(req.parameters).isdisjoint(parameter["names"].values())
     ]

@@ -109,6 +109,16 @@
        -2.3,
        -1.4
       ]
+     },
+     "cglo": {
+      "name": "Globalstrahlung Mittelwert",
+      "unit": "W/m²",
+      "data": [
+       35,
+       54,
+       258,
+       284
+      ]
      }
     },
     "station": 5904
