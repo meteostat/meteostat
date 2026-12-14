@@ -50,6 +50,17 @@
         <span>{{ labels.fewer }}</span>
         <span>{{ labels.more }}</span>
       </div>
+
+      <div class="form-check map-options-decimals">
+        <input
+          :id="`${panelId}-decimals`"
+          class="form-check-input"
+          type="checkbox"
+          :checked="decimals"
+          @change="$emit('update:decimals', ($event.target as HTMLInputElement).checked)"
+        />
+        <label class="form-check-label" :for="`${panelId}-decimals`">{{ labels.decimals }}</label>
+      </div>
     </div>
   </div>
 </template>
@@ -63,6 +74,7 @@ export interface MapOptionsLabels {
   density: string;
   fewer: string;
   more: string;
+  decimals: string;
 }
 
 /** A map layer that can be switched on and off */
@@ -75,7 +87,7 @@ export interface MapLayerOption {
 
 let instances = 0;
 
-/** Map display options (layers, station density), opened from a button under the zoom control */
+/** Map display options (layers, station density, decimals), opened from a button under the zoom control */
 export default defineComponent({
   name: 'MapOptions',
 
@@ -88,6 +100,11 @@ export default defineComponent({
     levels: {
       type: Number,
       required: true
+    },
+    /** Values with decimals (temperature and wind, as in the station details) */
+    decimals: {
+      type: Boolean,
+      default: false
     },
     labels: {
       type: Object as PropType<MapOptionsLabels>,
@@ -105,7 +122,7 @@ export default defineComponent({
     }
   },
 
-  emits: ['update:density', 'update:active'],
+  emits: ['update:density', 'update:active', 'update:decimals'],
 
   data() {
     return {
@@ -236,5 +253,12 @@ export default defineComponent({
   justify-content: space-between;
   color: var(--ms-subtle);
   font-size: 0.7rem;
+}
+
+.map-options-decimals {
+  margin: 0.6rem 0 0.15rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--ms-border);
+  font-size: 0.85rem;
 }
 </style>

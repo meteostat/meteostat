@@ -6,7 +6,11 @@
  * Unlike observations.worker.ts, it stays alive while the map is open: it keeps the file
  * metadata (~1 MB per year) and the stations, so switching days, months or years only fetches their data.
  *
- * Message in:  { id: number, dataset: BulkDataset, from: number, to: number, locale: string }
+ * The normals of the reference period are read once, when first needed (normals.ts): the
+ * "normals" dataset shows them, and with `anomalies`, the monthly data include the temperature and
+ * precipitation anomalies (tanm, panm) computed from them.
+ *
+ * Message in:  { id: number, dataset: BulkDataset, from: number, to: number, locale: string, anomalies?: boolean }
  * Message out: { id: number, ok: true, data: ObservationData } | { id: number, ok: false, error: string }
  */
 import {
@@ -17,12 +21,28 @@ import {
   type FileMetaData
 } from 'hyparquet';
 import { compressors } from 'hyparquet-compressors';
-import { DAILY_COLUMNS, MONTHLY_COLUMNS, OBSERVATION_COLUMNS, type MapColumn } from './parameters';
+import {
+  ANOMALY_COLUMNS,
+  DAILY_COLUMNS,
+  MONTHLY_COLUMNS,
+  NORMALS_COLUMNS,
+  OBSERVATION_COLUMNS,
+  type MapColumn
+} from './parameters';
 import { buildObservations, transferables, type ObservationRow, type StationRow } from './observations';
 import { HOURLY_FIRST_YEAR, hourlyUrl, rowRange, yearsOf, type RowGroupInfo } from './hourly';
 import { DAILY_FIRST_YEAR, DAY, dailyUrl } from './daily';
 import { MONTHLY_FIRST_YEAR, monthlyUrl, nextMonth } from './monthly';
 import type { BulkDataset } from './loadBulk';
+import {
+  NormalsAccumulator,
+  normalOf,
+  normalsSteps,
+  precipitationAnomaly,
+  referencePeriod,
+  temperatureAnomaly,
+  type StationNormals
+} from './normals';
 
 interface DatasetDefinition {
   url: (year: number) => string;
@@ -44,7 +64,10 @@ interface DatasetDefinition {
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
-const DATASETS: Record<BulkDataset, DatasetDefinition> = {
+/** Data sets read from bulk files (the normals are computed from the monthly one) */
+type FileDataset = Exclude<BulkDataset, 'normals'>;
+
+const DATASETS: Record<FileDataset, DatasetDefinition> = {
   hourly: {
     url: hourlyUrl,
     firstYear: HOURLY_FIRST_YEAR,
@@ -117,6 +140,10 @@ interface BulkFile {
 /** By URL */
 const files = new Map<string, Promise<BulkFile>>();
 let stations: Promise<StationRow[]> | null = null;
+/** Years of the reference period read at the same time */
+const NORMALS_CONCURRENCY = 5;
+/** Monthly normals per station (read on the first request for anomalies) */
+let normals: Promise<Map<string, StationNormals>> | null = null;
 
 const toMs = (value: unknown): number | null =>
   value instanceof Date ? value.getTime() : typeof value === 'bigint' ? Number(value) : null;
@@ -183,6 +210,49 @@ function getStations(): Promise<StationRow[]> {
   return stations;
 }
 
+/**
+ * Normals of the reference period from the monthly file: only station, date and NORMALS_COLUMNS
+ * of the period's row groups (~10 MB for 30 years). Read a year at a time and summed up right
+ * away: the period has millions of rows.
+ */
+function getNormals(): Promise<Map<string, StationNormals>> {
+  normals ??= (async () => {
+    const period = referencePeriod();
+    const read = async (fresh: boolean) => {
+      const file = await getFile(monthlyUrl(), DATASETS.monthly.time, fresh, DATASETS.monthly.maxSpan);
+      const buffer = await asyncBufferFromUrl({ url: file.url, byteLength: file.byteLength, fetch: rangeFetch });
+      const sums = new NormalsAccumulator(period);
+      const years = Array.from({ length: period.end - period.start + 1 }, (_, i) => period.start + i);
+      // A few years at a time: fewer round trips, but not all rows at once
+      for (let i = 0; i < years.length; i += NORMALS_CONCURRENCY) {
+        await Promise.all(
+          years.slice(i, i + NORMALS_CONCURRENCY).map(async (year) => {
+            const range = rowRange(file.groups, Date.UTC(year, 0, 1), Date.UTC(year + 1, 0, 1));
+            if (!range) return;
+            await parquetRead({
+              file: buffer,
+              metadata: file.metadata,
+              compressors,
+              columns: ['station', 'date', ...NORMALS_COLUMNS],
+              rowStart: range[0],
+              rowEnd: range[1],
+              onComplete: (rows) => {
+                for (const [station, time, ...values] of rows as unknown[][]) {
+                  sums.add(station as string, toMs(time) ?? (time as number), values);
+                }
+              }
+            });
+          })
+        );
+      }
+      return sums.normals();
+    };
+    return read(false).catch(() => read(true));
+  })();
+  normals.catch(() => (normals = null));
+  return normals;
+}
+
 /** Rows of a year's file within [from, to) that were complete when the file was generated */
 async function readRows(
   dataset: DatasetDefinition,
@@ -225,28 +295,73 @@ async function readRows(
   return rows;
 }
 
-async function load(name: BulkDataset, from: number, to: number, locale: string) {
+/** Monthly rows with the anomalies (ANOMALY_COLUMNS) appended */
+function withAnomalies(rows: ObservationRow[], normals: Map<string, StationNormals>): ObservationRow[] {
+  const temp = 3 + MONTHLY_COLUMNS.indexOf('temp');
+  const prcp = 3 + MONTHLY_COLUMNS.indexOf('prcp');
+  return rows.map((row) => {
+    const station = normals.get(row[0]);
+    const time = row[1] as number;
+    return [
+      ...row,
+      temperatureAnomaly(station, time, row[temp]),
+      precipitationAnomaly(station, time, row[prcp])
+    ] as ObservationRow;
+  });
+}
+
+/** The normals as data: one row per station and calendar month (normalsSteps) */
+async function loadNormals(locale: string) {
+  const [stationNormals, stationRows] = await Promise.all([getNormals(), getStations()]);
+  const steps = normalsSteps(referencePeriod());
+  const rows: ObservationRow[] = [];
+  for (const [station, normals] of stationNormals) {
+    steps.forEach((time, month) => {
+      const values = NORMALS_COLUMNS.map((_, column) => {
+        const value = normalOf(normals, column, month);
+        return Number.isNaN(value) ? null : value;
+      });
+      if (values.some((value) => value !== null)) rows.push([station, time, null, ...values]);
+    });
+  }
+  return buildObservations(rows, NORMALS_COLUMNS, stationRows, locale, Infinity, HOUR);
+}
+
+async function load(name: BulkDataset, from: number, to: number, locale: string, anomalies: boolean) {
+  if (name === 'normals') return loadNormals(locale);
   const dataset = DATASETS[name];
   if (!dataset) throw new Error(`Unknown dataset: ${name}`);
   const read = async (fresh: boolean) =>
     (
       await Promise.all(yearsOf(from, to, dataset.firstYear).map((year) => readRows(dataset, year, from, to, fresh)))
     ).flat();
-  const [rows, stationRows] = await Promise.all([
+  const withNormals = anomalies && name === 'monthly';
+  const [rows, stationRows, stationNormals] = await Promise.all([
     // The file may have been regenerated since its metadata was read, or a request failed:
     // retry once with fresh metadata
     read(false).catch(() => read(true)),
-    getStations()
+    getStations(),
+    withNormals ? getNormals() : null
   ]);
+  if (stationNormals) {
+    return buildObservations(
+      withAnomalies(rows, stationNormals),
+      [...dataset.columns, ...ANOMALY_COLUMNS],
+      stationRows,
+      locale,
+      Infinity,
+      dataset.unit
+    );
+  }
   return buildObservations(rows, dataset.columns, stationRows, locale, Infinity, dataset.unit);
 }
 
-type Message = { id: number; dataset: BulkDataset; from: number; to: number; locale: string };
+type Message = { id: number; dataset: BulkDataset; from: number; to: number; locale: string; anomalies?: boolean };
 
 self.onmessage = async (event: MessageEvent<Message>) => {
-  const { id, dataset, from, to, locale } = event.data;
+  const { id, dataset, from, to, locale, anomalies } = event.data;
   try {
-    const data = await load(dataset, from, to, locale ?? 'en');
+    const data = await load(dataset, from, to, locale ?? 'en', anomalies === true);
     self.postMessage({ id, ok: true, data }, { transfer: transferables(data) });
   } catch (error) {
     self.postMessage({ id, ok: false, error: String(error) });

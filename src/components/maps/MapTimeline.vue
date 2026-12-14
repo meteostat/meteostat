@@ -146,6 +146,9 @@ import { defineComponent, type PropType } from 'vue';
 const PLAY_INTERVAL = 700;
 const HOUR = 60 * 60 * 1000;
 
+/** Steps: hours, dates, months, or calendar months of any year (normals) */
+export type TimelineUnit = 'hour' | 'day' | 'month' | 'calendarMonth';
+
 export interface TimelineLabels {
   time: string;
   first: string;
@@ -190,9 +193,9 @@ export default defineComponent({
       type: Boolean,
       default: true
     },
-    /** Steps are hours (local time), dates or months (UTC midnights) */
+    /** Steps are hours (local time), dates, months or calendar months (normals; UTC midnights) */
     unit: {
-      type: String as PropType<'hour' | 'day' | 'month'>,
+      type: String as PropType<TimelineUnit>,
       default: 'hour'
     },
     /** There are steps before the first one / after the last one (the previous or next day or month) */
@@ -244,7 +247,7 @@ export default defineComponent({
 
     ticks(): Array<{ index: number; position: number; label: string; day: boolean; wide: boolean }> {
       if (this.unit === 'day') return this.dayTicks;
-      if (this.unit === 'month') return this.monthTicks;
+      if (this.unit === 'month' || this.unit === 'calendarMonth') return this.monthTicks;
       const weekday = new Intl.DateTimeFormat(this.locale, { weekday: 'short' });
       const isLatest = (index: number) =>
         this.live && index === this.steps.length - 1 && this.steps[index] % HOUR !== 0;
@@ -299,6 +302,7 @@ export default defineComponent({
     compactTime(): string {
       const time = this.steps[this.modelValue];
       if (time === undefined) return '';
+      if (this.unit === 'calendarMonth') return this.monthName(time);
       if (this.unit === 'month') {
         return new Date(time).toLocaleDateString(this.locale, { month: 'short', year: 'numeric', timeZone: 'UTC' });
       }
@@ -322,6 +326,7 @@ export default defineComponent({
     bubble(): { title: string; subtitle: string } {
       const time = this.steps[this.modelValue];
       if (time === undefined) return { title: '', subtitle: '' };
+      if (this.unit === 'calendarMonth') return { title: this.monthName(time), subtitle: this.info };
       if (this.unit === 'month') {
         const month = new Date(time).toLocaleDateString(this.locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
         return { title: month, subtitle: this.info };
@@ -379,6 +384,11 @@ export default defineComponent({
     onInput(event: Event) {
       this.pause();
       this.go(Number((event.target as HTMLInputElement).value));
+    },
+
+    /** Name of a calendar month, e.g. "September" */
+    monthName(time: number): string {
+      return new Date(time).toLocaleDateString(this.locale, { month: 'long', timeZone: 'UTC' });
     },
 
     previous() {

@@ -8,7 +8,7 @@ import { tempScale, prcpScale, wspdScale, presScale, buildScale, ColorScale } fr
 import { CONDITION_GROUPS, conditionGroup } from '~/utils/conditions';
 
 /** Data sets the map can show */
-export type MapMode = 'observations' | 'hourly' | 'daily' | 'monthly';
+export type MapMode = 'observations' | 'hourly' | 'daily' | 'monthly' | 'normals';
 
 export interface MapModeDefinition {
   id: MapMode;
@@ -24,7 +24,8 @@ export const MAP_MODES: MapModeDefinition[] = [
   { id: 'observations', icon: 'tower-broadcast', available: true, beta: true },
   { id: 'hourly', icon: 'clock', available: true, beta: true },
   { id: 'daily', icon: 'calendar-day', available: true, beta: true },
-  { id: 'monthly', icon: 'calendar-days', available: true, beta: true }
+  { id: 'monthly', icon: 'calendar-days', available: true, beta: true },
+  { id: 'normals', icon: 'chart-line', available: true, beta: true }
 ];
 
 /** Parameter columns of observations.parquet the map reads */
@@ -61,8 +62,18 @@ export const DAILY_COLUMNS = [
 /** Parameter columns of the monthly bulk file the map reads */
 export const MONTHLY_COLUMNS = ['temp', 'tmin', 'tmax', 'txmn', 'txmx', 'prcp', 'pres', 'tsun'] as const;
 
-/** Columns of any data set the map reads */
-export type MapColumn = ObservationColumn | (typeof DAILY_COLUMNS)[number] | (typeof MONTHLY_COLUMNS)[number];
+/** Columns of the monthly bulk file the normals are computed for (normals.ts) */
+export const NORMALS_COLUMNS = ['temp', 'prcp', 'pres', 'tsun'] as const;
+
+/** Columns computed from the monthly data and their normals (normals.ts) */
+export const ANOMALY_COLUMNS = ['tanm', 'panm'] as const;
+
+/** Columns of any data set the map reads or computes */
+export type MapColumn =
+  | ObservationColumn
+  | (typeof DAILY_COLUMNS)[number]
+  | (typeof MONTHLY_COLUMNS)[number]
+  | (typeof ANOMALY_COLUMNS)[number];
 
 export type UnitSystem = 'metric' | 'imperial';
 
@@ -88,6 +99,12 @@ export interface MapParameter {
   display?: (value: number) => number;
   /** Decimal places per unit system */
   digits: Record<UnitSystem, number>;
+  /** Decimal places in the station details, if more than on the map */
+  detailDigits?: Record<UnitSystem, number>;
+  /** Show a plus sign for positive values (deviations, e.g. "+1.2") */
+  signed?: boolean;
+  /** Computed relative to a reference period (anomalies) */
+  anomaly?: boolean;
   /** Show the wind direction (wdir) on single stations */
   direction?: boolean;
   /**
@@ -108,21 +125,36 @@ const humidityScale = buildScale(['#d7a557', '#efe3a1', '#9ccfc0', '#51aed4', '#
 const snowScale = buildScale(['#cfe3f2', '#7fb3e0', '#4d6fb7', '#7b52b5', '#9b50ba']);
 const cloudScale = buildScale(['#51aed4', '#9fc9df', '#c9d2dc', '#99a3ae', '#5d6b7e'], 9);
 const sunScale = buildScale(['#f3eccb', '#f7dc6f', '#f7c948', '#f29f1d', '#e07b00']);
+// Diverging: an odd number of colors, so that zero (normal) gets the neutral middle one
+const tempAnomalyScale = buildScale(['#4d6fb7', '#51aed4', '#eef0f2', '#e27a50', '#8c1c56']);
+const prcpAnomalyScale = buildScale(['#8c510a', '#d8b365', '#eef0f2', '#51aed4', '#4d6fb7']);
 
 const both = (unit: string): Record<UnitSystem, string> => ({ metric: unit, imperial: unit });
+
+/** Monthly totals (also their normals): precipitation 0–200 mm, sunshine 0–400 h */
+const monthlyPrcp = { min: 0, max: 200, ticks: [0, 50, 100, 150, 200], digits: { metric: 0, imperial: 1 } };
+const monthlyTsun = {
+  min: 0,
+  max: 24000,
+  ticks: [0, 6000, 12000, 18000, 24000],
+  unit: both('h'),
+  digits: { metric: 0, imperial: 0 },
+  display: (minutes: number) => minutes / 60
+};
 
 export const MAP_PARAMETERS: MapParameter[] = [
   {
     id: 'temp',
     icon: 'temperature-half',
-    modes: ['observations', 'hourly', 'daily', 'monthly'],
+    modes: ['observations', 'hourly', 'daily', 'monthly', 'normals'],
     min: -30,
     max: 40,
     colors: tempScale,
     ticks: [-30, -15, 0, 15, 30],
     unit: { metric: '°C', imperial: '°F' },
     imperial: (v) => (v * 9) / 5 + 32,
-    digits: { metric: 0, imperial: 0 }
+    digits: { metric: 0, imperial: 0 },
+    detailDigits: { metric: 1, imperial: 1 }
   },
   {
     id: 'tmin',
@@ -134,7 +166,8 @@ export const MAP_PARAMETERS: MapParameter[] = [
     ticks: [-30, -15, 0, 15, 30],
     unit: { metric: '°C', imperial: '°F' },
     imperial: (v) => (v * 9) / 5 + 32,
-    digits: { metric: 0, imperial: 0 }
+    digits: { metric: 0, imperial: 0 },
+    detailDigits: { metric: 1, imperial: 1 }
   },
   {
     id: 'tmax',
@@ -146,7 +179,8 @@ export const MAP_PARAMETERS: MapParameter[] = [
     ticks: [-30, -15, 0, 15, 30],
     unit: { metric: '°C', imperial: '°F' },
     imperial: (v) => (v * 9) / 5 + 32,
-    digits: { metric: 0, imperial: 0 }
+    digits: { metric: 0, imperial: 0 },
+    detailDigits: { metric: 1, imperial: 1 }
   },
   {
     // Lowest temperature of the month
@@ -159,7 +193,8 @@ export const MAP_PARAMETERS: MapParameter[] = [
     ticks: [-30, -15, 0, 15, 30],
     unit: { metric: '°C', imperial: '°F' },
     imperial: (v) => (v * 9) / 5 + 32,
-    digits: { metric: 0, imperial: 0 }
+    digits: { metric: 0, imperial: 0 },
+    detailDigits: { metric: 1, imperial: 1 }
   },
   {
     // Highest temperature of the month
@@ -172,7 +207,24 @@ export const MAP_PARAMETERS: MapParameter[] = [
     ticks: [-30, -15, 0, 15, 30],
     unit: { metric: '°C', imperial: '°F' },
     imperial: (v) => (v * 9) / 5 + 32,
-    digits: { metric: 0, imperial: 0 }
+    digits: { metric: 0, imperial: 0 },
+    detailDigits: { metric: 1, imperial: 1 }
+  },
+  {
+    // Deviation of the monthly mean temperature from the normal (normals.ts)
+    id: 'tanm',
+    icon: 'temperature-half',
+    modes: ['monthly'],
+    min: -5,
+    max: 5,
+    colors: tempAnomalyScale,
+    ticks: [-5, -2.5, 0, 2.5, 5],
+    // A difference: no offset in °F
+    unit: { metric: '°C', imperial: '°F' },
+    imperial: (v) => (v * 9) / 5,
+    digits: { metric: 1, imperial: 1 },
+    signed: true,
+    anomaly: true
   },
   {
     id: 'rhum',
@@ -188,7 +240,7 @@ export const MAP_PARAMETERS: MapParameter[] = [
   {
     id: 'prcp',
     icon: 'cloud-rain',
-    modes: ['observations', 'hourly', 'daily', 'monthly'],
+    modes: ['observations', 'hourly', 'daily', 'monthly', 'normals'],
     min: 0,
     max: 10,
     colors: prcpScale,
@@ -200,8 +252,23 @@ export const MAP_PARAMETERS: MapParameter[] = [
     // Daily and monthly totals are much larger than hourly ones
     scales: {
       daily: { min: 0, max: 40, ticks: [0, 10, 20, 30, 40] },
-      monthly: { min: 0, max: 200, ticks: [0, 50, 100, 150, 200], digits: { metric: 0, imperial: 1 } }
+      monthly: monthlyPrcp,
+      normals: monthlyPrcp
     }
+  },
+  {
+    // Deviation of the monthly precipitation from the normal, in percent (normals.ts)
+    id: 'panm',
+    icon: 'cloud-rain',
+    modes: ['monthly'],
+    min: -100,
+    max: 100,
+    colors: prcpAnomalyScale,
+    ticks: [-100, -50, 0, 50, 100],
+    unit: both('%'),
+    digits: { metric: 0, imperial: 0 },
+    signed: true,
+    anomaly: true
   },
   {
     id: 'snwd',
@@ -227,6 +294,7 @@ export const MAP_PARAMETERS: MapParameter[] = [
     unit: { metric: 'km/h', imperial: 'mph' },
     imperial: (v) => v * 0.6214,
     digits: { metric: 0, imperial: 0 },
+    detailDigits: { metric: 1, imperial: 1 },
     direction: true
   },
   {
@@ -240,12 +308,13 @@ export const MAP_PARAMETERS: MapParameter[] = [
     unit: { metric: 'km/h', imperial: 'mph' },
     imperial: (v) => v * 0.6214,
     digits: { metric: 0, imperial: 0 },
+    detailDigits: { metric: 1, imperial: 1 },
     direction: true
   },
   {
     id: 'pres',
     icon: 'gauge-high',
-    modes: ['observations', 'hourly', 'daily', 'monthly'],
+    modes: ['observations', 'hourly', 'daily', 'monthly', 'normals'],
     min: 970,
     max: 1050,
     colors: presScale,
@@ -268,7 +337,7 @@ export const MAP_PARAMETERS: MapParameter[] = [
     // Minutes of sunshine per hour (observations, hourly data), day (daily data) or month (monthly data)
     id: 'tsun',
     icon: 'sun',
-    modes: ['observations', 'hourly', 'daily', 'monthly'],
+    modes: ['observations', 'hourly', 'daily', 'monthly', 'normals'],
     min: 0,
     max: 60,
     colors: sunScale,
@@ -286,15 +355,9 @@ export const MAP_PARAMETERS: MapParameter[] = [
         digits: { metric: 1, imperial: 1 },
         display: (minutes) => minutes / 60
       },
-      // Monthly sums: shown in hours, the scale spans 0–400 h
-      monthly: {
-        min: 0,
-        max: 24000,
-        ticks: [0, 6000, 12000, 18000, 24000],
-        unit: both('h'),
-        digits: { metric: 0, imperial: 0 },
-        display: (minutes) => minutes / 60
-      }
+      // Monthly sums (and their normals): shown in hours, the scale spans 0–400 h
+      monthly: monthlyTsun,
+      normals: monthlyTsun
     }
   },
   {
@@ -365,13 +428,25 @@ export function convert(parameter: MapParameter, value: number, units: UnitSyste
   return units === 'imperial' && parameter.imperial ? parameter.imperial(shown) : shown;
 }
 
-/** Metric value → label without unit, e.g. "12" or "0.4" */
-export function formatValue(parameter: MapParameter, value: number, units: UnitSystem, locale?: string): string {
-  const digits = parameter.digits[units];
+/**
+ * Metric value → label without unit, e.g. "12" or "0.4"
+ * @param digits Decimal places instead of the parameter's (e.g. its detailDigits)
+ */
+export function formatValue(
+  parameter: MapParameter,
+  value: number,
+  units: UnitSystem,
+  locale?: string,
+  digits = parameter.digits[units]
+): string {
   const converted = convert(parameter, value, units);
   // Avoid "-0"
   const rounded = Number(converted.toFixed(digits)) || 0;
-  return rounded.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return rounded.toLocaleString(locale, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    signDisplay: parameter.signed ? 'exceptZero' : 'auto'
+  });
 }
 
 /** Ticks of the color scale: position on it (0 … 1) and label without unit, e.g. "2.5" */
@@ -386,7 +461,9 @@ export function legendTicks(
   return ticks.map((value) => ({
     value,
     position: (value - min) / (max - min),
-    label: (Number(convert(parameter, value, units).toFixed(digits)) || 0).toLocaleString(locale)
+    label: (Number(convert(parameter, value, units).toFixed(digits)) || 0).toLocaleString(locale, {
+      signDisplay: parameter.signed ? 'exceptZero' : 'auto'
+    })
   }));
 }
 

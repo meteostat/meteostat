@@ -2,12 +2,18 @@ import type { ObservationData } from './observations';
 
 type Response = { id: number; ok: boolean; data?: ObservationData; error?: string };
 
-/** Bulk data sets with one row group per day (hourly, daily) or year (monthly), which the map reads in parts */
-export type BulkDataset = 'hourly' | 'daily' | 'monthly';
+/**
+ * Bulk data sets with one row group per day (hourly, daily) or year (monthly), which the map reads
+ * in parts, and the normals computed from the monthly one (which ignore the time range)
+ */
+export type BulkDataset = 'hourly' | 'daily' | 'monthly' | 'normals';
 
 export interface BulkLoader {
-  /** Load the hourly, daily or monthly data of [from, to) (ms since epoch) */
-  load(dataset: BulkDataset, from: number, to: number, locale: string): Promise<ObservationData>;
+  /**
+   * Load the hourly, daily or monthly data of [from, to) (ms since epoch)
+   * @param anomalies Monthly data: also compute the anomalies (tanm, panm), which needs the normals
+   */
+  load(dataset: BulkDataset, from: number, to: number, locale: string, anomalies?: boolean): Promise<ObservationData>;
   /** Stop the worker */
   dispose(): void;
 }
@@ -36,11 +42,11 @@ export function createBulkLoader(): BulkLoader {
   worker.onerror = (event) => failAll(new Error(event.message || 'Loading data failed'));
 
   return {
-    load(dataset, from, to, locale) {
+    load(dataset, from, to, locale, anomalies = false) {
       const id = ++next;
       return new Promise((resolve, reject) => {
         pending.set(id, { resolve, reject });
-        worker.postMessage({ id, dataset, from, to, locale });
+        worker.postMessage({ id, dataset, from, to, locale, anomalies });
       });
     },
     dispose() {

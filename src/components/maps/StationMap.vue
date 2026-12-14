@@ -185,6 +185,11 @@ export default defineComponent({
       type: String,
       default: 'en'
     },
+    /** Values with the decimals of the station details (the parameter's detailDigits) */
+    decimals: {
+      type: Boolean,
+      default: false
+    },
     /** Cluster radius in pixels (station density) */
     clusterRadius: {
       type: Number,
@@ -276,6 +281,9 @@ export default defineComponent({
       this.rebuild();
     },
     units() {
+      this.render();
+    },
+    decimals() {
       this.render();
     },
     selected() {
@@ -675,14 +683,16 @@ export default defineComponent({
       } else {
         const mean = sum / count;
         color = colorOf(this.parameter, mean);
-        label = formatValue(this.parameter, mean, this.units, this.locale);
+        label = this.format(mean);
       }
       const size = this.clusterSize(count);
+      // Long labels (e.g. "-12.3") in a smaller font, to fit the circle
+      const long = label.length > 4 ? ' is-long' : '';
       return this.h.leaflet!.divIcon({
         className: 'map-marker',
         iconSize: [0, 0],
         html:
-          `<div class="map-cluster" style="--marker-bg:${color};--marker-fg:${textColorOn(color)};` +
+          `<div class="map-cluster${long}" style="--marker-bg:${color};--marker-fg:${textColorOn(color)};` +
           `--marker-size:${size}px"><span>${label}</span></div>`
       });
     },
@@ -709,6 +719,12 @@ export default defineComponent({
         keyboard: false,
         zIndexOffset: 5000
       }).addTo(map);
+    },
+
+    /** Label of a value without unit, with the decimals of the station details if `decimals` */
+    format(value: number): string {
+      const digits = this.decimals ? this.parameter.detailDigits?.[this.units] : undefined;
+      return formatValue(this.parameter, value, this.units, this.locale, digits);
     },
 
     /** Diameter of a cluster marker: 34px for two stations, up to 50px for thousands */
@@ -766,7 +782,7 @@ export default defineComponent({
       const unit = this.parameter.unit[this.units];
       return (
         `<span class="map-tip-swatch" style="background:${color}"></span>` +
-        `<span class="map-tip-value">${formatValue(this.parameter, value, this.units, this.locale)}` +
+        `<span class="map-tip-value">${this.format(value)}` +
         (unit ? ` <small>${esc(unit)}</small>` : '') +
         '</span>'
       );
@@ -800,9 +816,7 @@ export default defineComponent({
     stationIcon({ station, value, wdir }: MapPoint, highlighted = false) {
       const color = colorOf(this.parameter, value);
       const text = textColorOn(color);
-      const label = this.parameter.categorical
-        ? `<i class="wi wi-${conditionIcon(value)}"></i>`
-        : formatValue(this.parameter, value, this.units, this.locale);
+      const label = this.parameter.categorical ? `<i class="wi wi-${conditionIcon(value)}"></i>` : this.format(value);
       // Arrow points where the wind blows to (wdir is where it comes from)
       const arrow =
         this.parameter.direction && wdir !== undefined && value > 0
@@ -924,6 +938,10 @@ export default defineComponent({
       0 0 0 4px color-mix(in srgb, var(--marker-bg) 35%, transparent),
       0 2px 6px rgba(15, 27, 45, 0.25);
     font-size: 0.8rem;
+
+    &.is-long {
+      font-size: 0.68rem;
+    }
 
     &:hover {
       transform: translate(-50%, -50%) scale(1.08);

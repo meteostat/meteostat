@@ -15,6 +15,7 @@
         :parameter="parameter"
         :units="units"
         :locale="locale"
+        :decimals="decimals"
         :view="view"
         :marker="marker"
         :cluster-radius="clusterRadius"
@@ -40,10 +41,12 @@
         <MapOptions
           :density="density"
           :levels="densityLevels"
+          :decimals="decimals"
           :labels="optionLabels"
           :layers="layerOptions"
           :active="overlays"
           @update:density="settings.mapDensity = $event"
+          @update:decimals="settings.mapDecimals = $event"
           @update:active="setOverlays"
         />
         <MapLocate
@@ -90,6 +93,7 @@
         :parameter="parameter"
         :units="units"
         :locale="locale"
+        :decimals="decimals"
         :selected="selected?.id ?? null"
         :labels="listLabels"
         :autofocus="listFocus"
@@ -182,7 +186,7 @@
       <div class="maps-controls">
         <div
           class="maps-controls-pickers"
-          :class="{ 'has-date': mode !== 'observations' }"
+          :class="{ 'has-date': hasDate }"
         >
           <MapPicker
             :model-value="mode"
@@ -199,7 +203,7 @@
             @update:model-value="setParameter"
           />
           <MapDate
-            v-if="mode !== 'observations'"
+            v-if="hasDate"
             :model-value="date"
             :min="minDate"
             :max="maxDate"
@@ -228,7 +232,7 @@
         >
           <!-- Phones: the time opens the calendar (instead of the date picker next to the pickers) -->
           <template
-            v-if="mode !== 'observations'"
+            v-if="hasDate"
             #time="{ time }"
           >
             <MapDate
@@ -247,7 +251,7 @@
             :parameter="parameter"
             :units="units"
             :locale="locale"
-            :note="t('legendNote')"
+            :note="legendNote"
             :group-label="(id: string) => t(`conditionGroups.${id}`)"
           />
         </MapTimeline>
@@ -291,7 +295,7 @@ import { flagUrl } from '~/utils/flags';
 import LoadError from '~/components/alerts/LoadError.vue';
 import StationMap from '~/components/maps/StationMap.vue';
 import MapLegend from '~/components/maps/MapLegend.vue';
-import MapTimeline, { type TimelineLabels } from '~/components/maps/MapTimeline.vue';
+import MapTimeline, { type TimelineLabels, type TimelineUnit } from '~/components/maps/MapTimeline.vue';
 import MapPicker, { type MapPickerOption } from '~/components/maps/MapPicker.vue';
 import MapOptions, { type MapLayerOption, type MapOptionsLabels } from '~/components/maps/MapOptions.vue';
 import MapLocate, { type MapLocateLabels } from '~/components/maps/MapLocate.vue';
@@ -331,6 +335,14 @@ import {
   monthlySteps,
   yearRange
 } from '~/components/maps/monthly';
+import {
+  formatNormalsMonth,
+  normalsMonth,
+  normalsRange,
+  normalsSteps,
+  periodLabel,
+  referencePeriod
+} from '~/components/maps/normals';
 import providers from '~/data/providers.json';
 import {
   valueAt,
@@ -385,14 +397,16 @@ const LOADING_KEYS: Record<MapMode, string> = {
   observations: 'loadingData',
   hourly: 'loadingHourly',
   daily: 'loadingDaily',
-  monthly: 'loadingMonthly'
+  monthly: 'loadingMonthly',
+  normals: 'loadingNormals'
 };
 
 const NO_DATA_KEYS: Record<MapMode, string> = {
   observations: 'noData',
   hourly: 'noHourlyData',
   daily: 'noDailyData',
-  monthly: 'noMonthlyData'
+  monthly: 'noMonthlyData',
+  normals: 'noNormalsData'
 };
 
 /** Sections of the info panel and their icons */
@@ -439,7 +453,10 @@ export default defineComponent({
   data() {
     return {
       data: null as ObservationData | null,
-      /** What `data` contains: the mode and, for hourly, daily and monthly data, the day, month or year [from, to) */
+      /**
+       * What `data` contains: the mode and, for hourly, daily and monthly data, the day, month or
+       * year [from, to) (normals: the reference period's first year, which their steps are in)
+       */
       loaded: null as { mode: MapMode; from: number; to: number } | null,
       /** A (non-background) load is in progress */
       loading: false,
@@ -477,7 +494,12 @@ export default defineComponent({
       /** Station hovered in the list: highlighted on the map */
       hovered: null as string | null,
       /** The map is fullscreen */
-      fullscreen: false
+      fullscreen: false,
+      /**
+       * Monthly data: load the anomalies too (needs the normals). Set once an anomaly parameter
+       * is selected, so switching parameters afterwards doesn't reload the data.
+       */
+      anomalies: false
     };
   },
 
@@ -498,12 +520,21 @@ export default defineComponent({
         label: this.t(`modes.${item.id}`),
         disabled: !item.available,
         badge: !item.available ? this.t('soon') : item.beta ? this.t('beta') : undefined,
-        title: !item.available ? this.t('comingSoon') : item.beta ? this.t(`betaNotes.${item.id}`) : undefined
+        title: !item.available
+          ? this.t('comingSoon')
+          : item.beta
+            ? this.t(`betaNotes.${item.id}`, { period: this.referencePeriod })
+            : undefined
       }));
     },
 
     parameterOptions(): MapPickerOption[] {
-      return this.parameters.map((item) => ({ id: item.id, icon: item.icon, label: this.t(`params.${item.id}`) }));
+      return this.parameters.map((item) => ({
+        id: item.id,
+        icon: item.icon,
+        label: this.t(`params.${item.id}`),
+        title: item.anomaly ? this.t('anomalyNote', { period: this.referencePeriod }) : undefined
+      }));
     },
 
     parameter(): MapParameter {
@@ -518,9 +549,14 @@ export default defineComponent({
      * Hourly data: ?time=YYYY-MM-DDTHHZ (UTC: the same moment in every time zone; the day is its
      * local day), else ?date=YYYY-MM-DD, else yesterday. Daily data: ?date=YYYY-MM-DD, else yesterday.
      * Monthly data: ?date=YYYY-MM, else the previous month (date: its first day, YYYY-MM-01).
+     * Normals: ?month=1–12, else the current month (date: its step's date).
      * time: the step to select (an hour or a date's UTC midnight), null if the URL doesn't name one
      */
     selection(): { date: string; time: number | null } {
+      if (this.mode === 'normals') {
+        const time = normalsSteps(referencePeriod())[normalsMonth(this.$route.query.month)];
+        return { date: formatUtcDate(time), time };
+      }
       if (this.mode === 'daily') {
         const date = dailyDate(this.$route.query.date);
         return { date, time: utcDate(date) };
@@ -536,7 +572,7 @@ export default defineComponent({
       return this.selection.date;
     },
 
-    /** Hour, date or month from the URL (hourly, daily and monthly data only) */
+    /** Hour, date or month from the URL (hourly, daily and monthly data, normals) */
     urlTime(): number | null {
       return this.mode === 'observations' ? null : this.selection.time;
     },
@@ -556,6 +592,7 @@ export default defineComponent({
       if (this.mode === 'hourly') return dayRange(this.date);
       if (this.mode === 'daily') return monthRange(this.date);
       if (this.mode === 'monthly') return yearRange(this.date);
+      if (this.mode === 'normals') return normalsRange(referencePeriod());
       return [0, 0];
     },
 
@@ -564,7 +601,24 @@ export default defineComponent({
      * monthly data: another month of the year doesn't)
      */
     source(): string {
-      return this.mode === 'observations' ? this.mode : `${this.mode}:${this.range[0]}`;
+      if (this.mode === 'monthly' && this.anomalies) return `${this.mode}:${this.range[0]}:anomalies`;
+      return this.mode === 'observations' || this.mode === 'normals' ? this.mode : `${this.mode}:${this.range[0]}`;
+    },
+
+    /** The date or month can be picked (not for the latest observations and the normals, whose timeline shows all) */
+    hasDate(): boolean {
+      return this.mode !== 'observations' && this.mode !== 'normals';
+    },
+
+    /** Reference period of the anomalies, e.g. "1991–2020" */
+    referencePeriod(): string {
+      return periodLabel(referencePeriod());
+    },
+
+    /** Explanation of the color scale (anomalies: their reference period) */
+    legendNote(): string {
+      const note = this.t('legendNote');
+      return this.parameter.anomaly ? `${this.t('anomalyNote', { period: this.referencePeriod })}. ${note}` : note;
     },
 
     /** The day (hourly data), month (daily data) or year (monthly data) before the loaded one is available */
@@ -594,9 +648,10 @@ export default defineComponent({
       return { date: this.t('date'), previous: this.t('previousDay'), next: this.t('nextDay') };
     },
 
-    /** Steps of the loaded data: hours, dates or months */
-    timelineUnit(): 'hour' | 'day' | 'month' {
+    /** Steps of the loaded data: hours, dates, months or calendar months */
+    timelineUnit(): TimelineUnit {
       if (this.loaded?.mode === 'daily') return 'day';
+      if (this.loaded?.mode === 'normals') return 'calendarMonth';
       return this.loaded?.mode === 'monthly' ? 'month' : 'hour';
     },
 
@@ -627,15 +682,20 @@ export default defineComponent({
     },
 
     /**
-     * Overlays on the map: not on the daily and monthly maps (an image shows a moment, not a
+     * Overlays on the map: only on the live and hourly maps (an image shows a moment, not a
      * whole day or month). The URL keeps them for the other modes.
      */
     shownOverlays(): OverlayId[] {
-      return this.mode === 'daily' || this.mode === 'monthly' ? [] : this.overlays;
+      return this.overlayModes ? this.overlays : [];
+    },
+
+    /** The mode shows moments, which weather images can be shown for */
+    overlayModes(): boolean {
+      return this.mode === 'observations' || this.mode === 'hourly';
     },
 
     layerOptions(): MapLayerOption[] {
-      if (this.mode === 'daily' || this.mode === 'monthly') return [];
+      if (!this.overlayModes) return [];
       return MAP_OVERLAYS.map(({ id, source }) => {
         let note = this.t(`layers.${id}Info`);
         if (this.overlays.includes(id) && id in this.overlayTimes) {
@@ -653,6 +713,11 @@ export default defineComponent({
       return MAP_DENSITIES.length;
     },
 
+    /** Values on the map with decimals (user setting) */
+    decimals(): boolean {
+      return this.settings.mapDecimals === true;
+    },
+
     clusterRadius(): number {
       return clusterRadius(this.density);
     },
@@ -663,7 +728,8 @@ export default defineComponent({
         layers: this.t('options.layers'),
         density: this.t('options.density'),
         fewer: this.t('options.fewer'),
-        more: this.t('options.more')
+        more: this.t('options.more'),
+        decimals: this.t('options.decimals')
       };
     },
 
@@ -677,13 +743,18 @@ export default defineComponent({
 
     /**
      * File name of a map image: parameter and time (UTC), e.g. meteostat-temp-2026-12-09-1400
-     * (monthly data: the month, e.g. meteostat-temp-2026-11)
+     * (monthly data: the month, e.g. meteostat-temp-2026-11; normals: period and calendar month,
+     * e.g. meteostat-temp-normals-1991-2020-11)
      */
     downloadName(): string {
       // 2026-12-09T14:00 → 2026-12-09-1400
       let stamp =
         this.time === null ? null : new Date(this.time).toISOString().slice(0, 16).replace('T', '-').replace(':', '');
       if (this.time !== null && this.loaded?.mode === 'monthly') stamp = formatMonth(this.time);
+      if (this.time !== null && this.loaded?.mode === 'normals') {
+        const { start, end } = referencePeriod();
+        stamp = `normals-${start}-${end}-${formatMonth(this.time).slice(5)}`;
+      }
       return ['meteostat', this.parameter.id, stamp].filter(Boolean).join('-');
     },
 
@@ -693,7 +764,10 @@ export default defineComponent({
       const mode = this.loaded?.mode ?? this.mode;
       const unit = parameter.unit[this.units];
       let when = '';
-      if (time !== null && mode === 'monthly') {
+      if (time !== null && mode === 'normals') {
+        // A calendar month of the reference period
+        when = `${new Date(time).toLocaleDateString(locale, { month: 'long', timeZone: 'UTC' })} ${this.referencePeriod}`;
+      } else if (time !== null && mode === 'monthly') {
         // Months are UTC months
         when = new Date(time).toLocaleDateString(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
       } else if (time !== null) {
@@ -720,7 +794,13 @@ export default defineComponent({
       }
       return {
         title: unit ? `${this.t(`params.${parameter.id}`)} (${unit})` : this.t(`params.${parameter.id}`),
-        subtitle: [this.t(`modes.${mode}`), when].filter(Boolean).join(' · '),
+        subtitle: [
+          this.t(`modes.${mode}`),
+          when,
+          parameter.anomaly ? this.t('anomalyNote', { period: this.referencePeriod }) : ''
+        ]
+          .filter(Boolean)
+          .join(' · '),
         legend: parameter.categorical
           ? {
               groups: CONDITION_GROUPS.map((group) => ({
@@ -741,7 +821,7 @@ export default defineComponent({
       return Object.entries(INFO_ICONS).map(([id, icon]) => ({
         icon,
         heading: this.t(`info.sections.${id}.heading`),
-        text: this.t(`info.sections.${id}.text`)
+        text: this.t(`info.sections.${id}.text`, { period: this.referencePeriod })
       }));
     },
 
@@ -759,6 +839,7 @@ export default defineComponent({
       if (loaded.mode === 'hourly') return hourlySteps(loaded.from, loaded.to, data.updated);
       if (loaded.mode === 'daily') return dailySteps(loaded.from, loaded.to, data.updated);
       if (loaded.mode === 'monthly') return monthlySteps(loaded.from, loaded.to, data.updated);
+      if (loaded.mode === 'normals') return normalsSteps(referencePeriod());
       return timelineSteps(data);
     },
 
@@ -829,7 +910,7 @@ export default defineComponent({
                   // Weather condition: its name
                   value: item.categorical
                     ? this.t(`conditions.${Math.round(observed[0])}`)
-                    : formatValue(item, observed[0], this.units, this.locale),
+                    : formatValue(item, observed[0], this.units, this.locale, item.detailDigits?.[this.units]),
                   unit: item.unit[this.units],
                   source: sourceAt(data, data.series[item.id], selected.index, time, this.maxAge)
                 }
@@ -859,7 +940,7 @@ export default defineComponent({
         labels.time = this.t('date');
         labels.previous = this.t('previousDay');
         labels.next = this.t('nextDay');
-      } else if (this.loaded?.mode === 'monthly') {
+      } else if (this.loaded?.mode === 'monthly' || this.loaded?.mode === 'normals') {
         labels.time = this.t('month');
         labels.previous = this.t('previousMonth');
         labels.next = this.t('nextMonth');
@@ -869,6 +950,17 @@ export default defineComponent({
   },
 
   watch: {
+    /**
+     * An anomaly parameter: load the anomalies from now on. Immediate and before `source`, so the
+     * first load already includes them.
+     */
+    parameter: {
+      handler(parameter: MapParameter) {
+        if (parameter.anomaly) this.anomalies = true;
+      },
+      immediate: true
+    },
+
     source() {
       this.load();
     },
@@ -1000,12 +1092,13 @@ export default defineComponent({
       try {
         let data: ObservationData;
         const range = this.range;
-        if (mode === 'hourly' || mode === 'daily' || mode === 'monthly') {
+        if (mode === 'hourly' || mode === 'daily' || mode === 'monthly' || mode === 'normals') {
           if (!this.bulkLoader) {
             const { createBulkLoader } = await import('~/components/maps/loadBulk');
             this.bulkLoader ??= markRaw(createBulkLoader());
           }
-          data = await this.bulkLoader.load(mode, range[0], range[1], this.locale);
+          const anomalies = mode === 'monthly' && this.anomalies;
+          data = await this.bulkLoader.load(mode, range[0], range[1], this.locale, anomalies);
         } else {
           const { loadObservations } = await import('~/components/maps/loadObservations');
           data = await loadObservations(this.locale);
@@ -1054,6 +1147,7 @@ export default defineComponent({
       }
       // Daily / monthly data: the URL names the date or month to show; without data for it yet, the latest one
       if (this.loaded?.mode === 'daily' || this.loaded?.mode === 'monthly') return Math.max(0, last);
+      if (this.loaded?.mode === 'normals') return 0;
       if (time === null) return Math.max(0, last);
       if (this.loaded?.mode === 'observations') {
         // Refreshed observations: the same time, unless the latest observations were selected
@@ -1068,14 +1162,21 @@ export default defineComponent({
     setMode(mode: string) {
       if (mode === this.mode || !MAP_MODES.find((item) => item.id === mode)?.available) return;
       this.edge = null;
+      if (mode === 'normals') {
+        // The calendar month of the selected day or month
+        const month = this.mode === 'normals' ? undefined : formatNormalsMonth(Number(this.date.slice(5, 7)) - 1);
+        this.$router.replace({ query: { ...this.$route.query, mode, month, date: undefined, time: undefined } });
+        return;
+      }
       // Hourly ↔ daily: the same day; monthly data: its month (from monthly data: the 1st of the month)
-      const date = this.mode === 'observations' ? this.$route.query.date : this.date;
+      const date = this.mode === 'observations' || this.mode === 'normals' ? this.$route.query.date : this.date;
       const query = {
         ...this.$route.query,
         mode: mode === 'observations' ? undefined : mode,
         // The day applies to hourly, daily and monthly data, the hour only to hourly data
         date: mode === 'observations' ? undefined : mode === 'monthly' && typeof date === 'string' ? date.slice(0, 7) : date,
-        time: undefined
+        time: undefined,
+        month: undefined
       };
       this.$router.replace({ query });
     },
@@ -1114,13 +1215,18 @@ export default defineComponent({
 
     /**
      * Selected step → URL. Hourly data: the hour (replaces ?date, which it implies);
-     * daily data: the date; monthly data: the month (YYYY-MM).
+     * daily data: the date; monthly data: the month (YYYY-MM); normals: the calendar month (1–12).
      */
     writeTime() {
       const { loaded, time } = this;
       // Only for the loaded day or month: not while another one is loading
       if (this.mode === 'observations' || loaded?.mode !== this.mode || time === null || this.loading) return;
       if (loaded.from !== this.range[0]) return;
+      if (loaded.mode === 'normals') {
+        const month = formatNormalsMonth(new Date(time).getUTCMonth());
+        if (this.$route.query.month !== month) this.$router.replace({ query: { ...this.$route.query, month } });
+        return;
+      }
       if (loaded.mode === 'daily' || loaded.mode === 'monthly') {
         const date = loaded.mode === 'monthly' ? formatMonth(time) : formatUtcDate(time);
         if (this.$route.query.date !== date) this.$router.replace({ query: { ...this.$route.query, date } });
@@ -1621,7 +1727,8 @@ $navbar-height: 61px;
       "observations": "Live",
       "hourly": "Hourly",
       "daily": "Daily",
-      "monthly": "Monthly"
+      "monthly": "Monthly",
+      "normals": "Normals"
     },
     "soon": "Soon",
     "beta": "Beta",
@@ -1629,7 +1736,8 @@ $navbar-height: 61px;
       "observations": "Beta: still in development",
       "hourly": "Beta: from 2026 on",
       "daily": "Beta: from 2026 on",
-      "monthly": "Beta: from 1900 on"
+      "monthly": "Beta: from 1900 on",
+      "normals": "Beta: averages {period}"
     },
     "date": "Date",
     "previousDay": "Previous day",
@@ -1645,6 +1753,8 @@ $navbar-height: 61px;
     "noDailyData": "No daily data for this parameter",
     "loadingMonthly": "Loading monthly data…",
     "noMonthlyData": "No monthly data for this parameter",
+    "loadingNormals": "Calculating the normals…",
+    "noNormalsData": "No normals for this parameter",
     "comingSoon": "Coming soon",
     "parameter": "Parameter",
     "params": {
@@ -1653,6 +1763,8 @@ $navbar-height: 61px;
       "tmax": "Maximum Temperature",
       "txmn": "Absolute Minimum Temperature",
       "txmx": "Absolute Maximum Temperature",
+      "tanm": "Temperature Anomaly",
+      "panm": "Precipitation Anomaly",
       "rhum": "Humidity",
       "prcp": "Precipitation",
       "snwd": "Snow Depth",
@@ -1683,6 +1795,7 @@ $navbar-height: 61px;
       "localTime": "Local time"
     },
     "legendNote": "Colors of groups of stations show their average. Zoom in for single stations.",
+    "anomalyNote": "Deviation from the {period} average",
     "dataset": "Dataset",
     "clusterTitleCommon": "{count} weather station | {count} weather stations (most common)",
     "conditionGroups": {
@@ -1730,7 +1843,8 @@ $navbar-height: 61px;
       "layers": "Map layers",
       "density": "Station density",
       "fewer": "Fewer",
-      "more": "More"
+      "more": "More",
+      "decimals": "Show decimals"
     },
     "download": {
       "title": "Download map as image",
@@ -1746,11 +1860,11 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Datasets",
-          "text": "Live shows the latest observations of the past three days. Hourly and daily show historical data for any day from 2026 on, monthly for any month from 1900 on. All datasets are in beta."
+          "text": "Live shows the latest observations of the past three days. Hourly and daily show historical data for any day from 2026 on, monthly for any month from 1900 on. All datasets are in beta. Normals show the {period} average of each calendar month."
         },
         "parameters": {
           "heading": "Parameters",
-          "text": "Temperature, humidity, precipitation, snow depth, wind, pressure, cloud cover, sunshine duration and weather condition. Which ones are available depends on the dataset. Units follow your settings."
+          "text": "Temperature, humidity, precipitation, snow depth, wind, pressure, cloud cover, sunshine duration and weather condition. Which ones are available depends on the dataset. Units follow your settings. Monthly temperature and precipitation anomalies compare a month with the station's {period} average."
         },
         "timeline": {
           "heading": "Timeline",
@@ -1802,7 +1916,8 @@ $navbar-height: 61px;
       "observations": "Live",
       "hourly": "Stündlich",
       "daily": "Täglich",
-      "monthly": "Monatlich"
+      "monthly": "Monatlich",
+      "normals": "Normalwerte"
     },
     "soon": "Bald",
     "beta": "Beta",
@@ -1810,7 +1925,8 @@ $navbar-height: 61px;
       "observations": "Beta: noch in Entwicklung",
       "hourly": "Beta: ab 2026",
       "daily": "Beta: ab 2026",
-      "monthly": "Beta: ab 1900"
+      "monthly": "Beta: ab 1900",
+      "normals": "Beta: Mittel {period}"
     },
     "date": "Datum",
     "previousDay": "Vorheriger Tag",
@@ -1826,6 +1942,8 @@ $navbar-height: 61px;
     "noDailyData": "Keine täglichen Daten für diesen Parameter",
     "loadingMonthly": "Monatliche Daten werden geladen…",
     "noMonthlyData": "Keine monatlichen Daten für diesen Parameter",
+    "loadingNormals": "Normalwerte werden berechnet…",
+    "noNormalsData": "Keine Normalwerte für diesen Parameter",
     "comingSoon": "Demnächst verfügbar",
     "parameter": "Parameter",
     "params": {
@@ -1834,6 +1952,8 @@ $navbar-height: 61px;
       "tmax": "Höchsttemperatur",
       "txmn": "Absolute Tiefsttemperatur",
       "txmx": "Absolute Höchsttemperatur",
+      "tanm": "Temperaturabweichung",
+      "panm": "Niederschlagsabweichung",
       "rhum": "Luftfeuchte",
       "prcp": "Niederschlag",
       "snwd": "Schneehöhe",
@@ -1864,6 +1984,7 @@ $navbar-height: 61px;
       "localTime": "Ortszeit"
     },
     "legendNote": "Gruppen von Stationen zeigen ihren Durchschnitt. Für einzelne Stationen hineinzoomen.",
+    "anomalyNote": "Abweichung vom Mittel {period}",
     "dataset": "Datensatz",
     "clusterTitleCommon": "{count} Wetterstation | {count} Wetterstationen (häufigster Wert)",
     "conditionGroups": {
@@ -1911,7 +2032,8 @@ $navbar-height: 61px;
       "layers": "Kartenebenen",
       "density": "Stationsdichte",
       "fewer": "Weniger",
-      "more": "Mehr"
+      "more": "Mehr",
+      "decimals": "Nachkommastellen anzeigen"
     },
     "download": {
       "title": "Karte als Bild herunterladen",
@@ -1927,11 +2049,11 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Datensätze",
-          "text": "Live zeigt die neuesten Beobachtungen der letzten drei Tage. Stündlich und Täglich zeigen historische Daten für jeden Tag ab 2026, Monatlich für jeden Monat ab 1900. Alle Datensätze sind in der Beta-Phase."
+          "text": "Live zeigt die neuesten Beobachtungen der letzten drei Tage. Stündlich und Täglich zeigen historische Daten für jeden Tag ab 2026, Monatlich für jeden Monat ab 1900. Alle Datensätze sind in der Beta-Phase. Normalwerte zeigen das Mittel {period} jedes Kalendermonats."
         },
         "parameters": {
           "heading": "Parameter",
-          "text": "Temperatur, Luftfeuchtigkeit, Niederschlag, Schneehöhe, Wind, Luftdruck, Bewölkung, Sonnenscheindauer und Wetterlage. Welche verfügbar sind, hängt vom Datensatz ab. Die Einheiten folgen deinen Einstellungen."
+          "text": "Temperatur, Luftfeuchtigkeit, Niederschlag, Schneehöhe, Wind, Luftdruck, Bewölkung, Sonnenscheindauer und Wetterlage. Welche verfügbar sind, hängt vom Datensatz ab. Die Einheiten folgen deinen Einstellungen. Monatliche Temperatur- und Niederschlagsabweichungen vergleichen einen Monat mit dem Mittel {period} der Station."
         },
         "timeline": {
           "heading": "Zeitleiste",
@@ -1983,7 +2105,8 @@ $navbar-height: 61px;
       "observations": "Live",
       "hourly": "Orario",
       "daily": "Giornaliero",
-      "monthly": "Mensile"
+      "monthly": "Mensile",
+      "normals": "Normali"
     },
     "soon": "Presto",
     "beta": "Beta",
@@ -1991,7 +2114,8 @@ $navbar-height: 61px;
       "observations": "Beta: ancora in fase di sviluppo",
       "hourly": "Beta: dal 2026",
       "daily": "Beta: dal 2026",
-      "monthly": "Beta: dal 1900"
+      "monthly": "Beta: dal 1900",
+      "normals": "Beta: medie {period}"
     },
     "date": "Data",
     "previousDay": "Giorno precedente",
@@ -2007,6 +2131,8 @@ $navbar-height: 61px;
     "noDailyData": "Nessun dato giornaliero per questo parametro",
     "loadingMonthly": "Caricamento dei dati mensili…",
     "noMonthlyData": "Nessun dato mensile per questo parametro",
+    "loadingNormals": "Calcolo dei valori normali…",
+    "noNormalsData": "Nessun valore normale per questo parametro",
     "comingSoon": "Prossimamente",
     "parameter": "Parametro",
     "params": {
@@ -2015,6 +2141,8 @@ $navbar-height: 61px;
       "tmax": "Temperatura massima",
       "txmn": "Temperatura minima assoluta",
       "txmx": "Temperatura massima assoluta",
+      "tanm": "Anomalia di temperatura",
+      "panm": "Anomalia di precipitazione",
       "rhum": "Umidità",
       "prcp": "Precipitazioni",
       "snwd": "Neve al suolo",
@@ -2045,6 +2173,7 @@ $navbar-height: 61px;
       "localTime": "Ora locale"
     },
     "legendNote": "I gruppi di stazioni mostrano la loro media. Ingrandisci per le singole stazioni.",
+    "anomalyNote": "Scostamento dalla media {period}",
     "dataset": "Dataset",
     "clusterTitleCommon": "{count} stazione meteo | {count} stazioni meteo (più frequente)",
     "conditionGroups": {
@@ -2092,7 +2221,8 @@ $navbar-height: 61px;
       "layers": "Livelli della mappa",
       "density": "Densità delle stazioni",
       "fewer": "Meno",
-      "more": "Più"
+      "more": "Più",
+      "decimals": "Mostra decimali"
     },
     "download": {
       "title": "Scarica la mappa come immagine",
@@ -2108,11 +2238,11 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Set di dati",
-          "text": "Live mostra le ultime osservazioni degli ultimi tre giorni. Orario e Giornaliero mostrano dati storici per qualsiasi giorno dal 2026, Mensile per qualsiasi mese dal 1900. Tutti i set di dati sono in beta."
+          "text": "Live mostra le ultime osservazioni degli ultimi tre giorni. Orario e Giornaliero mostrano dati storici per qualsiasi giorno dal 2026, Mensile per qualsiasi mese dal 1900. Tutti i set di dati sono in beta. I valori normali mostrano la media {period} di ogni mese."
         },
         "parameters": {
           "heading": "Parametri",
-          "text": "Temperatura, umidità, precipitazioni, altezza della neve, vento, pressione, copertura nuvolosa, durata del soleggiamento e condizioni meteo. La disponibilità dipende dal set di dati. Le unità seguono le tue impostazioni."
+          "text": "Temperatura, umidità, precipitazioni, altezza della neve, vento, pressione, copertura nuvolosa, durata del soleggiamento e condizioni meteo. La disponibilità dipende dal set di dati. Le unità seguono le tue impostazioni. Le anomalie mensili di temperatura e precipitazione confrontano un mese con la media {period} della stazione."
         },
         "timeline": {
           "heading": "Linea temporale",
@@ -2164,7 +2294,8 @@ $navbar-height: 61px;
       "observations": "En vivo",
       "hourly": "Por hora",
       "daily": "Diario",
-      "monthly": "Mensual"
+      "monthly": "Mensual",
+      "normals": "Normales"
     },
     "soon": "Pronto",
     "beta": "Beta",
@@ -2172,7 +2303,8 @@ $navbar-height: 61px;
       "observations": "Beta: todavía en desarrollo",
       "hourly": "Beta: desde 2026",
       "daily": "Beta: desde 2026",
-      "monthly": "Beta: desde 1900"
+      "monthly": "Beta: desde 1900",
+      "normals": "Beta: promedios {period}"
     },
     "date": "Fecha",
     "previousDay": "Día anterior",
@@ -2188,6 +2320,8 @@ $navbar-height: 61px;
     "noDailyData": "No hay datos diarios para este parámetro",
     "loadingMonthly": "Cargando datos mensuales…",
     "noMonthlyData": "No hay datos mensuales para este parámetro",
+    "loadingNormals": "Calculando los valores normales…",
+    "noNormalsData": "No hay valores normales para este parámetro",
     "comingSoon": "Próximamente",
     "parameter": "Parámetro",
     "params": {
@@ -2196,6 +2330,8 @@ $navbar-height: 61px;
       "tmax": "Temperatura máxima",
       "txmn": "Temperatura mínima absoluta",
       "txmx": "Temperatura máxima absoluta",
+      "tanm": "Anomalía de temperatura",
+      "panm": "Anomalía de precipitación",
       "rhum": "Humedad",
       "prcp": "Precipitación",
       "snwd": "Espesor de nieve",
@@ -2226,6 +2362,7 @@ $navbar-height: 61px;
       "localTime": "Hora local"
     },
     "legendNote": "Los grupos de estaciones muestran su promedio. Acerca el mapa para ver estaciones individuales.",
+    "anomalyNote": "Desviación del promedio {period}",
     "dataset": "Conjunto de datos",
     "clusterTitleCommon": "{count} estación meteorológica | {count} estaciones meteorológicas (más frecuente)",
     "conditionGroups": {
@@ -2273,7 +2410,8 @@ $navbar-height: 61px;
       "layers": "Capas del mapa",
       "density": "Densidad de estaciones",
       "fewer": "Menos",
-      "more": "Más"
+      "more": "Más",
+      "decimals": "Mostrar decimales"
     },
     "download": {
       "title": "Descargar el mapa como imagen",
@@ -2289,11 +2427,11 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Conjuntos de datos",
-          "text": "En vivo muestra las últimas observaciones de los tres últimos días. Por hora y Diario muestran datos históricos de cualquier día desde 2026, Mensual de cualquier mes desde 1900. Todos los conjuntos de datos están en beta."
+          "text": "En vivo muestra las últimas observaciones de los tres últimos días. Por hora y Diario muestran datos históricos de cualquier día desde 2026, Mensual de cualquier mes desde 1900. Todos los conjuntos de datos están en beta. Los valores normales muestran el promedio {period} de cada mes."
         },
         "parameters": {
           "heading": "Parámetros",
-          "text": "Temperatura, humedad, precipitación, espesor de nieve, viento, presión, nubosidad, horas de sol y estado del tiempo. Los disponibles dependen del conjunto de datos. Las unidades siguen tu configuración."
+          "text": "Temperatura, humedad, precipitación, espesor de nieve, viento, presión, nubosidad, horas de sol y estado del tiempo. Los disponibles dependen del conjunto de datos. Las unidades siguen tu configuración. Las anomalías mensuales de temperatura y precipitación comparan un mes con el promedio {period} de la estación."
         },
         "timeline": {
           "heading": "Línea de tiempo",
@@ -2345,7 +2483,8 @@ $navbar-height: 61px;
       "observations": "Live",
       "hourly": "Per uur",
       "daily": "Dagelijks",
-      "monthly": "Maandelijks"
+      "monthly": "Maandelijks",
+      "normals": "Normalen"
     },
     "soon": "Binnenkort",
     "beta": "Bèta",
@@ -2353,7 +2492,8 @@ $navbar-height: 61px;
       "observations": "Bèta: nog in ontwikkeling",
       "hourly": "Bèta: vanaf 2026",
       "daily": "Bèta: vanaf 2026",
-      "monthly": "Bèta: vanaf 1900"
+      "monthly": "Bèta: vanaf 1900",
+      "normals": "Bèta: gemiddelden {period}"
     },
     "date": "Datum",
     "previousDay": "Vorige dag",
@@ -2369,6 +2509,8 @@ $navbar-height: 61px;
     "noDailyData": "Geen daggegevens voor deze parameter",
     "loadingMonthly": "Maandgegevens laden…",
     "noMonthlyData": "Geen maandgegevens voor deze parameter",
+    "loadingNormals": "Normalen worden berekend…",
+    "noNormalsData": "Geen normalen voor deze parameter",
     "comingSoon": "Binnenkort beschikbaar",
     "parameter": "Parameter",
     "params": {
@@ -2377,6 +2519,8 @@ $navbar-height: 61px;
       "tmax": "Maximumtemperatuur",
       "txmn": "Absolute minimumtemperatuur",
       "txmx": "Absolute maximumtemperatuur",
+      "tanm": "Temperatuurafwijking",
+      "panm": "Neerslagafwijking",
       "rhum": "Luchtvochtigheid",
       "prcp": "Neerslag",
       "snwd": "Sneeuwhoogte",
@@ -2407,6 +2551,7 @@ $navbar-height: 61px;
       "localTime": "Lokale tijd"
     },
     "legendNote": "Groepen stations tonen hun gemiddelde. Zoom in voor afzonderlijke stations.",
+    "anomalyNote": "Afwijking van het gemiddelde {period}",
     "dataset": "Dataset",
     "clusterTitleCommon": "{count} weerstation | {count} weerstations (meest voorkomend)",
     "conditionGroups": {
@@ -2454,7 +2599,8 @@ $navbar-height: 61px;
       "layers": "Kaartlagen",
       "density": "Stationsdichtheid",
       "fewer": "Minder",
-      "more": "Meer"
+      "more": "Meer",
+      "decimals": "Decimalen tonen"
     },
     "download": {
       "title": "Kaart als afbeelding downloaden",
@@ -2470,11 +2616,11 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Datasets",
-          "text": "Live toont de nieuwste waarnemingen van de afgelopen drie dagen. Per uur en Dagelijks tonen historische gegevens voor elke dag vanaf 2026, Maandelijks voor elke maand vanaf 1900. Alle datasets zijn in bèta."
+          "text": "Live toont de nieuwste waarnemingen van de afgelopen drie dagen. Per uur en Dagelijks tonen historische gegevens voor elke dag vanaf 2026, Maandelijks voor elke maand vanaf 1900. Alle datasets zijn in bèta. Normalen tonen het gemiddelde {period} van elke kalendermaand."
         },
         "parameters": {
           "heading": "Parameters",
-          "text": "Temperatuur, luchtvochtigheid, neerslag, sneeuwhoogte, wind, luchtdruk, bewolking, zonneschijnduur en weersomstandigheden. Welke beschikbaar zijn, hangt af van de dataset. De eenheden volgen je instellingen."
+          "text": "Temperatuur, luchtvochtigheid, neerslag, sneeuwhoogte, wind, luchtdruk, bewolking, zonneschijnduur en weersomstandigheden. Welke beschikbaar zijn, hangt af van de dataset. De eenheden volgen je instellingen. Maandelijkse temperatuur- en neerslagafwijkingen vergelijken een maand met het gemiddelde {period} van het station."
         },
         "timeline": {
           "heading": "Tijdlijn",
@@ -2526,7 +2672,8 @@ $navbar-height: 61px;
       "observations": "En direct",
       "hourly": "Horaire",
       "daily": "Quotidien",
-      "monthly": "Mensuel"
+      "monthly": "Mensuel",
+      "normals": "Normales"
     },
     "soon": "Bientôt",
     "beta": "Bêta",
@@ -2534,7 +2681,8 @@ $navbar-height: 61px;
       "observations": "Bêta : encore en développement",
       "hourly": "Bêta : à partir de 2026",
       "daily": "Bêta : à partir de 2026",
-      "monthly": "Bêta : à partir de 1900"
+      "monthly": "Bêta : à partir de 1900",
+      "normals": "Bêta : moyennes {period}"
     },
     "date": "Date",
     "previousDay": "Jour précédent",
@@ -2550,6 +2698,8 @@ $navbar-height: 61px;
     "noDailyData": "Aucune donnée journalière pour ce paramètre",
     "loadingMonthly": "Chargement des données mensuelles…",
     "noMonthlyData": "Aucune donnée mensuelle pour ce paramètre",
+    "loadingNormals": "Calcul des normales…",
+    "noNormalsData": "Aucune normale pour ce paramètre",
     "comingSoon": "Bientôt disponible",
     "parameter": "Paramètre",
     "params": {
@@ -2558,6 +2708,8 @@ $navbar-height: 61px;
       "tmax": "Température maximale",
       "txmn": "Température minimale absolue",
       "txmx": "Température maximale absolue",
+      "tanm": "Anomalie de température",
+      "panm": "Anomalie de précipitations",
       "rhum": "Humidité",
       "prcp": "Précipitations",
       "snwd": "Hauteur de neige",
@@ -2588,6 +2740,7 @@ $navbar-height: 61px;
       "localTime": "Heure locale"
     },
     "legendNote": "Les groupes de stations affichent leur moyenne. Zoomez pour voir chaque station.",
+    "anomalyNote": "Écart à la moyenne {period}",
     "dataset": "Jeu de données",
     "clusterTitleCommon": "{count} station météo | {count} stations météo (le plus fréquent)",
     "conditionGroups": {
@@ -2635,7 +2788,8 @@ $navbar-height: 61px;
       "layers": "Calques de la carte",
       "density": "Densité des stations",
       "fewer": "Moins",
-      "more": "Plus"
+      "more": "Plus",
+      "decimals": "Afficher les décimales"
     },
     "download": {
       "title": "Télécharger la carte en image",
@@ -2651,11 +2805,11 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Jeux de données",
-          "text": "En direct affiche les dernières observations des trois derniers jours. Horaire et Quotidien affichent des données historiques pour n’importe quel jour depuis 2026, Mensuel pour n’importe quel mois depuis 1900. Tous les jeux de données sont en bêta."
+          "text": "En direct affiche les dernières observations des trois derniers jours. Horaire et Quotidien affichent des données historiques pour n’importe quel jour depuis 2026, Mensuel pour n’importe quel mois depuis 1900. Tous les jeux de données sont en bêta. Les normales montrent la moyenne {period} de chaque mois."
         },
         "parameters": {
           "heading": "Paramètres",
-          "text": "Température, humidité, précipitations, hauteur de neige, vent, pression, couverture nuageuse, durée d’ensoleillement et conditions météo. Leur disponibilité dépend du jeu de données. Les unités suivent vos paramètres."
+          "text": "Température, humidité, précipitations, hauteur de neige, vent, pression, couverture nuageuse, durée d’ensoleillement et conditions météo. Leur disponibilité dépend du jeu de données. Les unités suivent vos paramètres. Les anomalies mensuelles de température et de précipitations comparent un mois à la moyenne {period} de la station."
         },
         "timeline": {
           "heading": "Chronologie",
@@ -2707,7 +2861,8 @@ $navbar-height: 61px;
       "observations": "Ao vivo",
       "hourly": "Por hora",
       "daily": "Diário",
-      "monthly": "Mensal"
+      "monthly": "Mensal",
+      "normals": "Normais"
     },
     "soon": "Em breve",
     "beta": "Beta",
@@ -2715,7 +2870,8 @@ $navbar-height: 61px;
       "observations": "Beta: ainda em desenvolvimento",
       "hourly": "Beta: a partir de 2026",
       "daily": "Beta: a partir de 2026",
-      "monthly": "Beta: a partir de 1900"
+      "monthly": "Beta: a partir de 1900",
+      "normals": "Beta: médias {period}"
     },
     "date": "Data",
     "previousDay": "Dia anterior",
@@ -2731,6 +2887,8 @@ $navbar-height: 61px;
     "noDailyData": "Sem dados diários para este parâmetro",
     "loadingMonthly": "A carregar dados mensais…",
     "noMonthlyData": "Sem dados mensais para este parâmetro",
+    "loadingNormals": "A calcular as normais…",
+    "noNormalsData": "Sem normais para este parâmetro",
     "comingSoon": "Em breve",
     "parameter": "Parâmetro",
     "params": {
@@ -2739,6 +2897,8 @@ $navbar-height: 61px;
       "tmax": "Temperatura máxima",
       "txmn": "Temperatura mínima absoluta",
       "txmx": "Temperatura máxima absoluta",
+      "tanm": "Anomalia de temperatura",
+      "panm": "Anomalia de precipitação",
       "rhum": "Umidade",
       "prcp": "Precipitação",
       "snwd": "Altura da neve",
@@ -2769,6 +2929,7 @@ $navbar-height: 61px;
       "localTime": "Hora local"
     },
     "legendNote": "Grupos de estações mostram a sua média. Amplie para ver estações individuais.",
+    "anomalyNote": "Desvio da média {period}",
     "dataset": "Conjunto de dados",
     "clusterTitleCommon": "{count} estação meteorológica | {count} estações meteorológicas (mais frequente)",
     "conditionGroups": {
@@ -2816,7 +2977,8 @@ $navbar-height: 61px;
       "layers": "Camadas do mapa",
       "density": "Densidade de estações",
       "fewer": "Menos",
-      "more": "Mais"
+      "more": "Mais",
+      "decimals": "Mostrar casas decimais"
     },
     "download": {
       "title": "Transferir o mapa como imagem",
@@ -2832,11 +2994,11 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Conjuntos de dados",
-          "text": "Ao vivo mostra as últimas observações dos últimos três dias. Por hora e Diário mostram dados históricos de qualquer dia a partir de 2026, Mensal de qualquer mês a partir de 1900. Todos os conjuntos de dados estão em beta."
+          "text": "Ao vivo mostra as últimas observações dos últimos três dias. Por hora e Diário mostram dados históricos de qualquer dia a partir de 2026, Mensal de qualquer mês a partir de 1900. Todos os conjuntos de dados estão em beta. As normais mostram a média {period} de cada mês."
         },
         "parameters": {
           "heading": "Parâmetros",
-          "text": "Temperatura, humidade, precipitação, altura da neve, vento, pressão, nebulosidade, duração do sol e condições meteorológicas. Os disponíveis dependem do conjunto de dados. As unidades seguem as suas definições."
+          "text": "Temperatura, humidade, precipitação, altura da neve, vento, pressão, nebulosidade, duração do sol e condições meteorológicas. Os disponíveis dependem do conjunto de dados. As unidades seguem as suas definições. As anomalias mensais de temperatura e precipitação comparam um mês com a média {period} da estação."
         },
         "timeline": {
           "heading": "Linha do tempo",
@@ -2888,7 +3050,8 @@ $navbar-height: 61px;
       "observations": "Сейчас",
       "hourly": "По часам",
       "daily": "По дням",
-      "monthly": "По месяцам"
+      "monthly": "По месяцам",
+      "normals": "Нормы"
     },
     "soon": "Скоро",
     "beta": "Бета",
@@ -2896,7 +3059,8 @@ $navbar-height: 61px;
       "observations": "Бета: ещё в разработке",
       "hourly": "Бета: с 2026 года",
       "daily": "Бета: с 2026 года",
-      "monthly": "Бета: с 1900 года"
+      "monthly": "Бета: с 1900 года",
+      "normals": "Бета: средние за {period}"
     },
     "date": "Дата",
     "previousDay": "Предыдущий день",
@@ -2912,6 +3076,8 @@ $navbar-height: 61px;
     "noDailyData": "Нет суточных данных для этого параметра",
     "loadingMonthly": "Загрузка месячных данных…",
     "noMonthlyData": "Нет месячных данных для этого параметра",
+    "loadingNormals": "Расчёт климатических норм…",
+    "noNormalsData": "Нет норм для этого параметра",
     "comingSoon": "Скоро появится",
     "parameter": "Параметр",
     "params": {
@@ -2920,6 +3086,8 @@ $navbar-height: 61px;
       "tmax": "Максимальная температура",
       "txmn": "Абсолютный минимум температуры",
       "txmx": "Абсолютный максимум температуры",
+      "tanm": "Аномалия температуры",
+      "panm": "Аномалия осадков",
       "rhum": "Влажность",
       "prcp": "Осадки",
       "snwd": "Высота снега",
@@ -2950,6 +3118,7 @@ $navbar-height: 61px;
       "localTime": "Местное время"
     },
     "legendNote": "Группы станций показывают среднее значение. Приблизьте карту, чтобы увидеть отдельные станции.",
+    "anomalyNote": "Отклонение от среднего за {period}",
     "dataset": "Набор данных",
     "clusterTitleCommon": "{count} метеостанция | {count} метеостанций (чаще всего)",
     "conditionGroups": {
@@ -2997,7 +3166,8 @@ $navbar-height: 61px;
       "layers": "Слои карты",
       "density": "Плотность станций",
       "fewer": "Меньше",
-      "more": "Больше"
+      "more": "Больше",
+      "decimals": "Показывать десятичные"
     },
     "download": {
       "title": "Скачать карту как изображение",
@@ -3013,11 +3183,11 @@ $navbar-height: 61px;
       "sections": {
         "datasets": {
           "heading": "Наборы данных",
-          "text": "«Сейчас» показывает последние наблюдения за три дня. «По часам» и «По дням» показывают архивные данные за любой день начиная с 2026 года, «По месяцам» — за любой месяц начиная с 1900 года. Все наборы данных находятся в бета-версии."
+          "text": "«Сейчас» показывает последние наблюдения за три дня. «По часам» и «По дням» показывают архивные данные за любой день начиная с 2026 года, «По месяцам» — за любой месяц начиная с 1900 года. Все наборы данных находятся в бета-версии. Нормы показывают среднее за {period} для каждого месяца."
         },
         "parameters": {
           "heading": "Параметры",
-          "text": "Температура, влажность, осадки, высота снежного покрова, ветер, давление, облачность, продолжительность солнечного сияния и погодные условия. Доступность зависит от набора данных. Единицы измерения соответствуют вашим настройкам."
+          "text": "Температура, влажность, осадки, высота снежного покрова, ветер, давление, облачность, продолжительность солнечного сияния и погодные условия. Доступность зависит от набора данных. Единицы измерения соответствуют вашим настройкам. Месячные аномалии температуры и осадков сравнивают месяц со средним значением станции за {period}."
         },
         "timeline": {
           "heading": "Шкала времени",

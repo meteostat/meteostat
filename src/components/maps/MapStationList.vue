@@ -223,6 +223,11 @@ export default defineComponent({
       type: String,
       default: 'en'
     },
+    /** Values with the decimals of the station details (the parameter's detailDigits) */
+    decimals: {
+      type: Boolean,
+      default: false
+    },
     /** ID of the selected station */
     selected: {
       type: String as PropType<string | null>,
@@ -315,7 +320,8 @@ export default defineComponent({
 
     formatPoint({ value }: MapPoint): string {
       if (this.parameter.categorical) return this.conditionName(Math.round(value));
-      return formatValue(this.parameter, value, this.units, this.locale);
+      const digits = this.decimals ? this.parameter.detailDigits?.[this.units] : undefined;
+      return formatValue(this.parameter, value, this.units, this.locale, digits);
     }
   }
 });

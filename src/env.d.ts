@@ -12,6 +12,9 @@ interface Window {
 
 interface ImportMetaEnv {
   readonly VITE_CARTO_API_KEY?: string;
+  /** Reference period of the monthly anomalies on the maps: first and last year (default 1991–2020) */
+  readonly VITE_REFERENCE_PERIOD_START?: string;
+  readonly VITE_REFERENCE_PERIOD_END?: string;
 }
 
 declare module 'virtual:content/docs' {

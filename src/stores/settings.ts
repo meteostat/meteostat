@@ -18,6 +18,8 @@ export const useSettingsStore = defineStore('settings', {
     timezone: true,
     /** Maps: station density, index into MAP_DENSITIES (src/components/maps/parameters.ts) */
     mapDensity: 2,
+    /** Maps: values with decimals (as in the station details, see detailDigits) */
+    mapDecimals: false,
     dismiss: {
       guide: {}
     },

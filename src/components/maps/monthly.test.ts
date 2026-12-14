@@ -88,14 +88,16 @@ describe('monthly series', () => {
 });
 
 describe('monthly parameters', () => {
-  it('offers the monthly columns', () => {
+  it('offers the monthly columns and the anomalies', () => {
     expect(parametersFor('monthly').map((p) => p.id)).toEqual([
       'temp',
       'tmin',
       'tmax',
       'txmn',
       'txmx',
+      'tanm',
       'prcp',
+      'panm',
       'pres',
       'tsun'
     ]);
