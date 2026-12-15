@@ -1,3 +1,7 @@
+import numpy as np
+import pandas as pd
+import pytest
+
 import meteostat as ms
 from meteostat.enumerations import UnitSystem
 from meteostat.core.providers import provider_service
@@ -171,3 +175,33 @@ def test_normals_providers(mock_monthly_fetch, mock_stations_database):
     assert ts.providers
     assert all(provider_service.get_provider(p) for p in ts.providers)
     assert all(len(s.split()) == len(set(s.split())) for s in sources)
+
+
+def test_normals_aggregation(mocker, df_monthly, mock_stations_database):
+    """
+    Each month is the mean of its monthly values (NaN with more than
+    max_missing missing values), txmx the maximum and txmn the minimum
+    """
+    df = df_monthly.copy()
+    times = df.index.get_level_values("time")
+    # Remove four of the ten January temperatures of 2006-2015: more than
+    # max_missing (3), so January's temp is NaN
+    january = (times.month == 1) & (times.year >= 2006) & (times.year <= 2009)
+    df.loc[january, "temp"] = np.nan
+    mocker.patch("meteostat.providers.meteostat.monthly.fetch", return_value=df)
+
+    result = ms.normals("10637", 2006, 2015).fetch()
+    assert result is not None
+
+    period = df[(times.year >= 2006) & (times.year <= 2015)]
+    months = period.index.get_level_values("time").month
+    for month in range(1, 13):
+        values = period[months == month]
+        if month == 1:
+            assert pd.isna(result.loc[1, "temp"])
+        else:
+            assert result.loc[month, "temp"] == pytest.approx(
+                values["temp"].mean(), abs=0.051
+            )
+        assert result.loc[month, "txmx"] == pytest.approx(values["txmx"].max())
+        assert result.loc[month, "txmn"] == pytest.approx(values["txmn"].min())

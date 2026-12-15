@@ -57,6 +57,15 @@ def atomic_write(path: str, mode: str = "wb") -> Generator[IO[Any], None, None]:
         raise
 
 
+# Column of the pickle file that marks a cached None (see ``cache_none``).
+# Plain empty files (written for None by earlier versions, also after
+# transient errors) are still cache misses.
+_NONE_MARKER = "__meteostat_cached_none__"
+
+# Returned by ``_read_cached()`` for a cached None
+_CACHED_NONE = object()
+
+
 class _CachedFunc(Protocol[P, T]):
     """
     A cached function, preserving the `__wrapped__` attribute added by `functools.wraps`
@@ -89,6 +98,14 @@ class CacheService:
         """
         df: pd.DataFrame = pd.read_pickle(path)
         return None if df.empty else df
+
+    @staticmethod
+    def _write_none(path: str) -> None:
+        """
+        Persist a cached None (pickle format only)
+        """
+        with atomic_write(path, "wb") as file:
+            pd.DataFrame(columns=pd.Index([_NONE_MARKER])).to_pickle(file)
 
     @staticmethod
     def _write_json(path: str, data: dict | list) -> None:
@@ -213,6 +230,11 @@ class CacheService:
             return False
         try:
             if exists(path) and not self.is_stale(path, ttl):
+                if data_format == "pickle":
+                    df: pd.DataFrame = pd.read_pickle(path)
+                    if df.empty and list(df.columns) == [_NONE_MARKER]:
+                        return _CACHED_NONE  # type: ignore[return-value]
+                    return None if df.empty else df
                 return self.fetch(path, data_format)
         except Exception:  # pylint: disable=broad-exception-caught
             logger.debug("Could not read cache file %s", path, exc_info=True)
@@ -225,9 +247,15 @@ class CacheService:
         kwargs: dict[str, Any],
         ttl: int,
         data_format: str,
+        cache_none: bool = False,
     ) -> T:
         """
         Cache a function's return value
+
+        With ``cache_none``, a None return value is cached too (pickle format
+        only), e.g. for data files which don't exist. Only use it for
+        functions which return None for permanent conditions, not after
+        transient errors.
         """
         uid = self._func_to_uid(func, args, kwargs)  # Get UID for function call
         path = self.get_cache_path(uid, data_format)  # Get the local cache path
@@ -244,12 +272,21 @@ class CacheService:
             cache_status,
         )
 
+        if result is _CACHED_NONE:
+            return cast(T, None)
         if isinstance(result, pd.DataFrame) or result:
             return cast(T, result)
 
         result = func(*args, **kwargs)
         if ttl > 0:
-            self.persist(path, result, data_format)
+            if result is None and cache_none and data_format == "pickle":
+                try:
+                    self.create_cache_dir()
+                    self._write_none(path)
+                except OSError:
+                    logger.warning("Could not write cache file %s", path, exc_info=True)
+            else:
+                self.persist(path, result, data_format)
 
         return result
 
@@ -257,12 +294,15 @@ class CacheService:
         self,
         ttl: int | Callable[..., int] = 60 * 60 * 24,
         data_format: str = "json",
+        cache_none: bool = False,
     ) -> Callable[[Callable[P, T]], _CachedFunc[P, T]]:
         """
         A simple decorator which caches a function's return value
         based on its payload.
 
-        All data is persisted in either JSON or Pickle format.
+        All data is persisted in either JSON or Pickle format. With
+        ``cache_none``, a None return value is cached too (pickle format
+        only, see ``from_func()``).
         """
 
         def decorator(func: Callable[P, T]) -> _CachedFunc[P, T]:
@@ -286,6 +326,7 @@ class CacheService:
                     kwargs,
                     ttl if isinstance(ttl, int) else ttl(*args, **kwargs),
                     data_format,
+                    cache_none,
                 )
 
             return wrapper

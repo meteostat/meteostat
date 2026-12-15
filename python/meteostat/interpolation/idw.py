@@ -47,84 +47,87 @@ def inverse_distance_weighting(
         ts: TimeSeries,
         point: Point,
     ) -> pd.DataFrame:
-        # Group by time to interpolate each timestamp separately
-        grouped = df.groupby(pd.Grouper(level="time", freq=ts.freq))
-
-        # List to store interpolated results for each time period
-        interpolated_results = []
-
-        for time_idx, group in grouped:
-            if group.empty:
-                continue
-
-            effective_distance = group["effective_distance"]
-
-            # Calculate weights using IDW formula: w = 1 / d^p
-            # Handle zero distance case (station at exact location)
-            min_distance = effective_distance.min()
-            if min_distance == 0:
-                # If any station is at the exact location, use only that station
-                weights = (effective_distance == 0).astype(float)
-            else:
-                # Standard IDW weights
-                weights = 1.0 / (effective_distance**power)
-
-            # Normalize weights so they sum to 1
-            weight_sum = weights.sum()
-            if weight_sum == 0 or np.isnan(weight_sum):
-                continue
-            weights = weights / weight_sum
-
-            # Get numeric columns to interpolate (exclude location-related columns)
-            location_cols = ["latitude", "longitude", "elevation", "distance"]
-            numeric_cols = [
-                col
-                for col in group.columns
-                if col not in location_cols
-                and pd.api.types.is_numeric_dtype(group[col])
-            ]
-
-            # Calculate weighted average for each numeric column
-            interpolated_row = {}
-            for col in numeric_cols:
-                # Only use non-NaN values for interpolation
-                valid_mask = group[col].notna()
-                if valid_mask.any():
-                    valid_values = group.loc[valid_mask, col]
-                    valid_weights = weights[valid_mask]
-                    # Re-normalize weights for valid values only
-                    valid_weight_sum = valid_weights.sum()
-                    if valid_weight_sum == 0 or np.isnan(valid_weight_sum):
-                        interpolated_row[col] = np.nan
-                    else:
-                        valid_weights = valid_weights / valid_weight_sum
-                        interpolated_row[col] = (valid_values * valid_weights).sum()
-                else:
-                    # If all values are NaN, result is NaN
-                    interpolated_row[col] = np.nan
-
-            # Add location information from the point
-            interpolated_row["latitude"] = point.latitude
-            interpolated_row["longitude"] = point.longitude
-            if point.elevation is not None:
-                interpolated_row["elevation"] = point.elevation
-            interpolated_row["distance"] = 0  # Distance from point to itself
-
-            # Create a DataFrame row with the time index. Note: time_idx is
-            # not always a real timestamp -- for granularities without a
-            # regular frequency (e.g. normals, grouped by calendar month),
-            # it's a plain int, so a bare pd.Index is used here instead of
-            # pd.DatetimeIndex, which would silently misinterpret an int as
-            # nanoseconds since the epoch.
-            result_df = pd.DataFrame([interpolated_row], index=pd.Index([time_idx]))
-            result_df.index.name = "time"
-            interpolated_results.append(result_df)
-
-        # Combine all time periods
-        if interpolated_results:
-            result = pd.concat(interpolated_results)
-            return result
-        else:
+        # Interpolate each timestamp separately, vectorized over all
+        # timestamps and columns: a per-timestamp loop costs several pandas
+        # operations per row and column, which dominates long series (e.g.
+        # hourly data or the monthly data behind climate normals)
+        if df.empty:
             return pd.DataFrame()
+
+        # Rows usually arrive ordered by station, but a groupby with a freq
+        # returns transformed rows ordered by time: sort first, so that they
+        # stay aligned with the rows of df
+        df = df.sort_index(level="time", sort_remaining=False)
+
+        def grouped(data: pd.Series | pd.DataFrame):
+            return data.groupby(pd.Grouper(level="time", freq=ts.freq))
+
+        effective_distance = df["effective_distance"].astype(float)
+
+        # Calculate weights using IDW formula: w = 1 / d^p
+        # Handle zero distance case (station at exact location): if any
+        # station of a timestamp is at the exact location, use only that
+        # station. Rows without a distance get no weight (NaN), unless power
+        # is 0: all stations have the same weight then, whatever their distance
+        min_distance = grouped(effective_distance).transform("min")
+        with np.errstate(divide="ignore", over="ignore"):
+            idw_weights = 1.0 / (effective_distance**power)
+        weights = pd.Series(
+            np.where(
+                min_distance == 0,
+                (effective_distance == 0).astype(float),
+                idw_weights,
+            ),
+            index=df.index,
+        )
+
+        # Skip timestamps without rows or whose weights sum to zero or NaN
+        weight_sum = grouped(weights).sum()
+        keep = (grouped(effective_distance).size() > 0) & (weight_sum > 0)
+
+        # Normalize weights so they sum to 1 per timestamp
+        weights = weights / grouped(weights).transform("sum")
+
+        # Get numeric columns to interpolate (exclude location-related columns)
+        location_cols = ["latitude", "longitude", "elevation", "distance"]
+        numeric_cols = [
+            col
+            for col in df.columns
+            if col not in location_cols and pd.api.types.is_numeric_dtype(df[col])
+        ]
+
+        # Weighted average for each numeric column, using only non-NaN values
+        # (and re-normalizing the weights for them): NaN if there are none or
+        # their weights sum to zero
+        values = df[numeric_cols].astype(float)
+        valid = values.notna() & weights.notna().to_numpy()[:, None]
+        valid_weights = valid.astype(float).mul(weights.fillna(0.0), axis=0)
+        weighted_sum = grouped(values.where(valid, 0.0) * valid_weights).sum()
+        valid_weight_sum = grouped(valid_weights).sum()
+        result = (weighted_sum / valid_weight_sum).where(
+            (valid_weight_sum > 0) & valid_weight_sum.notna()
+        )
+        result = result[keep.reindex(result.index, fill_value=False)]
+
+        if result.empty:
+            return pd.DataFrame()
+
+        # Add location information from the point
+        result["latitude"] = point.latitude
+        result["longitude"] = point.longitude
+        if point.elevation is not None:
+            result["elevation"] = point.elevation
+        result["distance"] = 0  # Distance from point to itself
+
+        # Keep the time index as it is: for granularities without a regular
+        # frequency (e.g. normals, grouped by calendar month) it's a plain
+        # int, which must not become a DatetimeIndex (that would silently
+        # misinterpret an int as nanoseconds since the epoch)
+        if isinstance(result.index, pd.DatetimeIndex):
+            result.index.freq = None
+        elif pd.api.types.is_integer_dtype(result.index):
+            result.index = result.index.astype("int64")
+        result.index.name = "time"
+        return result
 
     return _get_df

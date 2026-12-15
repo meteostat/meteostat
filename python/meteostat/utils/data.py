@@ -219,6 +219,31 @@ def aggregate_sources(series: pd.Series) -> str:
     return " ".join(sorted_sources)
 
 
+def aggregate_sources_by(df: pd.DataFrame, by: Any, columns: list) -> pd.DataFrame:
+    """
+    Aggregate source columns per group, like
+    ``df.groupby(by)[columns].agg(aggregate_sources)``, but in a single pass
+    over the rows instead of one pandas call per group and column
+    """
+    grouped = df.groupby(by)
+    codes = grouped.ngroup().to_numpy()
+    index = grouped.size().index
+    result = {}
+    for col in columns:
+        counters: list[Counter] = [Counter() for _ in range(len(index))]
+        for code, value in zip(codes, df[col].to_numpy()):
+            # Rows with a missing group key belong to no group
+            if code >= 0 and pd.notna(value):
+                counters[code].update(str(value).split())
+        # Sorted by count in descending order, ties in order of appearance
+        # (as in aggregate_sources())
+        result[col] = [
+            " ".join(sorted(counter, key=counter.__getitem__, reverse=True))
+            for counter in counters
+        ]
+    return pd.DataFrame(result, index=index, columns=pd.Index(columns))
+
+
 def enforce_freq(df: pd.DataFrame, freq: Frequency) -> pd.DataFrame:
     """
     Enforce a specific frequency on a DataFrame by resampling

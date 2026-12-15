@@ -16,7 +16,11 @@ from meteostat.enumerations import Parameter
 from meteostat.interpolation.lapserate import apply_lapse_rate
 from meteostat.interpolation.nearest import nearest_neighbor
 from meteostat.interpolation.idw import inverse_distance_weighting
-from meteostat.utils.data import aggregate_sources, reshape_by_source, stations_to_df
+from meteostat.utils.data import (
+    aggregate_sources_by,
+    reshape_by_source,
+    stations_to_df,
+)
 from meteostat.utils.geo import get_distance
 from meteostat.utils.parsers import parse_station
 from meteostat.core.schema import schema_service
@@ -69,9 +73,7 @@ def _add_source_columns(
     """
     source_cols = [c for c in df.columns if c.endswith("_source")]
     if source_cols:
-        grouped = df.groupby("time")[source_cols].agg(aggregate_sources)
-        if isinstance(grouped, pd.Series):
-            grouped = grouped.to_frame(name=source_cols[0])
+        grouped = aggregate_sources_by(df, "time", source_cols)
         grouped.index.name = "time"
 
         # Safely align on time and add/fill source columns without causing overlaps

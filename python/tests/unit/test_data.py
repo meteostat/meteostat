@@ -11,6 +11,7 @@ import pandas as pd
 import numpy as np
 
 from meteostat.utils.data import (
+    aggregate_sources_by,
     safe_concat,
     stations_to_df,
     squash_df,
@@ -773,3 +774,37 @@ class TestOrderSourceColumns:
         # Either [temp, temp_source, prcp, prcp_source] or [prcp, prcp_source, temp, temp_source]
         # Main requirement is that each value column is followed by its source
         assert len(result) == 4
+
+
+class TestAggregateSourcesBy:
+    """``aggregate_sources_by()`` equals a groupby with ``aggregate_sources()``"""
+
+    def test_matches_groupby_agg(self):
+        df = pd.DataFrame(
+            {
+                "key": ["a", "a", "a", "b", "b", "c"],
+                "temp_source": ["dwd", "dwd metar", None, "isd", np.nan, None],
+                "prcp_source": ["x y", "y", "y x", "z", "z", "q"],
+            }
+        )
+        columns = ["temp_source", "prcp_source"]
+
+        result = aggregate_sources_by(df, "key", columns)
+        expected = df.groupby("key")[columns].agg(aggregate_sources)
+
+        pd.testing.assert_frame_equal(result, expected)
+        # Ties keep their order of appearance; missing values are skipped
+        assert result.loc["a", "temp_source"] == "dwd metar"
+        assert result.loc["a", "prcp_source"] == "y x"
+        assert result.loc["c", "temp_source"] == ""
+
+    def test_index_levels(self):
+        index = pd.MultiIndex.from_tuples(
+            [("S1", 1), ("S1", 1), ("S2", 1)], names=["station", "time"]
+        )
+        df = pd.DataFrame({"temp_source": ["a", "b b", "c"]}, index=index)
+
+        result = aggregate_sources_by(df, ["station", "time"], ["temp_source"])
+
+        assert result.index.names == ["station", "time"]
+        assert result["temp_source"].tolist() == ["b a", "c"]
