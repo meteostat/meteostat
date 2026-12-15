@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.2](https://github.com/meteostat/meteostat/compare/v2.3.1...v2.3.2) (2026-12-15)
+
+
+### Performance Improvements
+
+* **python:** speed up interpolation, normals and repeated data loading ([#372](https://github.com/meteostat/meteostat/issues/372)) ([22ec106](https://github.com/meteostat/meteostat/commit/22ec106eca7102fdd81333074bd59cd0d243320f))
+
 ## [2.3.1](https://github.com/meteostat/meteostat/compare/v2.3.0...v2.3.1) (2026-12-14)
 
 
