@@ -6,7 +6,6 @@ Access climate normals data for one or multiple weather stations.
 
 from typing import List, Optional
 
-import numpy as np
 import pandas as pd
 
 from meteostat.enumerations import Parameter, Provider, Granularity
@@ -15,7 +14,7 @@ from meteostat.api.monthly import DEFAULT_PARAMETERS, monthly
 from meteostat.api.timeseries import TimeSeries
 from meteostat.typing import Station
 from meteostat.api.point import Point
-from meteostat.utils.data import aggregate_sources, reshape_by_source
+from meteostat.utils.data import aggregate_sources_by, reshape_by_source
 from meteostat.utils.parsers import parse_year
 
 
@@ -63,14 +62,6 @@ def normals(
     if providers is None:
         providers = [Provider.MONTHLY]
 
-    def _mean(group: pd.Series) -> float:
-        """
-        Calculate the monthly mean from multiple years of monthly data
-        """
-        if group.isna().sum() > max_missing:
-            return np.nan
-        return group.mean()
-
     # Fetch monthly data for the specified stations and parameters
     ts = monthly(
         station,
@@ -93,25 +84,36 @@ def normals(
             )
 
         # Extract month from time index
-        df["month"] = df.index.get_level_values("time").month
+        df["month"] = pd.DatetimeIndex(df.index.get_level_values("time")).month
 
-        # Create aggregation functions for different column types
-        agg_funcs = {}
-        for col in df.columns:
+        # Aggregate the monthly values of each station and calendar month
+        # with vectorized groupby reductions (and a single pass for the
+        # sources)
+        grouped = df.groupby(["station", "month"])
+        size = grouped.size()
+        columns = [col for col in df.columns if col != "month"]
+        source_cols = [col for col in columns if col.endswith("_source")]
+        sources = (
+            aggregate_sources_by(df, ["station", "month"], source_cols)
+            if source_cols
+            else None
+        )
+        aggregated = {}
+        for col in columns:
             if col.endswith("_source"):
-                agg_funcs[col] = aggregate_sources
+                aggregated[col] = sources[col]  # type: ignore[index]
             elif col == "txmx":
                 # For temperature maximum, use max function
-                agg_funcs[col] = lambda x: x.max() if not x.isna().all() else np.nan
+                aggregated[col] = grouped[col].max()
             elif col == "txmn":
                 # For temperature minimum, use min function
-                agg_funcs[col] = lambda x: x.min() if not x.isna().all() else np.nan
+                aggregated[col] = grouped[col].min()
             else:
-                # For data columns, use the mean function
-                agg_funcs[col] = _mean
-
-        # Apply aggregation functions
-        df = df.groupby(["station", "month"]).agg(agg_funcs)
+                # For data columns, use the mean of the monthly values, unless
+                # more than max_missing of them are missing
+                missing = size - grouped[col].count()
+                aggregated[col] = grouped[col].mean().where(missing <= max_missing)
+        df = pd.DataFrame(aggregated, index=size.index, columns=pd.Index(columns))
         df = df.rename_axis(index={"month": "time"})
 
         # Separate parameter columns from source columns for formatting

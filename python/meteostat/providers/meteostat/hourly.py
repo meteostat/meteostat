@@ -7,7 +7,11 @@ from typing import Optional
 
 import pandas as pd
 
-from meteostat.providers.meteostat.shared import handle_exceptions, read_csv_gz
+from meteostat.providers.meteostat.shared import (
+    handle_exceptions,
+    not_found_as_none,
+    read_csv_gz,
+)
 from meteostat.typing import ProviderRequest
 from meteostat.api.config import config
 from meteostat.core.cache import cache_service
@@ -28,8 +32,9 @@ def get_ttl(_station: str, year: int) -> int:
     return 60 * 60 * 24 if current_year - year < 2 else 60 * 60 * 24 * 30
 
 
-@cache_service.cache(get_ttl, "pickle")
 @handle_exceptions
+@cache_service.cache(get_ttl, "pickle", cache_none=True)
+@not_found_as_none
 def get_df(station: str, year: int) -> Optional[pd.DataFrame]:
     """
     Get CSV file from Meteostat and convert to DataFrame

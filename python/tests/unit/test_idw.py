@@ -6,6 +6,8 @@ The code is licensed under the MIT license.
 
 from typing import Optional
 
+import pytest
+
 import numpy as np
 import pandas as pd
 from datetime import datetime
@@ -209,3 +211,103 @@ class TestIDW:
         assert not result.empty
         assert np.isnan(result["temp"].iloc[0])
         assert np.isfinite(result["prcp"].iloc[0])
+
+
+def _reference_idw(df: pd.DataFrame, freq: Optional[str], power: float = 2.0):
+    """
+    Per-timestamp reference implementation (the previous loop) for the
+    vectorized IDW
+    """
+    rows = []
+    for time_idx, group in df.groupby(pd.Grouper(level="time", freq=freq)):
+        if group.empty:
+            continue
+        distance = group["effective_distance"]
+        if distance.min() == 0:
+            weights = (distance == 0).astype(float)
+        else:
+            weights = 1.0 / (distance**power)
+        if weights.sum() == 0 or np.isnan(weights.sum()):
+            continue
+        weights = weights / weights.sum()
+        row = {}
+        for col in ("temp", "prcp"):
+            valid = group[col].notna()
+            valid_weights = weights[valid]
+            if not valid.any() or valid_weights.sum() == 0:
+                row[col] = np.nan
+            else:
+                valid_weights = valid_weights / valid_weights.sum()
+                row[col] = (group.loc[valid, col] * valid_weights).sum()
+        rows.append((time_idx, row))
+    return rows
+
+
+class TestIDWVectorized:
+    """The vectorized IDW gives the same result as a per-timestamp loop"""
+
+    def _df(self, times, distances, temps, prcps):
+        index = pd.MultiIndex.from_tuples(
+            [(t, s) for t in times for s in ("A", "B", "C")],
+            names=["time", "station"],
+        )
+        n = len(index)
+        return pd.DataFrame(
+            {
+                "effective_distance": distances,
+                "temp": temps,
+                "prcp": prcps,
+                "latitude": [50.0] * n,
+                "longitude": [8.0] * n,
+                "elevation": [100] * n,
+                "distance": distances,
+            },
+            index=index,
+        )
+
+    def test_multiple_timestamps_match_reference(self):
+        times = [datetime(2024, 1, 1, h) for h in (0, 1, 2, 5)]  # gap 3-4h
+        distances = [
+            *(10.0, 20.0, 30.0),
+            *(0.0, 20.0, 30.0),  # station at the exact location
+            *(10.0, np.nan, 30.0),  # missing distance
+            *(1e308, 1e308, 1e308),  # weights sum to zero: skipped
+        ]
+        temps = [1.0, 2.0, 3.0, np.nan, 5.0, 6.0, 7.0, 8.0, np.nan, 1.0, 2.0, 3.0]
+        prcps = [np.nan, np.nan, np.nan, 1.0, 2.0, 3.0, 0.0, 1.0, 2.0, 1.0, 1.0, 1.0]
+        df = self._df(times, distances, temps, prcps)
+        ts = MagicMock(spec=TimeSeries)
+        ts.freq = "h"
+
+        result = inverse_distance_weighting(power=2.0)(df, ts, Point(50, 8, 100))
+        expected = _reference_idw(df, "h")
+
+        assert result.index.tolist() == [time for time, _ in expected]
+        for time, row in expected:
+            for col, value in row.items():
+                actual = result.loc[time, col]
+                if np.isnan(value):
+                    assert np.isnan(actual), (time, col)
+                else:
+                    assert actual == pytest.approx(value), (time, col)
+        # The station at the exact location has no temp: NaN, not the others
+        assert np.isnan(result.loc[times[1], "temp"])
+        assert result.loc[times[1], "prcp"] == pytest.approx(1.0)
+        assert result["distance"].eq(0).all()
+        assert result["elevation"].eq(100).all()
+
+    def test_int_time_index_is_int64(self):
+        df = self._df(
+            [1, 2],
+            [10.0, 20.0, 30.0, 10.0, 20.0, 30.0],
+            [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            [0.0] * 6,
+        )
+        df.index = df.index.set_levels(df.index.levels[0].astype("int32"), level="time")
+        ts = MagicMock(spec=TimeSeries)
+        ts.freq = None
+
+        result = inverse_distance_weighting(power=2.0)(df, ts, Point(50, 8, 100))
+
+        assert result.index.dtype == "int64"
+        assert result.index.tolist() == [1, 2]

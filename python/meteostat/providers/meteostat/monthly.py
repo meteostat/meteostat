@@ -8,7 +8,11 @@ import pandas as pd
 
 from meteostat.api.config import config
 from meteostat.enumerations import TTL
-from meteostat.providers.meteostat.shared import handle_exceptions, read_csv_gz
+from meteostat.providers.meteostat.shared import (
+    handle_exceptions,
+    not_found_as_none,
+    read_csv_gz,
+)
 from meteostat.typing import ProviderRequest
 from meteostat.core.cache import cache_service
 from meteostat.utils.data import reshape_by_source
@@ -16,8 +20,9 @@ from meteostat.utils.data import reshape_by_source
 ENDPOINT = config.monthly_endpoint
 
 
-@cache_service.cache(TTL.MONTH, "pickle")
 @handle_exceptions
+@cache_service.cache(TTL.MONTH, "pickle", cache_none=True)
+@not_found_as_none
 def get_df(station: str) -> Optional[pd.DataFrame]:
     """
     Get CSV file from Meteostat and convert to DataFrame

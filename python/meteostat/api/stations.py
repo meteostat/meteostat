@@ -61,6 +61,38 @@ def _read_parquet(url: str) -> pd.DataFrame:
     return df.set_index("id")
 
 
+# How long the stations DataFrame is kept in memory (seconds, at most
+# config.stations_parquet_ttl): reading it from the cache file costs several
+# milliseconds, and station lookups happen several times per request
+MEMORY_TTL = 60
+
+# (reader, URL, cache directory) -> (time loaded, DataFrame)
+_memory: dict[tuple, tuple[float, pd.DataFrame]] = {}
+
+
+def _stations_df() -> pd.DataFrame:
+    """
+    The stations DataFrame, kept in memory for ``MEMORY_TTL`` seconds
+
+    Shared between calls: don't modify it (``stations()`` returns a copy).
+    """
+    url = config.stations_parquet_endpoint
+    ttl = min(MEMORY_TTL, config.stations_parquet_ttl)
+    if not config.cache_enable or ttl <= 0:
+        return _read_parquet(url)
+    # The reader is part of the key, so a replaced reader (e.g. in tests)
+    # never gets a DataFrame loaded by another one
+    key = (id(_read_parquet), url, config.cache_directory)
+    now = time()
+    cached = _memory.get(key)
+    if cached is not None and now - cached[0] < ttl:
+        return cached[1]
+    df = _read_parquet(url)
+    _memory.clear()
+    _memory[key] = (now, df)
+    return df
+
+
 def _deprecated(method: str, replacement: str) -> None:
     """
     Emit a deprecation warning for a Stations method
@@ -95,7 +127,7 @@ class Stations:
             region, latitude, longitude, elevation, timezone and
             identifiers_<key> (e.g. identifiers_wmo, identifiers_icao)
         """
-        return _read_parquet(config.stations_parquet_endpoint).copy()
+        return _stations_df().copy()
 
     def _register_math_functions(self, conn: sqlite3.Connection) -> None:
         """

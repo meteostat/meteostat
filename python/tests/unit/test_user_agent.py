@@ -227,6 +227,7 @@ class TestUserAgentHeader:
         from meteostat.providers.meteostat import daily, hourly, monthly
 
         monkeypatch.setattr(config, "user_agent", None)
+        monkeypatch.setattr(config, "cache_enable", False)
         content = gzip.compress(b"year,month\n2024,1\n")
         for get_df, args in (
             (hourly.get_df, ("10637", 2024)),
@@ -235,7 +236,7 @@ class TestUserAgentHeader:
         ):
             with patch("requests.get") as mock_get:
                 mock_get.return_value = MagicMock(status_code=200, content=content)
-                get_df.__wrapped__(*args)
+                get_df(*args)
                 headers = mock_get.call_args.kwargs["headers"]
                 assert headers["User-Agent"] == f"meteostat/{__version__}"
                 assert headers["X-Meteostat-Version"] == __version__

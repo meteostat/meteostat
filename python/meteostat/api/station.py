@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
-from meteostat.api.stations import stations
+from meteostat.api.stations import _stations_df
 from meteostat.typing import Station
 
 
@@ -53,7 +53,8 @@ def get_stations(station_ids: List[str]) -> Dict[str, Station]:
 
     Returns a mapping of station ID to Station. Unknown IDs are left out.
     """
-    df = stations()
+    # Read-only use of the shared DataFrame: no copy of the whole table
+    df = _stations_df()
     found = df.index.intersection(pd.Index(station_ids).unique())
 
     return {
