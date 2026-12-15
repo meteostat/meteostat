@@ -577,8 +577,8 @@ files = [
 
 [package.dependencies]
 cffi = [
-    {version = ">=2.1.1", markers = "python_full_version >= \"3.15.0\" and platform_python_implementation != \"PyPy\""},
     {version = ">=2.0.0", markers = "platform_python_implementation != \"PyPy\""},
+    {version = ">=2.1.1", markers = "python_full_version >= \"3.15.0\" and platform_python_implementation != \"PyPy\""},
 ]
 
 [package.extras]
@@ -1186,8 +1186,8 @@ files = [
 
 [package.dependencies]
 anyio = [
-    {version = ">=4.10", markers = "python_version >= \"3.14\""},
     {version = ">=4.9", markers = "python_version < \"3.14\""},
+    {version = ">=4.10", markers = "python_version >= \"3.14\""},
 ]
 httpx2 = ">=2.10.0"
 jsonschema = ">=4.20.0"
@@ -1199,8 +1199,8 @@ python-multipart = ">=0.0.9"
 pywin32 = {version = ">=311", markers = "sys_platform == \"win32\""}
 sse-starlette = ">=3.0.0"
 starlette = [
-    {version = ">=0.48.0", markers = "python_version >= \"3.14\""},
     {version = ">=0.27", markers = "python_version < \"3.14\""},
+    {version = ">=0.48.0", markers = "python_version >= \"3.14\""},
 ]
 typing-extensions = ">=4.13.0"
 typing-inspection = ">=0.4.1"
@@ -1242,15 +1242,15 @@ files = [
 
 [[package]]
 name = "meteostat"
-version = "2.3.0"
+version = "2.3.2"
 description = "Access and analyze historical weather and climate data with Python."
 optional = false
 python-versions = "<4.0,>=3.11"
 groups = ["main"]
 markers = "sys_platform == \"win32\" or sys_platform == \"emscripten\" or sys_platform != \"win32\" and sys_platform != \"emscripten\""
 files = [
-    {file = "meteostat-2.3.0-py3-none-any.whl", hash = "sha256:5d2b83e062d2cfac1595fd4aa9ff4377ebffee918490e24c20e07b8e9260df48"},
-    {file = "meteostat-2.3.0.tar.gz", hash = "sha256:c50acc0a7d90235a384d898e4936415f1030b528073ff6774c21de07104f0718"},
+    {file = "meteostat-2.3.2-py3-none-any.whl", hash = "sha256:69920d56abcb6ce4806db7a972221af95d20b40e68416fdf29fb283fd54c16fc"},
+    {file = "meteostat-2.3.2.tar.gz", hash = "sha256:ef8bce1db98d27b3c5822dbc10532bc21dbcc99fabb30804d0cd83e6634781d6"},
 ]
 
 [package.dependencies]
@@ -1535,8 +1535,8 @@ files = [
 
 [package.dependencies]
 numpy = [
-    {version = ">=2.3.3", markers = "python_version >= \"3.14\""},
     {version = ">=2.0.2", markers = "python_version < \"3.14\""},
+    {version = ">=2.3.3", markers = "python_version >= \"3.14\""},
 ]
 python-dateutil = ">=2.9.0"
 tzdata = {version = "*", markers = "sys_platform == \"win32\" or sys_platform == \"emscripten\""}
@@ -1623,8 +1623,8 @@ files = [
 aiofile = {version = ">=3.12.3", optional = true, markers = "python_full_version >= \"3.11.0\" and extra == \"filetree\""}
 anyio = {version = ">=4.4.0", optional = true, markers = "extra == \"filetree\""}
 beartype = [
-    {version = ">=0.23.0", markers = "python_full_version >= \"3.15.0\""},
     {version = ">=0.20.0"},
+    {version = ">=0.23.0", markers = "python_full_version >= \"3.15.0\""},
 ]
 cachetools = {version = ">=5.0.0", optional = true, markers = "extra == \"memory\""}
 typing-extensions = ">=4.15.0"
@@ -2617,7 +2617,7 @@ description = "Fast implementation of asyncio event loop on top of libuv"
 optional = false
 python-versions = ">=3.9"
 groups = ["main"]
-markers = "sys_platform != \"win32\" and sys_platform != \"cygwin\" and platform_python_implementation != \"PyPy\""
+markers = "platform_python_implementation != \"PyPy\" and sys_platform != \"win32\" and sys_platform != \"cygwin\""
 files = [
     {file = "uvloop-0.24.0-cp310-cp310-macosx_10_9_universal2.whl", hash = "sha256:ccc92ce1e88bab9ab6418648b4499876d1e9c086b84b00528ba1adb18cf94694"},
     {file = "uvloop-0.24.0-cp310-cp310-macosx_10_9_x86_64.whl", hash = "sha256:ede335c8e4dedef1107aec41047f99efd37e65ef6de8101d5b6922b7a9cf5680"},
@@ -2896,4 +2896,4 @@ files = [
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.11"
-content-hash = "b6a614e59921c943b160a918ba742e9c835da40013d56d685d836322d266ac7a"
+content-hash = "2860457d6fbe6b4b103ac1ba465f288ff0c4f9a0b61274c4de804b76084eb80a"
