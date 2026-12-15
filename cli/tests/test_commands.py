@@ -1,6 +1,7 @@
 """Tests for command modules using mocked Meteostat API."""
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from unittest.mock import patch
 
 import pandas as pd
@@ -113,6 +114,30 @@ class TestHourlyCommand:
             result = invoke("hourly", "10637", "-s", "2020-01-01", "-e", "2020-01-02")
             assert result.exit_code == 0
             assert "temp" in result.output
+
+    def test_hourly_start_with_offset(self, invoke):
+        """A start with an offset is compared and passed on as naive time."""
+        df = pd.DataFrame(
+            {"temp": [5.0]},
+            index=pd.DatetimeIndex(["2020-01-01 04:00"], name="time"),
+        )
+        mock_ts = MockTimeSeries(df)
+
+        with (
+            patch("meteostat.hourly", return_value=mock_ts) as mock_hourly,
+            patch("meteostat.config"),
+        ):
+            result = invoke(
+                "hourly", "10637", "-s", "2020-01-01T06:00:00+02:00", "-e", "2020-01-02"
+            )
+            assert result.exit_code == 0
+            assert mock_hourly.call_args.args[1] == datetime(2020, 1, 1, 4)
+
+            result = invoke(
+                "hourly", "10637", "-s", "2020-01-01T06:00:00Z", "-t", "Europe/Berlin"
+            )
+            assert result.exit_code == 0
+            assert mock_hourly.call_args.args[1] == datetime(2020, 1, 1, 7)
 
 
 class TestDailyCommand:

@@ -84,6 +84,14 @@ class TestParseDatetime:
     def test_none(self):
         assert parse_datetime(None) is None
 
+    def test_offset_to_utc(self):
+        result = parse_datetime("2020-01-15T12:00:00+02:00")
+        assert result == datetime(2020, 1, 15, 10)
+
+    def test_offset_to_timezone(self):
+        result = parse_datetime("2020-01-15T12:00:00Z", tz="Europe/Berlin")
+        assert result == datetime(2020, 1, 15, 13)
+
 
 class TestResolveStationOrPoint:
     """Test station vs coordinate disambiguation."""

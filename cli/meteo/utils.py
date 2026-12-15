@@ -5,9 +5,10 @@ and common option patterns shared across time-series commands.
 """
 
 import sys
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import typer
@@ -67,15 +68,22 @@ def parse_date(value: str | None, is_end: bool = False) -> date | datetime | Non
         raise typer.BadParameter(f"Invalid date format: {value}") from None
 
 
-def parse_datetime(value: str | None, is_end: bool = False) -> datetime | None:
-    """Parse a date string and return a datetime object.
+def parse_datetime(
+    value: str | None, is_end: bool = False, tz: str | None = None
+) -> datetime | None:
+    """Parse a date string and return a naive datetime object.
 
     Dates without a time component start at 00:00, or end at 23:59:59 if is_end.
+    Times with an offset are converted to naive local time in ``tz`` (default:
+    UTC), which is how Meteostat reads naive datetimes.
     """
     result = parse_date(value, is_end)
     if result is None:
         return None
     if isinstance(result, datetime):
+        if result.tzinfo is not None:
+            zone = ZoneInfo(tz) if tz else UTC
+            result = result.astimezone(zone).replace(tzinfo=None)
         return result
     return datetime.combine(result, time.max if is_end else time.min)
 
@@ -391,8 +399,8 @@ def fetch_timeseries(
         if granularity == "hourly":
             default_start = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d")
             default_end = datetime.now().strftime("%Y-%m-%d")
-            start_dt = parse_datetime(start or default_start)
-            end_dt = parse_datetime(end or default_end, is_end=True)
+            start_dt = parse_datetime(start or default_start, tz=timezone)
+            end_dt = parse_datetime(end or default_end, is_end=True, tz=timezone)
             if start_dt and end_dt and start_dt > end_dt:
                 raise typer.BadParameter(
                     f"Start date ({start_dt.date()}) must be before end date ({end_dt.date()})."
