@@ -25,6 +25,7 @@ from meteostat_api.http import stations as station_routes
 from meteostat_api.http import timeseries as timeseries_routes
 from meteostat_api.http import openapi
 from meteostat_api.http.errors import install_error_handlers
+from meteostat_api.http.middleware import HeadMiddleware
 from meteostat_api.mcp import create_mcp
 from meteostat_api.sources import Sources
 from meteostat_api.sources.library import configure_user_agent
@@ -169,5 +170,6 @@ def create_app(
     if mcp_app:
         app.mount(MCP_PATH, mcp_app)
         app.add_middleware(_MCPPath)
+    app.add_middleware(HeadMiddleware, mcp_path=MCP_PATH)
 
     return app
