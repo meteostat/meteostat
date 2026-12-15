@@ -84,7 +84,7 @@ def normals(
             )
 
         # Extract month from time index
-        df["month"] = pd.DatetimeIndex(df.index.get_level_values("time")).month
+        df["month"] = df.index.get_level_values("time").month
 
         # Aggregate the monthly values of each station and calendar month
         # with vectorized groupby reductions (and a single pass for the
