@@ -108,6 +108,10 @@ Responses include `Cache-Control` headers based on the granularity and on how re
 | Climate normals                            | 7 days                            |
 | Errors and `/health`                       | `no-store`                        |
 
+### HEAD requests
+
+All `GET` endpoints also support `HEAD`, which returns the same status and headers without the body.
+
 ## Endpoints
 
 ### Weather Stations
