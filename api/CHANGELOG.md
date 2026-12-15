@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/meteostat/meteostat/compare/api-v0.2.0...api-v0.2.1) (2026-12-15)
+
+
+### Performance Improvements
+
+* **api:** check point candidates in batches and reuse their data ([#373](https://github.com/meteostat/meteostat/issues/373)) ([ea0cf26](https://github.com/meteostat/meteostat/commit/ea0cf26632ad279cd3adee2835fbf00c166e6392))
+
 ## [0.2.0](https://github.com/meteostat/meteostat/compare/api-v0.1.0...api-v0.2.0) (2026-12-15)
 
 
