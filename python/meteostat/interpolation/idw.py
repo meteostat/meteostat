@@ -54,6 +54,11 @@ def inverse_distance_weighting(
         if df.empty:
             return pd.DataFrame()
 
+        # Rows usually arrive ordered by station, but a groupby with a freq
+        # returns transformed rows ordered by time: sort first, so that they
+        # stay aligned with the rows of df
+        df = df.sort_index(level="time", sort_remaining=False)
+
         def grouped(data: pd.Series | pd.DataFrame):
             return data.groupby(pd.Grouper(level="time", freq=ts.freq))
 
@@ -62,7 +67,8 @@ def inverse_distance_weighting(
         # Calculate weights using IDW formula: w = 1 / d^p
         # Handle zero distance case (station at exact location): if any
         # station of a timestamp is at the exact location, use only that
-        # station
+        # station. Rows without a distance get no weight (NaN), unless power
+        # is 0: all stations have the same weight then, whatever their distance
         min_distance = grouped(effective_distance).transform("min")
         with np.errstate(divide="ignore", over="ignore"):
             idw_weights = 1.0 / (effective_distance**power)
@@ -74,8 +80,6 @@ def inverse_distance_weighting(
             ),
             index=df.index,
         )
-        # Rows without a distance get no weight (NaN, as before)
-        weights = weights.where(effective_distance.notna())
 
         # Skip timestamps without rows or whose weights sum to zero or NaN
         weight_sum = grouped(weights).sum()

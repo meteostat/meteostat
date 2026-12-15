@@ -311,3 +311,57 @@ class TestIDWVectorized:
 
         assert result.index.dtype == "int64"
         assert result.index.tolist() == [1, 2]
+
+    @pytest.mark.parametrize("power", [2.0, 0])
+    def test_station_ordered_rows_with_gaps_match_reference(self, power):
+        """Rows ordered by station (as ts.fetch() returns them), with gaps"""
+        times = [datetime(2024, 1, 1, h) for h in range(5)]
+        rows = [
+            (time, station)
+            for station in ("A", "B", "C")
+            for time in times
+            if station != "A" or time.hour not in (1, 3)
+        ]
+        distances = {"A": 0.0, "B": 10.0, "C": 20.0}
+        n = len(rows)
+        df = pd.DataFrame(
+            {
+                "effective_distance": [distances[station] for _, station in rows],
+                "temp": np.arange(n, dtype=float),
+                "prcp": np.arange(n, dtype=float)[::-1],
+                "latitude": [50.0] * n,
+                "longitude": [8.0] * n,
+                "elevation": [100] * n,
+                "distance": [distances[station] for _, station in rows],
+            },
+            index=pd.MultiIndex.from_tuples(rows, names=["time", "station"]),
+        )
+        ts = MagicMock(spec=TimeSeries)
+        ts.freq = "h"
+
+        result = inverse_distance_weighting(power=power)(df, ts, Point(50, 8, 100))
+        expected = _reference_idw(df, "h", power)
+
+        assert result.index.tolist() == times
+        assert [time for time, _ in expected] == times
+        for time, row in expected:
+            for col, value in row.items():
+                assert result.loc[time, col] == pytest.approx(value), (time, col)
+
+    def test_power_zero_includes_stations_without_distance(self):
+        """With equal weights, an unknown effective distance doesn't matter"""
+        times = [datetime(2024, 1, 1, h) for h in range(3)]
+        distances = [
+            *(10.0, 20.0, np.nan),
+            *(np.nan, np.nan, np.nan),  # only stations without a distance
+            *(0.0, 20.0, np.nan),  # station at the exact location
+        ]
+        temps = [1.0, 2.0, 6.0, 4.0, 5.0, 9.0, 7.0, 8.0, 9.0]
+        df = self._df(times, distances, temps, [0.0] * 9)
+        ts = MagicMock(spec=TimeSeries)
+        ts.freq = "h"
+
+        result = inverse_distance_weighting(power=0)(df, ts, Point(50, 8, 100))
+
+        assert result.index.tolist() == times
+        assert result["temp"].tolist() == pytest.approx([3.0, 6.0, 7.0])
