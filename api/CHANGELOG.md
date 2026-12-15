@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/meteostat/meteostat/compare/api-v0.1.0...api-v0.2.0) (2026-12-15)
+
+
+### Features
+
+* **api:** support HEAD requests ([#370](https://github.com/meteostat/meteostat/issues/370)) ([f1a04f2](https://github.com/meteostat/meteostat/commit/f1a04f297bd9ee769427d136426a5cae591b6cd2))
+
 ## 0.1.0 (2026-12-13)
 
 
