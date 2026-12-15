@@ -1,3 +1,4 @@
+import meteostat as ms
 import pytest
 
 from meteostat_api.config import Settings
@@ -36,6 +37,7 @@ def test_from_env():
         {"MS_API_HOURLY_MAX_DAYS": "abc"},
         {"MS_API_HOURLY_MAX_DAYS": "0"},
         {"MS_API_POINT_CANDIDATES": "0"},
+        {"MS_API_POINT_STATIONS": "11"},
         {"MS_API_POINT_RADIUS": "-1"},
         {"MS_API_MCP": "maybe"},
         {"MS_API_POINT_POWER": "nan"},
@@ -45,3 +47,12 @@ def test_from_env():
 def test_invalid_values(environ):
     with pytest.raises(ValueError):
         Settings.from_env(environ)
+
+
+def test_point_stations_limit(monkeypatch):
+    """The library's limit of 10 stations applies unless it is disabled"""
+    environ = {"MS_API_POINT_STATIONS": "12"}
+    assert Settings.from_env({"MS_API_POINT_STATIONS": "10"}).point_stations == 10
+
+    monkeypatch.setattr(ms.config, "block_large_requests", False)
+    assert Settings.from_env(environ).point_stations == 12

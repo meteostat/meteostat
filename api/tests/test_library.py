@@ -17,8 +17,9 @@ BERLIN = timezone(timedelta(hours=1))
 
 
 class FakeTimeSeries:
-    def __init__(self, df):
+    def __init__(self, df, stations=()):
         self.df = df
+        self.stations = pd.DataFrame(index=pd.Index(list(stations), name="id"))
 
     @property
     def empty(self):
@@ -43,21 +44,34 @@ def calls(monkeypatch):
         def fn(*args, **kwargs):
             calls.append((name, args, kwargs))
             # Stations starting with "EMPTY" have no data
-            if isinstance(args[0], str) and args[0].startswith("EMPTY"):
-                return FakeTimeSeries(None)
-            return FakeTimeSeries(df)
+            if isinstance(args[0], str):
+                if args[0].startswith("EMPTY"):
+                    return FakeTimeSeries(None, [args[0]])
+                return FakeTimeSeries(df, [args[0]])
+            # Several stations: data with a station level, as in the library
+            with_data = [s for s in args[0] if not s.startswith("EMPTY")]
+            if df is None or not with_data:
+                return FakeTimeSeries(None, args[0])
+            return FakeTimeSeries(
+                pd.concat([df] * len(with_data), keys=with_data, names=["station"]),
+                args[0],
+            )
 
         return fn
 
     monkeypatch.setattr(ms, "hourly", fake("hourly", _hourly_df()))
     monkeypatch.setattr(ms, "daily", fake("daily"))
     monkeypatch.setattr(ms, "monthly", fake("monthly"))
-    monkeypatch.setattr(
-        ms,
-        "interpolate",
-        lambda ts, point, **kwargs: calls.append(("interpolate", (point,), kwargs))
-        or ts,
-    )
+
+    def interpolate(ts, point, **kwargs):
+        calls.append(("interpolate", (point,), kwargs))
+        # One series for the point, without the station level
+        df = ts.df
+        if df is not None and "station" in df.index.names:
+            df = df.xs(df.index.get_level_values("station")[0], level="station")
+        return FakeTimeSeries(df)
+
+    monkeypatch.setattr(ms, "interpolate", interpolate)
     return calls
 
 
@@ -129,15 +143,32 @@ def test_point(calls):
     )
     result = LibraryTimeSeriesSource().point(point, request)
 
-    # Stations are checked one by one until two of them have data
-    assert [c[1][0] for c in calls[:4]] == ["EMPTY1", "10637", "EMPTY2", "D1424"]
+    # Only as many stations as are still missing are checked at a time, until
+    # two of them have data, then these are loaded together for the interpolation
+    assert [c[1][0] for c in calls[:3]] == [["EMPTY1", "10637"], ["EMPTY2"], ["D1424"]]
     assert result.stations == ["10637", "D1424"]
-    assert calls[4][1][0] == ["10637", "D1424"]
-    name, args, kwargs = calls[5]
+    assert calls[3][1][0] == ["10637", "D1424"]
+    name, args, kwargs = calls[4]
     assert name == "interpolate"
     assert args[0].elevation is None
     assert kwargs["distance_threshold"] == 5000
     assert kwargs["lapse_rate"] == 6.5
+
+
+def test_point_reuses_first_batch(calls):
+    """If the nearest stations all have data, their data is loaded once"""
+    request = TimeSeriesRequest(
+        "hourly",
+        ["temp"],
+        datetime(2024, 1, 1, tzinfo=timezone.utc),
+        datetime(2024, 1, 1, 1, tzinfo=timezone.utc),
+    )
+    point = PointRequest(50.1, 8.7, None, ["10637", "D1424", "10640"], limit=2)
+    result = LibraryTimeSeriesSource().point(point, request)
+
+    assert result.stations == ["10637", "D1424"]
+    assert [c[0] for c in calls] == ["hourly", "interpolate"]
+    assert calls[0][1][0] == ["10637", "D1424"]
 
 
 def test_point_without_data(calls):

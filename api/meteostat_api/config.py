@@ -12,7 +12,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from typing import Any, Self
 
+import meteostat as ms
+
 PREFIX = "MS_API_"
+
+# The library blocks requests for more stations, unless its
+# ``block_large_requests`` setting is disabled
+MAX_STATIONS_PER_REQUEST = 10
 
 _TRUE = {"1", "true", "yes", "on"}
 _FALSE = {"0", "false", "no", "off"}
@@ -89,6 +95,14 @@ class Settings:
         ):
             if getattr(self, name) < 1:
                 raise ValueError(f"{PREFIX}{name.upper()} must be at least 1")
+        if (
+            self.point_stations > MAX_STATIONS_PER_REQUEST
+            and ms.config.block_large_requests
+        ):
+            raise ValueError(
+                f"{PREFIX}POINT_STATIONS must be at most {MAX_STATIONS_PER_REQUEST}, "
+                "unless MS_BLOCK_LARGE_REQUESTS is false"
+            )
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Self:
