@@ -9,7 +9,7 @@ packages = [{ include = "meteostat_api" }]
 
 [tool.poetry.dependencies]
 python = "^3.11"
-meteostat = ">=2.3.0,<3.0.0"
+meteostat = ">=2.3.2,<3.0.0"
 fastapi = ">=0.115"
 uvicorn = { version = ">=0.30", extras = ["standard"] }
 fastmcp = ">=4.2,<5"
