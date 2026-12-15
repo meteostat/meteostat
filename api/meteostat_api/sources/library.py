@@ -423,26 +423,25 @@ def _nearest_with_data(
 ) -> tuple[list[str], ms.TimeSeries | None]:
     """
     The nearest ``point.limit`` candidate stations whose time series isn't
-    empty, checked in order of distance, ``point.limit`` stations per
-    library call
+    empty, checked in order of distance. Each library call loads as many
+    stations as are still missing, so no more stations are loaded than needed.
 
     Also returns the time series of these stations if the first call
     provided all of them (the usual case), so it can be interpolated without
     loading the data again.
     """
-    size = max(point.limit, 1)
     used: list[str] = []
     reusable: ms.TimeSeries | None = None
-    for offset in range(0, len(point.stations), size):
-        if len(used) >= point.limit:
-            break
-        batch = point.stations[offset : offset + size]
+    offset = 0
+    while len(used) < point.limit and offset < len(point.stations):
+        batch = point.stations[offset : offset + point.limit - len(used)]
         ts = series(batch)
         with_data = _stations_with_data(ts)
-        found = [s for s in batch if s in with_data][: point.limit - len(used)]
+        found = [s for s in batch if s in with_data]
         if offset == 0 and found == batch:
             reusable = ts
         used += found
+        offset += len(batch)
     return used, reusable
 
 

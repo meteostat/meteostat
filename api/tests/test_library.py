@@ -143,12 +143,12 @@ def test_point(calls):
     )
     result = LibraryTimeSeriesSource().point(point, request)
 
-    # Stations are checked in batches of two until two of them have data,
-    # then loaded together for the interpolation
-    assert [c[1][0] for c in calls[:2]] == [["EMPTY1", "10637"], ["EMPTY2", "D1424"]]
+    # Only as many stations as are still missing are checked at a time, until
+    # two of them have data, then these are loaded together for the interpolation
+    assert [c[1][0] for c in calls[:3]] == [["EMPTY1", "10637"], ["EMPTY2"], ["D1424"]]
     assert result.stations == ["10637", "D1424"]
-    assert calls[2][1][0] == ["10637", "D1424"]
-    name, args, kwargs = calls[3]
+    assert calls[3][1][0] == ["10637", "D1424"]
+    name, args, kwargs = calls[4]
     assert name == "interpolate"
     assert args[0].elevation is None
     assert kwargs["distance_threshold"] == 5000
