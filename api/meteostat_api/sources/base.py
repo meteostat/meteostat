@@ -151,7 +151,7 @@ class PointRequest:
 
     ``stations`` are the candidate stations within the radius, ordered by
     distance (at most ``MS_API_POINT_CANDIDATES``).
-    Sources check them one by one and interpolate the nearest ``limit``
+    Sources check them in order of distance and interpolate the nearest ``limit``
     stations which have data for the request (fewer if there aren't enough).
     Without ``interpolation``, the library's defaults apply.
     """

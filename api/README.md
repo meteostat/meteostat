@@ -236,7 +236,7 @@ All point endpoints take:
 The other parameters match the corresponding station endpoints.
 
 - Coordinates are rounded to 3 decimal places (~110 m) *before* computing, so that nearly identical coordinates return identical results. `meta.location` contains the rounded coordinates.
-- **Stations:** the stations within `MS_API_POINT_RADIUS` are checked one by one, nearest first, until `MS_API_POINT_STATIONS` of them have data for the requested period. At most `MS_API_POINT_CANDIDATES` stations are checked. Fewer stations are used if there aren't enough within the radius. If none has data, `data` is empty. This works the same for all point endpoints.
+- **Stations:** the stations within `MS_API_POINT_RADIUS` are checked nearest first, `MS_API_POINT_STATIONS` at a time, until `MS_API_POINT_STATIONS` of them have data for the requested period. At most `MS_API_POINT_CANDIDATES` stations are checked. Fewer stations are used if there aren't enough within the radius. If none has data, `data` is empty. This works the same for all point endpoints.
 - The stations are interpolated using the library's [interpolation](https://meteostat.net/docs/python/interpolation), with the settings from the [configuration](#configuration).
 - `meta.stations` lists the stations used, with their distance in meters.
 

@@ -403,27 +403,47 @@ def _completeness(df: pd.DataFrame | None, parameters: list[str], months: int) -
     return round(100 * sum(shares) / len(shares)) if shares else 0
 
 
-def _has_data(ts: ms.TimeSeries) -> bool:
+def _stations_with_data(ts: ms.TimeSeries) -> set[str]:
+    """
+    IDs of the stations which have at least one value in a time series
+    """
     if ts.empty:
-        return False
+        return set()
     df = ts.fetch()
-    return df is not None and bool(df.notna().any().any())
+    if df is None or df.empty:
+        return set()
+    rows = df.notna().any(axis=1)
+    if "station" not in (df.index.names or []):
+        return set(ts.stations.index) if bool(rows.any()) else set()
+    return set(rows[rows].index.get_level_values("station"))
 
 
 def _nearest_with_data(
-    point: PointRequest, series: Callable[[str], ms.TimeSeries]
-) -> list[str]:
+    point: PointRequest, series: Callable[[list[str]], ms.TimeSeries]
+) -> tuple[list[str], ms.TimeSeries | None]:
     """
     The nearest ``point.limit`` candidate stations whose time series isn't
-    empty, checked one by one in order of distance
+    empty, checked in order of distance, ``point.limit`` stations per
+    library call
+
+    Also returns the time series of these stations if the first call
+    provided all of them (the usual case), so it can be interpolated without
+    loading the data again.
     """
+    size = max(point.limit, 1)
     used: list[str] = []
-    for station in point.stations:
+    reusable: ms.TimeSeries | None = None
+    for offset in range(0, len(point.stations), size):
         if len(used) >= point.limit:
             break
-        if _has_data(series(station)):
-            used.append(station)
-    return used
+        batch = point.stations[offset : offset + size]
+        ts = series(batch)
+        with_data = _stations_with_data(ts)
+        found = [s for s in batch if s in with_data][: point.limit - len(used)]
+        if offset == 0 and found == batch:
+            reusable = ts
+        used += found
+    return used, reusable
 
 
 class LibraryTimeSeriesSource:
@@ -472,21 +492,40 @@ class LibraryTimeSeriesSource:
             )
         raise ValueError(f"Unsupported granularity '{granularity}'")
 
-    def _normals(self, target: Any, request: TimeSeriesRequest) -> tuple:
+    @staticmethod
+    def _period(request: TimeSeriesRequest) -> tuple[int, int]:
         start, end = request.start, request.end
         assert isinstance(start, int) and isinstance(end, int)
+        return start, end
+
+    def _normals_series(self, target: Any, request: TimeSeriesRequest) -> ms.TimeSeries:
+        start, end = self._period(request)
         parameters = [ms.Parameter(p) for p in request.parameters]
-        normals = ms.normals(
+        return ms.normals(
             target, start, end, parameters=parameters, model=request.model
         )
-        monthly = ms.monthly(
+
+    def _normals_monthly(
+        self, target: Any, request: TimeSeriesRequest
+    ) -> ms.TimeSeries:
+        """
+        The monthly data of the normals period (for the completeness)
+        """
+        start, end = self._period(request)
+        return ms.monthly(
             target,
             date(start, 1, 1),
             date(end, 12, 31),
-            parameters=parameters,
+            parameters=[ms.Parameter(p) for p in request.parameters],
             model=request.model,
         )
-        return normals, monthly, (start, end)
+
+    def _normals(self, target: Any, request: TimeSeriesRequest) -> tuple:
+        return (
+            self._normals_series(target, request),
+            self._normals_monthly(target, request),
+            self._period(request),
+        )
 
     def station(self, station_id: str, request: TimeSeriesRequest) -> TimeSeriesData:
         if request.granularity == "normals":
@@ -510,25 +549,31 @@ class LibraryTimeSeriesSource:
             return ms.interpolate(ts, location, **settings)
 
         if request.granularity == "normals":
-            stations = _nearest_with_data(
-                point, lambda station: self._normals(station, request)[0]
+            stations, normals = _nearest_with_data(
+                point, lambda batch: self._normals_series(batch, request)
             )
             if not stations:
                 return TimeSeriesData(df=None, completeness=0, stations=[])
-            normals, monthly, period = self._normals(stations, request)
+            if normals is None:
+                normals = self._normals_series(stations, request)
+            monthly = self._normals_monthly(stations, request)
             return TimeSeriesData(
                 df=interpolate(normals).fetch(sources=True),
                 completeness=_completeness(
-                    interpolate(monthly).fetch(), request.parameters, _months(*period)
+                    interpolate(monthly).fetch(),
+                    request.parameters,
+                    _months(*self._period(request)),
                 ),
                 stations=stations,
             )
-        stations = _nearest_with_data(
-            point, lambda station: self._timeseries(station, request)
+        stations, ts = _nearest_with_data(
+            point, lambda batch: self._timeseries(batch, request)
         )
         if not stations:
             return TimeSeriesData(df=None, stations=[])
-        df = interpolate(self._timeseries(stations, request)).fetch(sources=True)
+        if ts is None:
+            ts = self._timeseries(stations, request)
+        df = interpolate(ts).fetch(sources=True)
         if request.granularity == "hourly":
             df = _utc_index(df)
         return TimeSeriesData(df=df, stations=stations)
