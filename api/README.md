@@ -136,7 +136,8 @@ GET /stations
 | `offset`  | Number of results to skip                                                                    |
 | `fields`  | Comma-separated list of fields to include                                                    |
 
-- Filters can be combined.
+- Search by either `q`, `wmo`, `icao` or `lat`/`lon`. Combining them returns `400`, as the results would be misleading: for example, a search term with coordinates would find stations with a matching name at any distance.
+- `country` and `region` can be added to any search, or used on their own. An ISO 3166-2 `region` must be in the given `country`.
 - With `lat`/`lon`, results are sorted by distance and include `distance` in meters. Otherwise they are sorted by `id`.
 - `meta.total` contains the total number of matches.
 

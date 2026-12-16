@@ -28,7 +28,8 @@ def find_stations(
         str | None,
         Query(
             description="Search term, matched against station names in all "
-            "languages (case and accent insensitive), WMO and ICAO IDs",
+            "languages (case and accent insensitive), WMO and ICAO IDs; can't be "
+            "combined with `wmo`, `icao` or `lat`/`lon`",
             examples=["frankfurt"],
         ),
     ] = None,
@@ -45,16 +46,35 @@ def find_stations(
         ),
     ] = None,
     wmo: Annotated[
-        str | None, Query(description="WMO station ID", examples=["10637"])
+        str | None,
+        Query(
+            description="WMO station ID; can't be combined with `q`, `icao` or "
+            "`lat`/`lon`",
+            examples=["10637"],
+        ),
     ] = None,
     icao: Annotated[
-        str | None, Query(description="ICAO airport code", examples=["EDDF"])
+        str | None,
+        Query(
+            description="ICAO airport code; can't be combined with `q`, `wmo` or "
+            "`lat`/`lon`",
+            examples=["EDDF"],
+        ),
     ] = None,
     lat: Annotated[
-        float | None, Query(description="Latitude; requires `lon`", examples=[50.11])
+        float | None,
+        Query(
+            description="Latitude, to find nearby stations; requires `lon` and can't "
+            "be combined with `q`, `wmo` or `icao`",
+            examples=[50.11],
+        ),
     ] = None,
     lon: Annotated[
-        float | None, Query(description="Longitude; requires `lat`", examples=[8.68])
+        float | None,
+        Query(
+            description="Longitude, to find nearby stations; requires `lat`",
+            examples=[8.68],
+        ),
     ] = None,
     radius: Annotated[
         int | None,
@@ -75,9 +95,11 @@ def find_stations(
     """
     List and search weather stations
 
-    Filters can be combined. With `lat`/`lon`, results are sorted by
-    distance and include `distance` in meters, otherwise they're sorted by
-    `id`. `meta.total` is the total number of matches.
+    Search by either `q`, `wmo`, `icao` or `lat`/`lon`; combining them
+    returns an error. `country` and `region` can be added to any search, or
+    used on their own. With `lat`/`lon`, results are sorted by distance and
+    include `distance` in meters, otherwise they're sorted by `id`.
+    `meta.total` is the total number of matches.
     """
     return respond(
         stations.find_stations(

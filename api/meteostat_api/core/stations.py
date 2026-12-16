@@ -96,9 +96,13 @@ def find_stations(
     """
     Search weather stations
 
-    Filters can be combined. With ``lat``/``lon``, results are sorted by
+    Stations are searched by either ``q``, ``wmo``, ``icao`` or
+    ``lat``/``lon``, which can't be combined. ``country`` and ``region``
+    narrow down any search. With ``lat``/``lon``, results are sorted by
     distance and include it, otherwise they're sorted by ID.
     """
+    q, country, region = _text(q), _text(country), _text(region)
+    wmo, icao = _text(wmo), _text(icao)
     lat = validation.latitude(lat)
     lon = validation.longitude(lon)
     if lon is not None and lat is None:
@@ -109,17 +113,19 @@ def find_stations(
         raise ValidationError.param("radius", "'radius' requires 'lat' and 'lon'")
     if radius is not None:
         radius = validation.integer(radius, "radius", 0, minimum=1)
+    _check_search(q, wmo, icao, has_location=lat is not None)
+    _check_region(country, region)
     limit = validation.integer(limit, "limit", DEFAULT_LIMIT, 1, MAX_LIMIT)
     offset = validation.integer(offset, "offset", 0, 0)
     selected = validation.fields(fields, FIELDS)
 
     page = context.sources.stations.search(
         StationQuery(
-            q=_text(q),
-            country=_text(country),
-            region=_text(region),
-            wmo=_text(wmo),
-            icao=_text(icao),
+            q=q,
+            country=country,
+            region=region,
+            wmo=wmo,
+            icao=icao,
             latitude=lat,
             longitude=lon,
             radius=radius,
@@ -131,6 +137,45 @@ def find_stations(
         meta=StationListMeta(total=page.total, limit=limit, offset=offset),
         data=[to_station(record, selected) for record in page.items],
     ).cache(caching.STATIONS)
+
+
+def _check_search(
+    q: str | None, wmo: str | None, icao: str | None, has_location: bool
+) -> None:
+    """
+    Raise a ValidationError if more than one way to search is used
+
+    Combined, they'd return misleading results: e.g. a search term with
+    coordinates finds stations with a matching name at any distance, but not
+    the nearby stations with other names.
+    """
+    texts = [name for name, value in (("q", q), ("wmo", wmo), ("icao", icao)) if value]
+    # The search term is 'q' in HTTP, but 'query' in MCP
+    labels = {"q": "a search term", "wmo": "'wmo'", "icao": "'icao'"}
+    if has_location and texts:
+        raise ValidationError.param(
+            texts[0],
+            f"'lat' and 'lon' can't be combined with {labels[texts[0]]}. To find "
+            "nearby stations, use only 'lat' and 'lon'",
+        )
+    if len(texts) > 1:
+        raise ValidationError.param(
+            texts[1],
+            f"'{texts[1]}' can't be combined with {labels[texts[0]]}. Use only one "
+            "of them",
+        )
+
+
+def _check_region(country: str | None, region: str | None) -> None:
+    """
+    Raise a ValidationError if an ISO 3166-2 region is in another country
+    """
+    if not country or not region or "-" not in region:
+        return
+    if region.split("-", 1)[0].upper() != country.upper():
+        raise ValidationError.param(
+            "region", f"Region '{region}' is not in country '{country}'"
+        )
 
 
 def _text(value: str | None) -> str | None:

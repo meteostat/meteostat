@@ -46,6 +46,31 @@ def test_find_stations_by(client, query, expected):
     )
 
 
+@pytest.mark.parametrize(
+    "query, same_as",
+    [
+        # Blank values count as not given
+        ("lat=50.11&lon=8.68&q=&wmo=%20&icao=", "lat=50.11&lon=8.68"),
+        ("country=de&region=DE-HE", "region=DE-HE"),
+        ("country=DE&region=HE", "region=DE-HE"),
+        ("wmo=10637&country=DE", "wmo=10637"),
+    ],
+)
+def test_find_stations_combined(client, query, same_as):
+    response = client.get(f"/stations?{query}")
+
+    assert response.status_code == 200
+    assert response.json()["data"]
+    assert response.json() == client.get(f"/stations?{same_as}").json()
+
+
+def test_find_stations_nearby_in_country(client):
+    body = client.get("/stations?lat=50.11&lon=8.68&country=GB").json()
+
+    assert [s["id"] for s in body["data"]] == ["03772"]
+    assert body["data"][0]["distance"] > 0
+
+
 def test_find_stations_nearby(client):
     body = client.get("/stations?lat=50.11&lon=8.68&radius=50000&limit=5").json()
 
@@ -88,6 +113,14 @@ def test_find_stations_pagination_and_fields(client):
         ("offset=-1", "offset"),
         ("fields=foo", "fields"),
         ("lat=abc&lon=0", "lat"),
+        ("lat=50.11&lon=8.68&q=frankfurt", "q"),
+        ("lat=50.11&lon=8.68&wmo=10637", "wmo"),
+        ("lat=50.11&lon=8.68&icao=EDDF", "icao"),
+        ("lat=0&lon=0&q=frankfurt", "q"),
+        ("q=frankfurt&wmo=10637", "wmo"),
+        ("q=frankfurt&icao=EDDF", "icao"),
+        ("wmo=10637&icao=EDDF", "icao"),
+        ("country=FR&region=DE-HE", "region"),
     ],
 )
 def test_find_stations_invalid(client, query, name):
