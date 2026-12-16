@@ -37,7 +37,8 @@ def register(mcp: FastMCP, context: Context) -> None:
             Field(
                 description="Search term, matched against station names in all "
                 "languages (case and accent insensitive), WMO and ICAO IDs, "
-                "e.g. 'frankfurt' or 'EDDF'"
+                "e.g. 'frankfurt' or 'EDDF'. Not together with lat/lon, wmo or "
+                "icao."
             ),
         ] = None,
         country: Annotated[
@@ -52,19 +53,31 @@ def register(mcp: FastMCP, context: Context) -> None:
                 "'HE'), ideally together with country"
             ),
         ] = None,
-        wmo: Annotated[str | None, Field(description="WMO station ID")] = None,
-        icao: Annotated[str | None, Field(description="ICAO airport code")] = None,
+        wmo: Annotated[
+            str | None,
+            Field(description="WMO station ID. Not together with other searches."),
+        ] = None,
+        icao: Annotated[
+            str | None,
+            Field(description="ICAO airport code. Not together with other searches."),
+        ] = None,
         lat: Annotated[
             float | None,
-            Field(description="Latitude, to sort by distance; requires lon"),
+            Field(
+                description="Latitude, to find nearby stations; requires lon. Not "
+                "together with query, wmo or icao."
+            ),
         ] = None,
         lon: Annotated[
             float | None,
-            Field(description="Longitude, to sort by distance; requires lat"),
+            Field(description="Longitude, to find nearby stations; requires lat"),
         ] = None,
         radius: Annotated[
             int | None,
-            Field(description="Search radius in meters; requires lat and lon"),
+            Field(
+                description="Maximum distance in meters (optional); requires lat "
+                "and lon"
+            ),
         ] = None,
         limit: Annotated[
             int, Field(description="Number of results (1-100)")
@@ -74,12 +87,19 @@ def register(mcp: FastMCP, context: Context) -> None:
         context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
         """
-        Find weather stations by name, country, region, WMO/ICAO ID or
-        location. Filters can be combined. With lat/lon, results are sorted
-        by distance (meters, in `distance`), otherwise by ID. `meta.total`
-        is the number of matches. Use the station `id` with the other tools.
-        For data at a location, the other tools also accept lat/lon
-        directly.
+        Find weather stations, in one of these ways:
+        - Near a location: pass only lat and lon, and optionally limit and
+          offset. Don't add the name of the place as query. Results are
+          sorted by distance (meters, in `distance`).
+        - By name: pass query, optionally with country and region.
+        - By ID: pass either wmo or icao.
+        - By area: pass country and/or region.
+
+        query, wmo, icao and lat/lon can't be combined. Without lat/lon,
+        results are sorted by ID. `meta.total` is the number of matches. Use
+        the station `id` with the other tools. For weather data at a
+        location, pass lat/lon directly to the other tools instead of
+        looking up stations first.
         """
         return result(
             stations.find_stations(

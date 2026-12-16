@@ -98,6 +98,16 @@ CASES = [
 ERRORS = [
     ("list_parameters", {"units": "kelvin"}, "/parameters?units=kelvin"),
     ("find_stations", {"radius": 100}, "/stations?radius=100"),
+    (
+        "find_stations",
+        {"lat": 50.11, "lon": 8.68, "query": "frankfurt"},
+        "/stations?lat=50.11&lon=8.68&q=frankfurt",
+    ),
+    (
+        "find_stations",
+        {"wmo": "10637", "icao": "EDDF"},
+        "/stations?wmo=10637&icao=EDDF",
+    ),
     ("find_stations", {"limit": 500}, "/stations?limit=500"),
     ("find_stations", {"fields": ["foo"]}, "/stations?fields=foo"),
     ("get_station", {"station": "XXXXX"}, "/stations/XXXXX"),
