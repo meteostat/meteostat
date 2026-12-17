@@ -70,10 +70,17 @@ export const ICONS = {
 const INTERFACES = [
   {
     title: 'JSON API',
-    text: 'Request station and point data over HTTP, incl. an MCP server.',
+    text: 'Request station and point data over HTTP.',
     route: '/docs/api',
     tint: '#c2410c',
     icon: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16"/>'
+  },
+  {
+    title: 'MCP Server',
+    text: 'Ask Claude, ChatGPT, Copilot and other AI agents about the weather.',
+    route: '/docs/mcp',
+    tint: '#b4337f',
+    icon: '<path d="M4 5h16v11H10l-4 4v-4H4z"/><path d="M8 9h8M8 12h5"/>'
   },
   {
     title: 'Python Library',

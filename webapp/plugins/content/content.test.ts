@@ -146,6 +146,7 @@ describe('docs model (Docusaurus parity)', () => {
       'CLI',
       'Datasets',
       'API',
+      'MCP',
       'Cookbook'
     ]);
   });
