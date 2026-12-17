@@ -39,7 +39,6 @@ Responses name the data sources in \`meta.attribution\` and \`meta.licenses\`. C
 
 ## Read the documentation
 
-- [Sitemap](https://meteostat.net/docs/sitemap.xml): Lists all documentation pages.
 - [Documentation index](https://meteostat.net/docs/llms.txt): Lists all documentation pages with a short description.
 
 To get a documentation page as Markdown, add \`.md\` to its URL, e.g. https://meteostat.net/docs/formats.md
