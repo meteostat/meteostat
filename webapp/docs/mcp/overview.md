@@ -11,6 +11,8 @@ description: Connect Claude, ChatGPT, Copilot and other AI agents to Meteostat's
 
 The Meteostat MCP server gives AI agents access to historical weather and climate data, so you can ask questions in natural language. It works with any agent that supports remote servers using the [Model Context Protocol](https://modelcontextprotocol.io) (MCP).
 
+![Claude uses the Meteostat MCP server to find the hottest day in Frankfurt in the 2020s: 27 June 2026, with a high of 41.1 °C](./demo.gif)
+
 This is the server URL:
 
 ```
