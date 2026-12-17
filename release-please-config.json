@@ -2,6 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
   "bootstrap-sha": "5319929cd16e521eea94ed5fdbb5b4278f5a92bc",
   "separate-pull-requests": true,
+  "always-update": true,
   "packages": {
     "python": {
       "release-type": "python",
