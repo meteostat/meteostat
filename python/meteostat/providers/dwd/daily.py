@@ -15,14 +15,22 @@ from zipfile import ZipFile
 import pandas as pd
 
 from meteostat.api.config import config
+from meteostat.core.logger import logger
 from meteostat.enumerations import TTL, Parameter
 from meteostat.typing import ProviderRequest
 from meteostat.core.cache import cache_service
 from meteostat.utils.data import safe_concat
-from meteostat.utils.conversions import ms_to_kmh, pres_to_msl
+from meteostat.utils.conversions import jcm2_to_mjm2, ms_to_kmh, pres_to_msl
 from meteostat.providers.dwd.shared import get_ftp_connection
 
 BASE_DIR = "/climate_environment/CDC/observations_germany/climate/daily/kl/"
+# Daily solar data isn't divided into "historical" and "recent"
+SOLAR_DIR = "/climate_environment/CDC/observations_germany/climate/daily/solar/"
+SOLAR_USECOLS = [1, 4, 5]
+SOLAR_NAMES = {
+    "FD_STRAHL": Parameter.SDHI,  # Daily sum of diffuse radiation (J/cm²)
+    "FG_STRAHL": Parameter.SGHI,  # Daily sum of global radiation (J/cm²)
+}
 USECOLS = [1, 3, 4, 6, 8, 9, 10, 12, 13, 14, 15, 16]  # CSV cols which should be read
 NAMES = {
     "FX": Parameter.WPGT,
@@ -39,14 +47,14 @@ NAMES = {
 }
 
 
-def find_file(ftp: FTP, mode: str, needle: str) -> Optional[str]:
+def find_file(ftp: FTP, path: str, needle: str) -> Optional[str]:
     """
     Find file in directory
     """
     match = None
 
     try:
-        ftp.cwd(BASE_DIR + mode)
+        ftp.cwd(path)
         files = ftp.nlst()
         matching = [f for f in files if needle in f]
         match = matching[0]
@@ -56,6 +64,60 @@ def find_file(ftp: FTP, mode: str, needle: str) -> Optional[str]:
     return match
 
 
+def get_product(ftp: FTP, path: str, station: str) -> Optional[BytesIO]:
+    """
+    Download a station's zip file from a directory and return its data file
+    """
+    remote_file = find_file(ftp, path, f"_{station}_")
+
+    if remote_file is None:
+        return None
+
+    buffer = BytesIO()
+    ftp.retrbinary("RETR " + remote_file, buffer.write)
+
+    raw = None
+    with ZipFile(buffer, "r") as zipped:
+        for file in zipped.namelist():
+            if file[:7] == "produkt":
+                with zipped.open(file, "r") as reader:
+                    raw = BytesIO(reader.read())
+
+    return raw
+
+
+@cache_service.cache(TTL.DAY, "pickle")
+def get_solar_df(station: str) -> Optional[pd.DataFrame]:
+    """
+    Get a station's daily solar radiation (MJ/m²)
+    """
+    ftp = get_ftp_connection()
+    try:
+        raw = get_product(ftp, SOLAR_DIR, station)
+    finally:
+        ftp.quit()
+
+    if raw is None:
+        return None
+
+    df: pd.DataFrame = pd.read_csv(  # type: ignore
+        raw,
+        sep=r"\s*;\s*",
+        na_values=["-999", -999],
+        usecols=SOLAR_USECOLS,
+        engine="python",
+        dtype={"MESS_DATUM": str},
+    )
+    df = df.rename(columns=lambda x: x.strip()).rename(columns=SOLAR_NAMES)
+    df["time"] = pd.to_datetime(df.pop("MESS_DATUM"), format="%Y%m%d")
+    df = df.set_index("time")
+
+    for col in SOLAR_NAMES.values():
+        df[col] = df[col].apply(jcm2_to_mjm2)
+
+    return df.round(2)
+
+
 @cache_service.cache(TTL.DAY, "pickle")
 def get_df(station: str, elevation: int, mode: str) -> Optional[pd.DataFrame]:
     """
@@ -63,24 +125,12 @@ def get_df(station: str, elevation: int, mode: str) -> Optional[pd.DataFrame]:
     """
     ftp = get_ftp_connection()
     try:
-        remote_file = find_file(ftp, mode, f"_{station}_")
-
-        if remote_file is None:
-            return None
-
-        buffer = BytesIO()
-        ftp.retrbinary("RETR " + remote_file, buffer.write)
+        raw = get_product(ftp, BASE_DIR + mode, station)
     finally:
         ftp.quit()
 
-    # Unzip file
-    with ZipFile(buffer, "r") as zipped:
-        filelist = zipped.namelist()
-        raw = None
-        for file in filelist:
-            if file[:7] == "produkt":
-                with zipped.open(file, "r") as reader:
-                    raw = BytesIO(reader.read())
+    if raw is None:
+        return None
 
     # Convert raw data to DataFrame
     df: pd.DataFrame = pd.read_csv(  # type: ignore
@@ -142,7 +192,15 @@ def fetch(req: ProviderRequest) -> Optional[pd.DataFrame]:
 
     df = safe_concat(data)
 
-    if df is None:
-        return None
+    if df is not None:
+        df = df.loc[~df.index.duplicated(keep="first")]
 
-    return df.loc[~df.index.duplicated(keep="first")]
+    if not set(req.parameters).isdisjoint(SOLAR_NAMES.values()):
+        # The solar data is optional: keep the KL data if it can't be loaded
+        try:
+            solar = get_solar_df(req.station.identifiers["national"])
+            df = safe_concat([df, solar], axis=1)
+        except Exception as error:
+            logger.warning(error, exc_info=True)
+
+    return df

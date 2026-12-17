@@ -22,7 +22,9 @@ from meteostat.utils.conversions import (
     pres_to_msl,
     qnh_to_station_pres,
     percentage_to_okta,
+    jcm2_to_mjm2,
     jcm2_to_wm2,
+    kjm2_to_wm2,
     to_direction,
     to_condition,
 )
@@ -239,9 +241,20 @@ class TestRadiationConversions:
     """Test radiation conversion functions"""
 
     def test_jcm2_to_wm2_basic(self):
-        """Test joule per cm² to watt per m² conversion"""
-        result = jcm2_to_wm2(100)
-        assert result == 278
+        """Test joule per cm² per hour to watt per m² conversion"""
+        assert jcm2_to_wm2(100) == pytest.approx(277.78, abs=0.01)
+
+    def test_jcm2_to_mjm2(self):
+        """Test joule per cm² to megajoule per m² conversion"""
+        assert jcm2_to_mjm2(514) == 5.14
+        assert jcm2_to_mjm2(None) is None
+        assert jcm2_to_mjm2(np.nan) is None
+
+    def test_kjm2_to_wm2(self):
+        """Test kilojoule per m² per hour to watt per m² conversion"""
+        assert kjm2_to_wm2(180) == 50
+        assert kjm2_to_wm2(None) is None
+        assert kjm2_to_wm2(np.nan) is None
 
     def test_jcm2_to_wm2_zero(self):
         """Test joule per cm² to watt per m² conversion with zero"""

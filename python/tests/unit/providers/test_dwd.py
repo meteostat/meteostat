@@ -10,6 +10,8 @@ The code is licensed under the MIT license.
 
 from datetime import datetime
 from ftplib import FTP
+from io import BytesIO
+from zipfile import ZipFile
 
 import pandas as pd
 import pytest
@@ -55,6 +57,8 @@ class TestDwdHourly:
             P.CLDC,
             P.VSBY,
             P.COCO,
+            P.SGHI,
+            P.SDHI,
         ]
         result = hourly.fetch(
             request(station, parameters, datetime(2026, 1, 1), datetime(2026, 11, 30))
@@ -96,6 +100,42 @@ class TestDwdHourly:
     def test_weather_condition(self, df):
         assert df.loc[datetime(2026, 11, 20, 11), P.COCO] == 7  # WW 161: light rain
         assert pd.isna(df.loc[datetime(2026, 11, 20, 10), P.COCO])  # WW -1
+
+    def test_solar_radiation_from_jcm2(self, df):
+        # Solar files (no "historical"/"recent" split): MESS_DATUM 2026112410:12
+        # is the end of the solar time hour, rounded to 10:00 UTC
+        row = df.loc[datetime(2026, 11, 24, 10)]
+        assert row[P.SGHI] == 275  # FG_LBERG 99 J/cm²
+        assert row[P.SDHI] == 211.1  # FD_LBERG 76 J/cm²
+        assert df.loc[datetime(2026, 11, 24, 11), P.SGHI] == 380.6  # 137 J/cm²
+        assert df.loc[datetime(2026, 11, 24, 6), P.SGHI] == 0
+
+    def test_solar_half_hours_are_rounded_up(self, monkeypatch):
+        """Each hour keeps its value if the solar time hours end at :30"""
+        rows = [f"1420;20260210{h:02}:30;3;0;{h};{h * 10};0;0;0" for h in range(9, 14)]
+        header = "STATIONS_ID;MESS_DATUM;QN_592;ATMO_LBERG;FD_LBERG;FG_LBERG;SD_LBERG;ZENIT;MESS_DATUM_WOZ"
+        buffer = BytesIO()
+        with ZipFile(buffer, "w") as zipped:
+            zipped.writestr("produkt_st_stunde.txt", "\n".join([header, *rows]))
+
+        class SolarFTP(FakeFTP):
+            def cwd(self, path):
+                pass
+
+            def nlst(self):
+                return ["stundenwerte_ST_01420_row.zip"]
+
+            def retrbinary(self, command, callback):
+                callback(buffer.getvalue())
+
+        monkeypatch.setattr(hourly, "get_ftp_connection", lambda: SolarFTP(DWD_FTP))
+        station = ms.Station(id="10637", identifiers={"national": "01420"})
+        df = hourly.fetch(
+            request(station, [P.SGHI], datetime(2026, 2, 10), datetime(2026, 2, 11))
+        )
+        assert df is not None
+        assert list(df.index) == [datetime(2026, 2, 10, h) for h in range(10, 15)]
+        assert df[P.SGHI].tolist() == [250, 277.8, 305.6, 333.3, 361.1]
 
 
 class TestDwdDaily:
@@ -142,6 +182,44 @@ class TestDwdDaily:
 
     def test_cloud_cover_in_oktas(self, df):
         assert df.loc[datetime(2026, 1, 4), P.CLDC] == 6.6  # NM okta (daily mean)
+
+
+class TestDwdDailySolar:
+    """Dresden-Klotzsche (01048): tageswerte_ST_01048_row.zip"""
+
+    STATION = ms.Station(id="10488", elevation=227, identifiers={"national": "01048"})
+
+    def fetch(self, parameters) -> pd.DataFrame:
+        result = daily.fetch(
+            request(
+                self.STATION, parameters, datetime(2026, 1, 1), datetime(2026, 1, 31)
+            )
+        )
+        assert result is not None
+        return result
+
+    def test_daily_sum_in_mjm2(self, dwd_ftp):
+        df = self.fetch([P.SGHI, P.SDHI])
+        row = df.loc[datetime(2026, 1, 7)]
+        assert row[P.SGHI] == 4.97  # FG_STRAHL 497 J/cm²
+        assert row[P.SDHI] == 1.25  # FD_STRAHL 125 J/cm²
+        # Joined with the KL data
+        assert row[P.TSUN] == 438  # SDK 7.3 h
+
+    def test_solar_file_only_when_requested(self, dwd_ftp, monkeypatch):
+        def fail(station):
+            raise AssertionError("solar data was fetched")
+
+        monkeypatch.setattr(daily, "get_solar_df", fail)
+        assert P.SGHI not in self.fetch([P.TEMP]).columns
+
+    def test_solar_failure_keeps_other_data(self, dwd_ftp, monkeypatch):
+        def fail(station):
+            raise TimeoutError("timed out")
+
+        monkeypatch.setattr(daily, "get_solar_df", fail)
+        df = self.fetch([P.TEMP, P.SGHI])
+        assert df.loc[datetime(2026, 1, 4), P.TEMP] == -0.7
 
 
 class TestDwdMonthly:
@@ -295,6 +373,10 @@ class TestDwdPoi:
         assert df.loc[datetime(2026, 12, 7, 6), P.CLDC] == 6  # 75 %
         assert df.loc[datetime(2026, 12, 7, 5), P.CLDC] == 0  # 0 %
 
+    def test_global_radiation_in_wm2(self):
+        assert self.get("10488").loc[datetime(2026, 12, 7, 9), P.SGHI] == 33  # W/m2
+        assert self.get("10488").loc[datetime(2026, 12, 6, 13), P.SGHI] == 148
+
     def test_missing_values(self):
         assert pd.isna(self.get("10578").loc[datetime(2026, 12, 7, 9), P.PRES])  # ---
 
@@ -331,6 +413,10 @@ class TestDwdMosmix:
     def test_sunshine_from_seconds(self, df):
         assert df.loc[datetime(2026, 12, 7, 10), P.TSUN] == 4  # SunD1 240 s
         assert df.loc[datetime(2026, 12, 7, 13), P.TSUN] == 10  # SunD1 600 s
+
+    def test_global_radiation_from_kjm2(self, df):
+        assert df.loc[datetime(2026, 12, 7, 10), P.SGHI] == 50  # Rad1h 180 kJ/m²
+        assert df.loc[datetime(2026, 12, 7, 13), P.SGHI] == 80.6  # Rad1h 290 kJ/m²
 
     def test_cloud_cover_from_percent(self, df):
         assert df.loc[datetime(2026, 12, 7, 10), P.CLDC] == 8  # N 99 %
