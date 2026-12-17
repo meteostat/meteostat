@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "meteostat-api"
-version = "0.2.1"
+version = "0.2.2"
 description = "RESTful JSON API and MCP server for historical weather and climate data, based on the Meteostat Python library."
 authors = ["Meteostat", "Christian Lamprecht"]
 license = "MIT"
