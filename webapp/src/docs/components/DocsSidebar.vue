@@ -5,7 +5,7 @@
       <span
         v-if="section.version"
         class="docs-nav-version"
-        :title="`Documents version ${section.version}`"
+        :title="`Latest version: ${section.version}`"
       >
         v{{ section.version }}
       </span>
