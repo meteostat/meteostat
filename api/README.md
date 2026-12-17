@@ -424,6 +424,7 @@ The container serves the API on port 8080 as the unprivileged user `meteostat`:
 - The library's cache is in the volume `/cache` (`MS_CACHE_DIRECTORY`), which can be shared between containers and kept across restarts.
 - Docker's health check uses `/health`, so the container is `healthy` once it can serve requests.
 - Set `WEB_CONCURRENCY` to run several workers in one container.
+- The image sets `MALLOC_ARENA_MAX`, `MALLOC_TRIM_THRESHOLD_` and `MALLOC_MMAP_THRESHOLD_`, so that glibc returns memory freed after large requests to the system. Override them like any other environment variable.
 
 ## Releases
 

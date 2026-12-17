@@ -27,6 +27,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/opt/venv/bin:$PATH" \
     MS_CACHE_DIRECTORY=/cache
 
+# Return freed memory to the system. Requests run in a thread pool, and glibc
+# keeps the memory freed by large DataFrames in per-thread arenas, so memory
+# would stay at several times of what's in use. Two arenas, and fixed instead
+# of growing thresholds (bytes) for trimming and for using mmap.
+ENV MALLOC_ARENA_MAX=2 \
+    MALLOC_TRIM_THRESHOLD_=131072 \
+    MALLOC_MMAP_THRESHOLD_=131072
+
 COPY --from=builder /opt/venv /opt/venv
 
 # The library's cache. Mount a volume to share it between containers or
