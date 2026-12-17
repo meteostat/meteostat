@@ -19,6 +19,10 @@ https://api.meteostat.net/mcp
 
 You don't need an account or an API key.
 
+:::warning[Beta]
+The MCP server is in beta. Its tools, including their names, parameters and output, may change at any time without notice.
+:::
+
 :::info[Rate Limits]
 The public MCP server is rate limited. If you send too many requests, it may return the status code 429 (_Too Many Requests_). In that case, please try again later.
 :::

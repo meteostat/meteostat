@@ -75,7 +75,10 @@
     <section class="home-section">
       <div class="home-card home-mcp">
         <div>
-          <span class="home-eyebrow">{{ t('mcpEyebrow') }}</span>
+          <span class="home-eyebrow">
+            {{ t('mcpEyebrow') }}
+            <span class="home-mcp-beta">Beta</span>
+          </span>
           <h2>{{ t('mcpTitle') }}</h2>
           <p>{{ t('mcpText') }}</p>
         </div>
@@ -610,6 +613,14 @@ export default defineComponent({
   p {
     max-width: 38rem;
     margin-bottom: 0;
+  }
+
+  &-beta {
+    margin-left: 0.35rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background: rgba(var(--ms-primary-rgb), 0.12);
+    font-size: 0.7rem;
   }
 
   &-connect {

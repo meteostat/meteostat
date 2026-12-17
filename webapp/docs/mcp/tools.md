@@ -7,7 +7,7 @@ description: The tools AI agents can use through the Meteostat MCP server.
 
 # Tools
 
-The [Meteostat MCP server](/mcp) provides a small set of tools for weather data, climate normals and weather stations. All tools are read-only. Your agent chooses between them on its own, so you don't need to know their names.
+The [Meteostat MCP server](/mcp) provides a small set of tools for weather data, climate normals and weather stations. All tools are read-only. Your agent chooses between them on its own, so you don't need to know their names. The MCP server is in beta, so tools may change at any time.
 
 | Tool | What it does |
 | :--- | :--- |
