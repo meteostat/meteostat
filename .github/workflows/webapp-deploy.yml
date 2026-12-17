@@ -6,6 +6,10 @@ on:
       - main
     paths:
       - "webapp/**"
+      # The docs show the latest version of these packages (changes with each release)
+      - "python/pyproject.toml"
+      - "cli/pyproject.toml"
+      - "api/pyproject.toml"
       - ".github/workflows/webapp-deploy.yml"
   workflow_dispatch:
 

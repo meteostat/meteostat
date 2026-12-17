@@ -71,6 +71,34 @@
       </div>
     </section>
 
+    <!-- MCP server -->
+    <section class="home-section">
+      <div class="home-card home-mcp">
+        <div>
+          <span class="home-eyebrow">
+            {{ t('mcpEyebrow') }}
+            <span class="home-mcp-beta">Beta</span>
+          </span>
+          <h2>{{ t('mcpTitle') }}</h2>
+          <p>{{ t('mcpText') }}</p>
+        </div>
+        <div class="home-mcp-connect">
+          <copy-input>
+            <div class="form-floating">
+              <input id="mcp-url" type="text" class="form-control bg-white" :value="mcpUrl" readonly />
+              <label for="mcp-url">{{ t('mcpUrl') }}</label>
+            </div>
+          </copy-input>
+          <div class="home-actions">
+            <router-link class="btn btn-primary home-btn" to="/docs/mcp">
+              <icon :icon="['fas', 'arrow-right']" />
+              {{ t('mcpDocs') }}
+            </router-link>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Community and developers -->
     <section class="home-section home-cards">
       <div class="home-card">
@@ -119,6 +147,7 @@ import { defineComponent } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { encodePlacemark } from '~/utils/placemarks';
 import { fetchJson } from '~/utils/api';
+import CopyInput from '~/components/CopyInput.vue';
 import HeroStripes from '~/components/home/HeroStripes.vue';
 import { MAP_MODES, colorOf, findParameter, textColorOn } from '~/components/maps/parameters';
 import { periodLabel, referencePeriod } from '~/components/maps/normals';
@@ -147,6 +176,9 @@ const DEV_LINKS = [
   { label: 'api', to: '/docs/api' },
   { label: 'datasets', to: '/docs/data' }
 ];
+
+/** Public MCP server for AI agents (MCP card) */
+const MCP_URL = 'https://api.meteostat.net/mcp';
 
 /** Map datasets (weather maps card): the live map has no mode in its URL */
 const MAP_LINKS = MAP_MODES.filter((mode) => mode.available).map(({ id, icon }) => ({
@@ -179,7 +211,7 @@ const temperature = findParameter('temp')!;
 export default defineComponent({
   name: 'Home',
 
-  components: { HeroStripes },
+  components: { CopyInput, HeroStripes },
 
   setup(): Record<string, any> {
     const { t } = useI18n();
@@ -193,6 +225,7 @@ export default defineComponent({
       t,
       features: FEATURES,
       devLinks: DEV_LINKS,
+      mcpUrl: MCP_URL,
       mapModes: MAP_LINKS,
       period: periodLabel(referencePeriod()),
       previewMarkers
@@ -566,6 +599,37 @@ export default defineComponent({
   font-size: 0.8rem;
 }
 
+/* MCP server ---------------------------------------------------------------- */
+.home-mcp {
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+
+  @include media-breakpoint-up(lg) {
+    grid-template-columns: 1.15fr 1fr;
+    gap: 3rem;
+  }
+
+  p {
+    max-width: 38rem;
+    margin-bottom: 0;
+  }
+
+  &-beta {
+    margin-left: 0.35rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    background: rgba(var(--ms-primary-rgb), 0.12);
+    font-size: 0.7rem;
+  }
+
+  &-connect {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+  }
+}
+
 .home-dev-links {
   display: grid;
   grid-template-columns: 1fr;
@@ -653,6 +717,11 @@ export default defineComponent({
     "cli": "Command line",
     "api": "JSON API",
     "datasets": "Datasets",
+    "mcpEyebrow": "AI agents",
+    "mcpTitle": "Ask Your AI About the Weather.",
+    "mcpText": "Connect Claude, ChatGPT, Copilot and other AI agents to Meteostat through our free MCP server. Then simply ask: What was the hottest day in Frankfurt in the 2020s?",
+    "mcpUrl": "MCP server URL",
+    "mcpDocs": "Set up your agent",
     "mapsEyebrow": "Weather maps",
     "mapsTitle": "Explore the Weather on a Map.",
     "mapsText": "See temperature, precipitation, wind and more from thousands of weather stations at a glance. Step through the latest hours, any day or month, or compare with the long-term climate.",
@@ -704,6 +773,11 @@ export default defineComponent({
     "cli": "Kommandozeile",
     "api": "JSON-API",
     "datasets": "Datensätze",
+    "mcpEyebrow": "KI-Agenten",
+    "mcpTitle": "Fragen Sie Ihre KI nach dem Wetter.",
+    "mcpText": "Verbinden Sie Claude, ChatGPT, Copilot und andere KI-Agenten über unseren kostenlosen MCP-Server mit Meteostat. Dann fragen Sie einfach: Was war der heißeste Tag in Frankfurt in den 2020er-Jahren?",
+    "mcpUrl": "URL des MCP-Servers",
+    "mcpDocs": "Agenten einrichten",
     "mapsEyebrow": "Wetterkarten",
     "mapsTitle": "Das Wetter auf der Karte.",
     "mapsText": "Temperatur, Niederschlag, Wind und mehr von tausenden Wetterstationen auf einen Blick. Gehen Sie durch die letzten Stunden, jeden Tag oder Monat, oder vergleichen Sie mit dem langjährigen Klima.",
@@ -755,6 +829,11 @@ export default defineComponent({
     "cli": "Riga di comando",
     "api": "API JSON",
     "datasets": "Dataset",
+    "mcpEyebrow": "Agenti IA",
+    "mcpTitle": "Chiedi il meteo alla tua IA.",
+    "mcpText": "Collega Claude, ChatGPT, Copilot e altri agenti IA a Meteostat tramite il nostro server MCP gratuito. Poi chiedi semplicemente: qual è stato il giorno più caldo a Francoforte negli anni 2020?",
+    "mcpUrl": "URL del server MCP",
+    "mcpDocs": "Configura il tuo agente",
     "mapsEyebrow": "Mappe meteo",
     "mapsTitle": "Il meteo sulla mappa.",
     "mapsText": "Temperatura, precipitazioni, vento e altro da migliaia di stazioni meteo a colpo d’occhio. Scorri le ultime ore, qualsiasi giorno o mese, o confronta con il clima di lungo periodo.",
@@ -806,6 +885,11 @@ export default defineComponent({
     "cli": "Línea de comandos",
     "api": "API JSON",
     "datasets": "Conjuntos de datos",
+    "mcpEyebrow": "Agentes de IA",
+    "mcpTitle": "Pregunta a tu IA por el tiempo.",
+    "mcpText": "Conecta Claude, ChatGPT, Copilot y otros agentes de IA a Meteostat mediante nuestro servidor MCP gratuito. Después, solo tienes que preguntar: ¿cuál fue el día más caluroso en Fráncfort en la década de 2020?",
+    "mcpUrl": "URL del servidor MCP",
+    "mcpDocs": "Configurar tu agente",
     "mapsEyebrow": "Mapas meteorológicos",
     "mapsTitle": "El tiempo en el mapa.",
     "mapsText": "Temperatura, precipitación, viento y más de miles de estaciones meteorológicas de un vistazo. Recorre las últimas horas, cualquier día o mes, o compara con el clima a largo plazo.",
@@ -857,6 +941,11 @@ export default defineComponent({
     "cli": "Opdrachtregel",
     "api": "JSON-API",
     "datasets": "Datasets",
+    "mcpEyebrow": "AI-agents",
+    "mcpTitle": "Vraag je AI naar het weer.",
+    "mcpText": "Verbind Claude, ChatGPT, Copilot en andere AI-agents met Meteostat via onze gratis MCP-server. Vraag daarna gewoon: wat was de warmste dag in Frankfurt in de jaren 2020?",
+    "mcpUrl": "URL van de MCP-server",
+    "mcpDocs": "Je agent instellen",
     "mapsEyebrow": "Weerkaarten",
     "mapsTitle": "Het weer op de kaart.",
     "mapsText": "Temperatuur, neerslag, wind en meer van duizenden weerstations in één oogopslag. Blader door de afgelopen uren, elke dag of maand, of vergelijk met het langjarige klimaat.",
@@ -908,6 +997,11 @@ export default defineComponent({
     "cli": "Ligne de commande",
     "api": "API JSON",
     "datasets": "Jeux de données",
+    "mcpEyebrow": "Agents IA",
+    "mcpTitle": "Interrogez votre IA sur la météo.",
+    "mcpText": "Connectez Claude, ChatGPT, Copilot et d’autres agents IA à Meteostat grâce à notre serveur MCP gratuit. Demandez ensuite simplement : quel a été le jour le plus chaud à Francfort dans les années 2020 ?",
+    "mcpUrl": "URL du serveur MCP",
+    "mcpDocs": "Configurer votre agent",
     "mapsEyebrow": "Cartes météo",
     "mapsTitle": "La météo sur la carte.",
     "mapsText": "Température, précipitations, vent et plus encore de milliers de stations météo en un coup d’œil. Parcourez les dernières heures, n’importe quel jour ou mois, ou comparez avec le climat à long terme.",
@@ -959,6 +1053,11 @@ export default defineComponent({
     "cli": "Linha de comandos",
     "api": "API JSON",
     "datasets": "Conjuntos de dados",
+    "mcpEyebrow": "Agentes de IA",
+    "mcpTitle": "Pergunte à sua IA sobre o tempo.",
+    "mcpText": "Ligue o Claude, o ChatGPT, o Copilot e outros agentes de IA ao Meteostat através do nosso servidor MCP gratuito. Depois, basta perguntar: qual foi o dia mais quente em Frankfurt na década de 2020?",
+    "mcpUrl": "URL do servidor MCP",
+    "mcpDocs": "Configurar o seu agente",
     "mapsEyebrow": "Mapas meteorológicos",
     "mapsTitle": "O tempo no mapa.",
     "mapsText": "Temperatura, precipitação, vento e muito mais de milhares de estações meteorológicas num relance. Percorra as últimas horas, qualquer dia ou mês, ou compare com o clima de longo prazo.",
@@ -1010,6 +1109,11 @@ export default defineComponent({
     "cli": "Командная строка",
     "api": "JSON API",
     "datasets": "Наборы данных",
+    "mcpEyebrow": "ИИ-агенты",
+    "mcpTitle": "Спросите свой ИИ о погоде.",
+    "mcpText": "Подключите Claude, ChatGPT, Copilot и других ИИ-агентов к Meteostat через наш бесплатный MCP-сервер. Затем просто спросите: какой день был самым жарким во Франкфурте в 2020-х годах?",
+    "mcpUrl": "URL MCP-сервера",
+    "mcpDocs": "Настроить агента",
     "mapsEyebrow": "Карты погоды",
     "mapsTitle": "Погода на карте.",
     "mapsText": "Температура, осадки, ветер и многое другое с тысяч метеостанций — с одного взгляда. Листайте последние часы, любой день или месяц или сравнивайте с многолетним климатом.",

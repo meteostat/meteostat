@@ -146,8 +146,23 @@ describe('docs model (Docusaurus parity)', () => {
       'CLI',
       'Datasets',
       'API',
+      'MCP',
       'Cookbook'
     ]);
+  });
+
+  it('shows the latest version of Meteostat Python, the CLI and the API (MCP server)', () => {
+    const versions = Object.fromEntries(content.docsManifest.sections.map((s) => [s.label, s.version]));
+    for (const [label, pkg] of [
+      ['Python', 'python'],
+      ['CLI', 'cli'],
+      ['MCP', 'api']
+    ]) {
+      const pyproject = fs.readFileSync(path.join(ROOT, '..', pkg, 'pyproject.toml'), 'utf8');
+      expect(versions[label]).toMatch(/^\d+\.\d+\.\d+/);
+      expect(pyproject).toContain(`version = "${versions[label]}"`);
+    }
+    expect(versions.Datasets).toBeUndefined();
   });
 
   it('builds breadcrumbs and pagination', () => {

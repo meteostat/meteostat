@@ -10,6 +10,10 @@
 
 /** Docs pages that were removed (path without /docs prefix) → their replacement */
 export const DOCS_REDIRECTS: Record<string, string> = {
+  // The MCP section replaced the AI overview, the RapidAPI MCP page and the CLI skill
+  '/ai': '/mcp',
+  '/api/mcp': '/mcp',
+  '/cli/skill': '/mcp',
   // Meteostat Python 2.3 replaced the ms.stations.* methods with top-level functions
   '/python/api/meteostat.stations.meta': '/python/api/meteostat.station-function',
   '/python/api/meteostat.stations.nearby': '/python/api/meteostat.nearby',

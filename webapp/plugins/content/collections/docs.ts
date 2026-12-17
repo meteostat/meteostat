@@ -209,15 +209,25 @@ export async function loadDocs(root: string, projectRoot: string): Promise<DocsC
     });
   }
 
+  /** Version of a monorepo package. release-please updates it when a release is merged. */
+  function packageVersion(name: string): string | undefined {
+    const file = path.resolve(projectRoot, '..', name, 'pyproject.toml');
+    const version = fs.existsSync(file) && fs.readFileSync(file, 'utf8').match(/^version\s*=\s*"([^"]+)"/m)?.[1];
+    if (version) return version;
+    errors.push(`sidebars.ts: no version found for package ${name}`);
+    return undefined;
+  }
+
   const config = await loadSidebars(root);
   const sections: Section[] = Object.entries(config).map(([id, sidebar]) => {
     const items = resolveItems(sidebar.items);
     const first = flatten(items)[0];
+    const version = sidebar.package && packageVersion(sidebar.package);
     return {
       id,
       label: sidebar.label,
       route: first?.route ?? DOCS_BASE,
-      ...(sidebar.version ? { version: sidebar.version } : {}),
+      ...(version ? { version } : {}),
       items
     };
   });

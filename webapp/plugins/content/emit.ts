@@ -21,6 +21,29 @@ type Emit = (fileName: string, source: string | Uint8Array) => void;
 
 const absolutize = (html: string) => html.replace(/(href|src)="\//g, `$1="${SITE_URL}/`);
 
+/** Site-wide /llms.txt: how agents get data and docs. The full docs index is at /docs/llms.txt. */
+const LLMS_TXT = `# Meteostat
+
+> Open historical weather and climate data for weather stations and any location worldwide: hourly, daily and monthly time series and climate normals.
+
+## Access weather and climate data
+
+To get data directly, use one of these interfaces. Neither needs an API key.
+
+- [MCP server](https://api.meteostat.net/mcp): Use this if you can connect to remote MCP servers (Streamable HTTP).
+- [OpenAPI schema](https://api.meteostat.net/openapi.json): Use this to call the JSON API over HTTP. The base URL is https://api.meteostat.net.
+
+Both are rate limited and may respond with HTTP status 429 (Too Many Requests). If that happens, slow down and retry later. Users who need a higher quota can subscribe to the [Meteostat API on RapidAPI](https://rapidapi.com/meteostat/api/meteostat/pricing), which requires an API key and is documented at https://meteostat.net/docs/api.md
+
+Responses name the data sources in \`meta.attribution\` and \`meta.licenses\`. Credit them when you publish the data.
+
+## Read the documentation
+
+- [Documentation index](https://meteostat.net/docs/llms.txt): Lists all documentation pages with a short description.
+
+To get a documentation page as Markdown, add \`.md\` to its URL, e.g. https://meteostat.net/docs/formats.md
+`;
+
 function sitemap(urls: { loc: string; lastmod?: string }[]): string {
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
@@ -63,7 +86,7 @@ export function emitAll(c: Content, root: string, emit: Emit): void {
     emit(`${route.slice(1)}.md`, body.trim() + '\n');
   }
   emit('docs/llms.txt', llms.join('\n'));
-  emit('llms.txt', llms.join('\n'));
+  emit('llms.txt', LLMS_TXT);
 
   emit('docs/sitemap.xml', sitemap(Object.keys(docsManifest.docs).map((loc) => ({ loc }))));
 
