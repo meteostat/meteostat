@@ -10,6 +10,8 @@ The code is licensed under the MIT license.
 
 from datetime import datetime
 from ftplib import FTP
+from io import BytesIO
+from zipfile import ZipFile
 
 import pandas as pd
 import pytest
@@ -108,6 +110,33 @@ class TestDwdHourly:
         assert df.loc[datetime(2026, 11, 24, 11), P.SGHI] == 380.6  # 137 J/cm²
         assert df.loc[datetime(2026, 11, 24, 6), P.SGHI] == 0
 
+    def test_solar_half_hours_are_rounded_up(self, monkeypatch):
+        """Each hour keeps its value if the solar time hours end at :30"""
+        rows = [f"1420;20260210{h:02}:30;3;0;{h};{h * 10};0;0;0" for h in range(9, 14)]
+        header = "STATIONS_ID;MESS_DATUM;QN_592;ATMO_LBERG;FD_LBERG;FG_LBERG;SD_LBERG;ZENIT;MESS_DATUM_WOZ"
+        buffer = BytesIO()
+        with ZipFile(buffer, "w") as zipped:
+            zipped.writestr("produkt_st_stunde.txt", "\n".join([header, *rows]))
+
+        class SolarFTP(FakeFTP):
+            def cwd(self, path):
+                pass
+
+            def nlst(self):
+                return ["stundenwerte_ST_01420_row.zip"]
+
+            def retrbinary(self, command, callback):
+                callback(buffer.getvalue())
+
+        monkeypatch.setattr(hourly, "get_ftp_connection", lambda: SolarFTP(DWD_FTP))
+        station = ms.Station(id="10637", identifiers={"national": "01420"})
+        df = hourly.fetch(
+            request(station, [P.SGHI], datetime(2026, 2, 10), datetime(2026, 2, 11))
+        )
+        assert df is not None
+        assert list(df.index) == [datetime(2026, 2, 10, h) for h in range(10, 15)]
+        assert df[P.SGHI].tolist() == [250, 277.8, 305.6, 333.3, 361.1]
+
 
 class TestDwdDaily:
     """Dresden-Klotzsche (01048, 227 m): tageswerte_KL_01048_akt.zip"""
@@ -183,6 +212,14 @@ class TestDwdDailySolar:
 
         monkeypatch.setattr(daily, "get_solar_df", fail)
         assert P.SGHI not in self.fetch([P.TEMP]).columns
+
+    def test_solar_failure_keeps_other_data(self, dwd_ftp, monkeypatch):
+        def fail(station):
+            raise TimeoutError("timed out")
+
+        monkeypatch.setattr(daily, "get_solar_df", fail)
+        df = self.fetch([P.TEMP, P.SGHI])
+        assert df.loc[datetime(2026, 1, 4), P.TEMP] == -0.7
 
 
 class TestDwdMonthly:

@@ -67,8 +67,13 @@ def fetch(req: ProviderRequest) -> Optional[pd.DataFrame]:
     Fetch hourly weather data from Meteostat's central data
     repository and aggregate to daily granularity
     """
+    # Skip parameters which can't be aggregated
+    parameters = [p for p in req.parameters if p in PARAMETER_AGGS]
+    if not parameters:
+        return None
+
     # Get all source columns
-    source_cols = list(dict.fromkeys([PARAMETER_AGGS[p][0] for p in req.parameters]))
+    source_cols = list(dict.fromkeys([PARAMETER_AGGS[p][0] for p in parameters]))
 
     # Get hourly DataFrame
     ts_hourly = hourly(
@@ -89,7 +94,7 @@ def fetch(req: ProviderRequest) -> Optional[pd.DataFrame]:
 
     # Create daily aggregations
     df = pd.DataFrame()
-    for parameter in req.parameters:
+    for parameter in parameters:
         [hourly_param_name, agg_func] = PARAMETER_AGGS[parameter]
         df[parameter] = (
             df_hourly[hourly_param_name]

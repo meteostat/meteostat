@@ -15,6 +15,7 @@ from zipfile import ZipFile
 import pandas as pd
 
 from meteostat.api.config import config
+from meteostat.core.logger import logger
 from meteostat.enumerations import TTL, Parameter
 from meteostat.typing import ProviderRequest
 from meteostat.core.cache import cache_service
@@ -195,7 +196,11 @@ def fetch(req: ProviderRequest) -> Optional[pd.DataFrame]:
         df = df.loc[~df.index.duplicated(keep="first")]
 
     if not set(req.parameters).isdisjoint(SOLAR_NAMES.values()):
-        solar = get_solar_df(req.station.identifiers["national"])
-        df = safe_concat([df, solar], axis=1)
+        # The solar data is optional: keep the KL data if it can't be loaded
+        try:
+            solar = get_solar_df(req.station.identifiers["national"])
+            df = safe_concat([df, solar], axis=1)
+        except Exception as error:
+            logger.warning(error, exc_info=True)
 
     return df

@@ -87,7 +87,8 @@ PARAMETERS: List[ParameterDefinition] = [
     },
     {
         # Hourly sums (J/cm²) of the hour in true local solar time that ends
-        # at MESS_DATUM (UTC, with minutes). Rounded to the nearest full hour.
+        # at MESS_DATUM (UTC, with minutes). Rounded to the nearest full hour,
+        # half hours are rounded up.
         "dir": "solar",
         "usecols": [1, 4, 5],
         "names": {"FD_LBERG": Parameter.SDHI, "FG_LBERG": Parameter.SGHI},
@@ -159,9 +160,12 @@ def get_df(parameter_dir: str, mode: str, station_id: str) -> Optional[pd.DataFr
         dtype={"MESS_DATUM": str},
     )
 
-    df["time"] = pd.to_datetime(
+    # Round to the nearest full hour. Not using round(), as it rounds half hours
+    # to the even hour: 11:30 and 12:30 would both become 12:00.
+    time = pd.to_datetime(
         df.pop("MESS_DATUM"), format=parameter.get("time_format", "%Y%m%d%H")
-    ).dt.round("h")
+    )
+    df["time"] = (time + pd.Timedelta(minutes=30)).dt.floor("h")
 
     logger.debug(f"Found {len(df)} rows in {remote_file}")
 
