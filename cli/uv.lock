@@ -788,6 +788,7 @@ version = "0.5.0"
 source = { editable = "." }
 dependencies = [
     { name = "meteostat" },
+    { name = "pytz" },
     { name = "pyyaml" },
     { name = "typer" },
 ]
@@ -823,6 +824,7 @@ requires-dist = [
     { name = "meteostat", specifier = ">=2.1.5,<3" },
     { name = "pyarrow", marker = "extra == 'contrib'", specifier = ">=18.0.0" },
     { name = "pycountry", marker = "extra == 'contrib'", specifier = ">=24.6.1" },
+    { name = "pytz", specifier = ">=2023.3.post1" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "typer", specifier = ">=0.15.0" },
 ]
