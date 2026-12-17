@@ -5,12 +5,12 @@ and common option patterns shared across time-series commands.
 """
 
 import sys
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any, Literal
-from zoneinfo import ZoneInfo
 
 import pandas as pd
+import pytz
 import typer
 
 from meteo.config import CLI_CONFIG_KEYS, load_config
@@ -68,24 +68,45 @@ def parse_date(value: str | None, is_end: bool = False) -> date | datetime | Non
         raise typer.BadParameter(f"Invalid date format: {value}") from None
 
 
-def parse_datetime(
-    value: str | None, is_end: bool = False, tz: str | None = None
-) -> datetime | None:
+def parse_datetime(value: str | None, is_end: bool = False) -> datetime | None:
     """Parse a date string and return a naive datetime object.
 
     Dates without a time component start at 00:00, or end at 23:59:59 if is_end.
-    Times with an offset are converted to naive local time in ``tz`` (default:
-    UTC), which is how Meteostat reads naive datetimes.
+    An offset is dropped, not converted, so that the calendar date stays as typed.
     """
     result = parse_date(value, is_end)
     if result is None:
         return None
     if isinstance(result, datetime):
-        if result.tzinfo is not None:
-            zone = ZoneInfo(tz) if tz else UTC
-            result = result.astimezone(zone).replace(tzinfo=None)
-        return result
+        return result.replace(tzinfo=None)
     return datetime.combine(result, time.max if is_end else time.min)
+
+
+def parse_instant(
+    value: str | None, is_end: bool = False, tz: str | None = None
+) -> datetime | None:
+    """Parse a date string and return the exact point in time it refers to.
+
+    Values without an offset are read as local time in ``tz`` (default: UTC).
+    The result is aware if ``tz`` is set, as naive local time is ambiguous when
+    clocks are set back. Otherwise it is naive UTC, which Meteostat expects when
+    no time zone is given.
+    """
+    # Use pytz like Meteostat does, so that both accept the same time zones
+    try:
+        zone = pytz.timezone(tz) if tz else pytz.utc
+    except pytz.UnknownTimeZoneError:
+        raise typer.BadParameter(f"Unknown time zone: {tz}") from None
+
+    result = parse_date(value, is_end)
+    if isinstance(result, datetime) and result.tzinfo is not None:
+        result = result.astimezone(zone)
+    else:
+        result = parse_datetime(value, is_end)
+        if result is None:
+            return None
+        result = zone.localize(result)
+    return result if tz else result.replace(tzinfo=None)
 
 
 def resolve_station_or_point(
@@ -399,8 +420,8 @@ def fetch_timeseries(
         if granularity == "hourly":
             default_start = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d")
             default_end = datetime.now().strftime("%Y-%m-%d")
-            start_dt = parse_datetime(start or default_start, tz=timezone)
-            end_dt = parse_datetime(end or default_end, is_end=True, tz=timezone)
+            start_dt = parse_instant(start or default_start, tz=timezone)
+            end_dt = parse_instant(end or default_end, is_end=True, tz=timezone)
             if start_dt and end_dt and start_dt > end_dt:
                 raise typer.BadParameter(
                     f"Start date ({start_dt.date()}) must be before end date ({end_dt.date()})."

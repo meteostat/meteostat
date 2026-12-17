@@ -1,7 +1,7 @@
 """Tests for utility functions."""
 
 import re
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from io import StringIO
 from unittest.mock import patch
 
@@ -14,6 +14,7 @@ from meteo.utils import (
     output_df,
     parse_date,
     parse_datetime,
+    parse_instant,
     resolve_station_or_point,
 )
 
@@ -84,13 +85,47 @@ class TestParseDatetime:
     def test_none(self):
         assert parse_datetime(None) is None
 
+    def test_offset_keeps_date(self):
+        """An offset is dropped, so that the calendar date stays as typed."""
+        result = parse_datetime("2024-01-20T23:00:00-05:00", is_end=True)
+        assert result == datetime(2024, 1, 20, 23)
+
+
+class TestParseInstant:
+    """Test parsing of exact points in time."""
+
+    def test_none(self):
+        assert parse_instant(None) is None
+
+    def test_date_without_timezone(self):
+        assert parse_instant("2020-01-15") == datetime(2020, 1, 15)
+
     def test_offset_to_utc(self):
-        result = parse_datetime("2020-01-15T12:00:00+02:00")
+        result = parse_instant("2020-01-15T12:00:00+02:00")
         assert result == datetime(2020, 1, 15, 10)
 
-    def test_offset_to_timezone(self):
-        result = parse_datetime("2020-01-15T12:00:00Z", tz="Europe/Berlin")
-        assert result == datetime(2020, 1, 15, 13)
+    def test_offset_with_timezone(self):
+        result = parse_instant("2020-01-15T12:00:00Z", tz="Europe/Berlin")
+        assert result == datetime(2020, 1, 15, 12, tzinfo=UTC)
+
+    def test_local_time_with_timezone(self):
+        result = parse_instant("2020-07-15", is_end=True, tz="Europe/Berlin")
+        assert result == datetime(2020, 7, 15, 21, 59, 59, 999999, tzinfo=UTC)
+
+    def test_repeated_hour(self):
+        """Both passes of the hour repeated at a DST change stay distinct."""
+        first = parse_instant("2024-10-27T00:30:00Z", tz="Europe/Berlin")
+        second = parse_instant("2024-10-27T01:15:00Z", tz="Europe/Berlin")
+        assert first == datetime(2024, 10, 27, 0, 30, tzinfo=UTC)
+        assert second == datetime(2024, 10, 27, 1, 15, tzinfo=UTC)
+
+    def test_timezone_ignores_case(self):
+        result = parse_instant("2020-01-15T12:00:00Z", tz="europe/berlin")
+        assert result == datetime(2020, 1, 15, 12, tzinfo=UTC)
+
+    def test_unknown_timezone(self):
+        with pytest.raises(typer.BadParameter, match="Unknown time zone: Foo/Bar"):
+            parse_instant("2020-01-15T12:00:00Z", tz="Foo/Bar")
 
 
 class TestResolveStationOrPoint:

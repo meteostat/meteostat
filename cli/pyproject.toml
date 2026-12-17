@@ -24,6 +24,7 @@ classifiers = [
 dependencies = [
     "typer>=0.15.0",
     "meteostat>=2.1.5,<3",
+    "pytz>=2023.3.post1",
     "pyyaml>=6.0",
 ]
 

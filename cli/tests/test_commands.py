@@ -1,7 +1,7 @@
 """Tests for command modules using mocked Meteostat API."""
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from unittest.mock import patch
 
 import pandas as pd
@@ -116,7 +116,7 @@ class TestHourlyCommand:
             assert "temp" in result.output
 
     def test_hourly_start_with_offset(self, invoke):
-        """A start with an offset is compared and passed on as naive time."""
+        """A start with an offset is passed on as the same point in time."""
         df = pd.DataFrame(
             {"temp": [5.0]},
             index=pd.DatetimeIndex(["2020-01-01 04:00"], name="time"),
@@ -137,7 +137,40 @@ class TestHourlyCommand:
                 "hourly", "10637", "-s", "2020-01-01T06:00:00Z", "-t", "Europe/Berlin"
             )
             assert result.exit_code == 0
-            assert mock_hourly.call_args.args[1] == datetime(2020, 1, 1, 7)
+            assert mock_hourly.call_args.args[1] == datetime(2020, 1, 1, 6, tzinfo=UTC)
+
+    def test_hourly_repeated_hour(self, invoke):
+        """A range within the hour repeated at a DST change is accepted."""
+        df = pd.DataFrame(
+            {"temp": [5.0]},
+            index=pd.DatetimeIndex(["2024-10-27 01:00"], name="time"),
+        )
+
+        with (
+            patch("meteostat.hourly", return_value=MockTimeSeries(df)) as mock_hourly,
+            patch("meteostat.config"),
+        ):
+            result = invoke(
+                "hourly",
+                "10637",
+                "-s",
+                "2024-10-27T00:30:00Z",
+                "-e",
+                "2024-10-27T01:15:00Z",
+                "-t",
+                "Europe/Berlin",
+            )
+            assert result.exit_code == 0
+            assert mock_hourly.call_args.args[1:3] == (
+                datetime(2024, 10, 27, 0, 30, tzinfo=UTC),
+                datetime(2024, 10, 27, 1, 15, tzinfo=UTC),
+            )
+
+    def test_hourly_unknown_timezone(self, invoke):
+        """An unknown time zone is a usage error."""
+        with patch("meteostat.config"):
+            result = invoke("hourly", "10637", "-s", "2020-01-01", "-t", "Foo/Bar")
+        assert result.exit_code == 2
 
 
 class TestDailyCommand:
@@ -159,6 +192,31 @@ class TestDailyCommand:
             result = invoke("daily", "10637", "-s", "2020-01-01", "-e", "2020-01-02")
             assert result.exit_code == 0
             assert "tavg" in result.output
+
+    def test_daily_offset_keeps_dates(self, invoke):
+        """Dates with an offset stay as typed instead of shifting to UTC."""
+        df = pd.DataFrame(
+            {"tavg": [10.5]},
+            index=pd.DatetimeIndex(["2024-01-01"], name="time"),
+        )
+
+        with (
+            patch("meteostat.daily", return_value=MockTimeSeries(df)) as mock_daily,
+            patch("meteostat.config"),
+        ):
+            result = invoke(
+                "daily",
+                "10637",
+                "-s",
+                "2024-01-01T00:00:00-05:00",
+                "-e",
+                "2024-01-31T23:00:00-05:00",
+            )
+            assert result.exit_code == 0
+            assert mock_daily.call_args.args[1:3] == (
+                datetime(2024, 1, 1),
+                datetime(2024, 1, 31, 23),
+            )
 
 
 class TestMonthlyCommand:
@@ -183,6 +241,31 @@ class TestMonthlyCommand:
             result = invoke("monthly", "10637", "-s", "2020-01", "-e", "2020-02")
             assert result.exit_code == 0
             assert "tavg" in result.output
+
+    def test_monthly_offset_keeps_dates(self, invoke):
+        """Dates with an offset stay as typed instead of shifting to UTC."""
+        df = pd.DataFrame(
+            {"tavg": [10.5]},
+            index=pd.DatetimeIndex(["2024-01-01"], name="time"),
+        )
+
+        with (
+            patch("meteostat.monthly", return_value=MockTimeSeries(df)) as mock_monthly,
+            patch("meteostat.config"),
+        ):
+            result = invoke(
+                "monthly",
+                "10637",
+                "-s",
+                "2024-01-01T00:00:00-05:00",
+                "-e",
+                "2024-01-31T23:00:00-05:00",
+            )
+            assert result.exit_code == 0
+            assert mock_monthly.call_args.args[1:3] == (
+                datetime(2024, 1, 1),
+                datetime(2024, 1, 31, 23),
+            )
 
 
 class TestNormalsCommand:
