@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.2](https://github.com/meteostat/meteostat/compare/api-v0.2.1...api-v0.2.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **api:** reject conflicting station search parameters ([#380](https://github.com/meteostat/meteostat/issues/380)) ([124439f](https://github.com/meteostat/meteostat/commit/124439f33844ad6e72f28032bfa52da01705d761)), closes [#378](https://github.com/meteostat/meteostat/issues/378)
+
+
+### Performance Improvements
+
+* **api:** return freed memory to the system ([#382](https://github.com/meteostat/meteostat/issues/382)) ([db6a3e3](https://github.com/meteostat/meteostat/commit/db6a3e35507c422a2523bae70ffded44682e1606))
+
 ## [0.2.1](https://github.com/meteostat/meteostat/compare/api-v0.2.0...api-v0.2.1) (2026-12-15)
 
 
