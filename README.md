@@ -43,16 +43,36 @@ Meteostat consists of these open source components. The Python package, JSON API
   <a href="python"><img src=".github/assets/components/python.svg" alt="Python Package" width="33%" align="top"></a><a href="https://rapidapi.com/meteostat/api/meteostat"><img src=".github/assets/components/api.svg" alt="JSON API" width="33%" align="top"></a><a href="cli"><img src=".github/assets/components/cli.svg" alt="CLI" width="33%" align="top"></a><a href="webapp"><img src=".github/assets/components/webapp.svg" alt="Webapp" width="33%" align="top"></a><a href="webapp/docs"><img src=".github/assets/components/docs.svg" alt="Documentation" width="33%" align="top"></a><a href="https://github.com/meteostat/weather-stations"><img src=".github/assets/components/weather-stations.svg" alt="Weather Stations" width="33%" align="top"></a>
 </p>
 
-## 🌟 Featured In
+## 🎓 Used in Research
 
-Meteostat has been featured and used by various media outlets and organizations, including:
+Meteostat data appears in peer-reviewed studies by researchers at:
 
-- [Towards Data Science](https://towardsdatascience.com/get-temperature-data-by-location-with-python-52ed872dd621/)
-- [ZEIT ONLINE](https://www.zeit.de/digital/internet/2022-03/desinformation-russland-ukraine-fotos-fake-news-falschinformation-echtheit)
-- [Deutsche Presse-Agentur (dpa)](https://dpa-factchecking.com/germany/230103-99-92282/)
-- [heise online](https://www.heise.de/news/Open-Source-Projekt-zu-Klimadaten-Meteostat-Python-Library-1-0-erschienen-4985015.html)
+<!-- research:start -->
+<p align="center">
+  <a href="https://doi.org/10.1073/pnas.2507311122">University of Oxford</a> ·
+  <a href="https://doi.org/10.1038/s41598-023-38392-3">Harvard University</a> ·
+  <a href="https://doi.org/10.1038/s41598-023-34940-z">MIT</a> ·
+  <a href="https://doi.org/10.1038/s41598-023-33921-6">ETH Zürich</a> ·
+  <a href="https://doi.org/10.1021/acsestair.6c00140">NASA JPL</a> ·
+  <a href="https://doi.org/10.1038/s41598-023-38392-3">Microsoft Research</a>
+</p>
+<!-- research:end -->
 
-Join the growing community of users and researchers relying on Meteostat for their weather data needs.
+Using Meteostat in your research? Please cite it: see [CITATION.cff](CITATION.cff).
+
+## 💖 Sponsors
+
+Meteostat is free and open thanks to its sponsors on [GitHub Sponsors](https://github.com/sponsors/meteostat) and [Patreon](https://www.patreon.com/meteostat).
+
+<!-- sponsors:start -->
+<p align="center"><strong>Gold</strong></p>
+<p align="center">
+  <a href="https://www.wozalabs.com"><strong>Woza Labs</strong></a>
+</p>
+<p align="center">
+  <a href="https://meteostat.net/sponsor"><strong>Become a sponsor »</strong></a>
+</p>
+<!-- sponsors:end -->
 
 ## 🤝 Contributing
 
