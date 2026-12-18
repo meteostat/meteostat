@@ -76,8 +76,7 @@ import {
   faGithub,
   faLinkedin,
   faLinkedinIn,
-  faFacebookF,
-  faMedium
+  faFacebookF
 } from '@fortawesome/free-brands-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import routes from './router';
@@ -151,7 +150,6 @@ library.add(
   faLinkedin,
   faLinkedinIn,
   faFacebookF,
-  faMedium,
   faArrowRight
 );
 
@@ -163,7 +161,7 @@ declare module 'vue' {
     $chart: any;
     $api: string;
     $locale: string;
-    /** Locale-aware app path: $lp('/donate') → /de/donate */
+    /** Locale-aware app path: $lp('/sponsor') → /de/sponsor */
     $lp: typeof localePath;
     $state: { loading: string[] };
   }

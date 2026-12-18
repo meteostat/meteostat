@@ -1,0 +1,33 @@
+[
+  {
+    "id": "github:wozalabs",
+    "name": "Woza Labs",
+    "url": "https://www.wozalabs.com",
+    "avatar": "https://github.com/wozalabs.png?size=200",
+    "tier": "gold",
+    "platform": "github"
+  },
+  {
+    "id": "github:gutzbenj",
+    "name": "Benjamin Gutzmann",
+    "url": "https://github.com/gutzbenj",
+    "avatar": "https://github.com/gutzbenj.png?size=200",
+    "tier": "backer",
+    "platform": "github"
+  },
+  {
+    "id": "github:joeshull",
+    "name": "Joe Shull",
+    "url": "https://github.com/joeshull",
+    "avatar": "https://github.com/joeshull.png?size=200",
+    "tier": "backer",
+    "platform": "github"
+  },
+  {
+    "id": "patreon:18076117",
+    "name": "Tyler Kontra",
+    "url": "https://www.patreon.com/user?u=18076117",
+    "tier": "backer",
+    "platform": "patreon"
+  }
+]

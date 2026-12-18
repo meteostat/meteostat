@@ -8,7 +8,7 @@ import { localePath } from '~/i18n/path';
 /**
  * Routes. Router base is `/`:
  *
- *  - /:locale/…   the localized app (stations, places, donate, …)
+ *  - /:locale/…   the localized app (stations, places, sponsor, …)
  *  - /docs/…      English-only documentation
  *  - /blog/…      former blog: redirects to the docs (the worker answers with 301s)
  *
@@ -87,14 +87,15 @@ const appRoutes: RouteRecordRaw[] = [
     component: (): Promise<any> => import('~/views/Maps.vue')
   },
   {
-    path: 'donate',
-    name: 'Donate',
-    component: (): Promise<any> => import('~/views/Donate.vue')
+    path: 'sponsor',
+    name: 'Sponsor',
+    component: (): Promise<any> => import('~/views/Sponsor.vue')
   },
   {
-    path: 'patrons',
-    name: 'Patrons',
-    component: (): Promise<any> => import('~/views/Patrons.vue')
+    // Merged into the Sponsor page (the worker answers these with a 301)
+    path: ':page(donate|patrons)',
+    name: 'FormerSponsor',
+    redirect: (to) => ({ name: 'Sponsor', params: { locale: to.params.locale }, query: to.query, hash: to.hash })
   },
   {
     path: 'about',

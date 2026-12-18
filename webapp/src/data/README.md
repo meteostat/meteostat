@@ -7,6 +7,23 @@ Generated data used by the app and the docs. Import it with `~/data/<file>.json`
 | --- | --- | --- |
 | `parameters.json` | Docs: parameters and providers tables, `/docs/parameters.json` | **Sync Metadata** workflow (`.github/workflows/sync-metadata.yml`), from Meteostat Python; opens a pull request |
 | `providers.json` | Docs: providers table, `/docs/providers.json` | **Sync Metadata** workflow, as above |
+| `sponsors.json` | Sponsor page, home page, footer, README sponsors block (merged with `src/sponsors/overrides.json`) | **Webapp Sync Sponsors** workflow (`.github/workflows/webapp-sync-sponsors.yml`), from GitHub Sponsors and Patreon; daily, by webhook or by hand; commits to `main` |
 | `stripes.json` | Home page: warming stripes | `npx tsx scripts/stripes.ts`, once a year after the previous year is complete |
 
 Static files served by URL (images, flags, icons) belong in `public/assets/` instead.
+
+## Sponsor overrides
+
+`src/sponsors/overrides.json` is edited by hand (tiers and logic: `src/sponsors/index.ts`):
+
+- `sponsors`: sponsors paying via PayPal or bank transfer, e.g.
+  `{ "id": "manual:acme", "name": "Acme", "url": "https://acme.example", "logo": "https://…/logo.svg", "tier": "silver", "platform": "bank" }`.
+  Add `"until": "YYYY-MM-DD"` for one-time backers (12 months).
+- `patch`: changes to a platform sponsor by id (`github:<login>`, `patreon:<user id>`), e.g. a company logo and link:
+  `{ "github:acme": { "logo": "https://…/logo.svg", "url": "https://acme.example" } }`.
+  Only add a `logo` with the sponsor's consent: without one, logo spots show the sponsor's name (avatars are not used as logos).
+  It can be a URL or a file in `public/assets/sponsors/`, given as `/assets/sponsors/<file>`.
+  Set `tier` to keep a sponsor from before the current pricing in their tier: `{ "github:acme": { "tier": "gold" } }`.
+- `exclude`: ids of platform sponsors who don't want to be listed.
+
+A push to `main` that changes the file deploys the webapp and refreshes the README block.

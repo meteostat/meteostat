@@ -17,6 +17,10 @@
               {{ t('findStations') }}
             </button>
           </div>
+          <div v-if="goldSponsors.length" class="home-sponsors">
+            <span class="home-sponsors-label">{{ t('sponsoredBy') }}</span>
+            <sponsor-logos :sponsors="goldSponsors" :size="24" />
+          </div>
         </div>
         <div class="home-hero-visual">
           <HeroStripes />
@@ -33,6 +37,7 @@
           <p>{{ t(`$features[${i}].text`) }}</p>
         </div>
       </div>
+      <research-marquee class="home-research" />
     </section>
 
     <!-- Weather maps -->
@@ -107,13 +112,9 @@
         <h2>{{ t('$sections[0].title') }}</h2>
         <p>{{ t('$sections[0].text') }}</p>
         <div class="home-actions">
-          <router-link class="btn btn-light home-btn" :to="$lp('/patrons')">
-            <icon :icon="['fas', 'user-friends']" />
-            {{ t('patrons') }}
-          </router-link>
-          <router-link class="btn btn-light home-btn" :to="$lp('/donate')">
+          <router-link class="btn btn-light home-btn" :to="$lp('/sponsor')">
             <icon :icon="['fas', 'heart']" class="text-danger" />
-            {{ t('donation') }}
+            {{ t('becomeSponsor') }}
           </router-link>
         </div>
       </div>
@@ -149,6 +150,9 @@ import { encodePlacemark } from '~/utils/placemarks';
 import { fetchJson } from '~/utils/api';
 import CopyInput from '~/components/CopyInput.vue';
 import HeroStripes from '~/components/home/HeroStripes.vue';
+import ResearchMarquee from '~/components/ResearchMarquee.vue';
+import SponsorLogos from '~/components/SponsorLogos.vue';
+import { sponsorGroups } from '~/sponsors/data';
 import { MAP_MODES, colorOf, findParameter, textColorOn } from '~/components/maps/parameters';
 import { periodLabel, referencePeriod } from '~/components/maps/normals';
 
@@ -211,7 +215,7 @@ const temperature = findParameter('temp')!;
 export default defineComponent({
   name: 'Home',
 
-  components: { CopyInput, HeroStripes },
+  components: { CopyInput, HeroStripes, ResearchMarquee, SponsorLogos },
 
   setup(): Record<string, any> {
     const { t } = useI18n();
@@ -228,7 +232,8 @@ export default defineComponent({
       mcpUrl: MCP_URL,
       mapModes: MAP_LINKS,
       period: periodLabel(referencePeriod()),
-      previewMarkers
+      previewMarkers,
+      goldSponsors: sponsorGroups.gold
     };
   },
 
@@ -378,6 +383,10 @@ export default defineComponent({
   }
 }
 
+.home-research {
+  margin-top: 2.5rem;
+}
+
 .home-features {
   display: grid;
   gap: 1rem;
@@ -478,6 +487,22 @@ export default defineComponent({
     max-width: 280px;
     height: auto;
     margin-bottom: 1.5rem;
+  }
+}
+
+.home-sponsors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin-top: 2rem;
+
+  &-label {
+    color: var(--ms-subtle);
+    font-size: 0.75rem;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
   }
 }
 
@@ -685,7 +710,7 @@ export default defineComponent({
     "$sections": [
       {
         "title": "Powered by You.",
-        "text": "Meteostat provides open weather and climate data for everyone. Become a patron and support Meteostat on its mission of democratizing meteorological data. Your donation also supports dozens of educational and research projects that rely on Meteostat data."
+        "text": "Meteostat provides open weather and climate data for everyone. Become a sponsor and support Meteostat on its mission of democratizing meteorological data. Your sponsorship also supports dozens of educational and research projects that rely on Meteostat data."
       },
       {
         "title": "Made for Developers.",

@@ -12,5 +12,6 @@
     "lib": ["ES2022"],
     "types": ["@cloudflare/workers-types"]
   },
-  "include": ["./**/*.ts", "../src/seo/meta.ts", "../src/seo/redirects.ts", "../src/i18n/locales.ts"]
+  "include": ["./**/*.ts", "../src/seo/meta.ts", "../src/seo/redirects.ts", "../src/i18n/locales.ts"],
+  "exclude": ["./**/*.test.ts"]
 }

@@ -48,6 +48,6 @@ Meteostat data is distributed under the terms of the CC BY 4.0 license. See [Lic
 <details>
 <summary>Can I support Meteostat?</summary>
 
-We are grateful for all forms of support. Learn more about [contributing](/contribute) and [donating](https://meteostat.net/en/donate).
+We are grateful for all forms of support. Learn more about [contributing](/contribute) and [sponsoring](https://meteostat.net/en/sponsor).
 
 </details>

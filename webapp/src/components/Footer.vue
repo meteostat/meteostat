@@ -12,6 +12,11 @@
             {{ t('documentation') }}
           </router-link>
         </li>
+        <li class="d-inline-block ms-3">
+          <router-link :to="$lp('/sponsor')">
+            {{ t('sponsor') }}
+          </router-link>
+        </li>
         <li class="d-block mt-3 my-md-0 ms-md-4">
           <router-link
             :to="$lp('/support')"
@@ -26,11 +31,6 @@
         </li>
         <li class="w-100 d-md-none" />
         <li class="d-inline-block mt-3 mt-md-0 ms-md-auto fs-4">
-          <a href="https://medium.com/meteostat" v-tooltip="t('blog')">
-            <icon :icon="['fab', 'medium']" />
-          </a>
-        </li>
-        <li class="d-inline-block mt-3 mt-md-0 ms-3 fs-4">
           <a href="https://github.com/meteostat" v-tooltip="'GitHub'">
             <icon :icon="['fab', 'github']" />
           </a>
@@ -46,6 +46,11 @@
           </a>
         </li>
       </ul>
+      <!-- Gold sponsors, up to 3 at a time (picked on the client, so pre-rendered pages hydrate cleanly) -->
+      <div v-if="footerSponsors.length" class="footer-sponsors mb-3">
+        <span>{{ t('sponsoredBy') }}:</span>
+        <sponsor-logos :sponsors="footerSponsors" :size="16" />
+      </div>
       <div class="mb-3">
         <span class="me-2"> {{ t('language') }}: </span>
         <div class="dropdown d-inline">
@@ -111,9 +116,17 @@ import { useI18n } from 'vue-i18n';
 import { SUPPORTED_LANGUAGES } from '~/i18n/locales';
 import { alternateLinks } from '~/seo/meta';
 import { onConsentApplies, showConsentSettings } from '~/utils/consent';
+import SponsorLogos from '~/components/SponsorLogos.vue';
+import { sponsorGroups } from '~/sponsors/data';
+import type { Sponsor } from '~/sponsors';
+
+/** Gold sponsors shown in the footer at a time */
+const FOOTER_SPONSORS = 3;
 
 export default defineComponent({
   name: 'Footer',
+
+  components: { SponsorLogos },
 
   setup(): Record<string, any> {
     const router = useRouter();
@@ -125,7 +138,7 @@ export default defineComponent({
     const lang = languages.filter((l) => l.locale === locale.value)[0];
 
     // Translateable routes
-    const translateableRoutes = ['Home', 'Station', 'Place', 'Maps', 'Patrons', 'Donate', 'About', 'Support'];
+    const translateableRoutes = ['Home', 'Station', 'Place', 'Maps', 'Sponsor', 'About', 'Support'];
 
     // Current router path
     let path: Ref<string | null> = ref(null);
@@ -153,7 +166,17 @@ export default defineComponent({
     const consentApplies = ref(false);
     onMounted(() => onConsentApplies(() => (consentApplies.value = true)));
 
-    return { t, lang, languages, i18nLink, consentApplies, showConsentSettings };
+    // Rotating Gold sponsors
+    const footerSponsors: Ref<Sponsor[]> = ref([]);
+    onMounted(() => {
+      footerSponsors.value = [...sponsorGroups.gold]
+        .map((sponsor) => ({ sponsor, order: Math.random() }))
+        .sort((a, b) => a.order - b.order)
+        .slice(0, FOOTER_SPONSORS)
+        .map(({ sponsor }) => sponsor);
+    });
+
+    return { t, lang, languages, i18nLink, consentApplies, showConsentSettings, footerSponsors };
   }
 });
 </script>
@@ -190,6 +213,13 @@ footer .footer-link {
 footer ul {
   list-style: none;
   padding-left: 0;
+}
+
+footer .footer-sponsors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
 }
 
 footer ul a > i {

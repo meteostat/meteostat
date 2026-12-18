@@ -109,8 +109,8 @@ const LEGACY_PREFIXES: [string, string][] = [
 
 /** Former docs pages that are now app pages (dev.meteostat.net path → app path without locale) */
 export const APP_PAGES: Record<string, string> = {
-  // Duplicated the app's donate page
-  '/donate': '/donate'
+  // Duplicated the app's donate page (now the Sponsor page)
+  '/donate': '/sponsor'
 };
 
 /** Files that moved under /docs */

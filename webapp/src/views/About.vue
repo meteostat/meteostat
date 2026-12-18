@@ -72,18 +72,103 @@
           {{ t('$features[5].text') }}
         </p>
         <div class="d-grid gap-2 d-md-flex justify-content-md-start">
-          <router-link :to="$lp('/donate')" class="btn btn-outline-light btn-lg px-4">
+          <router-link :to="$lp('/sponsor')" class="btn btn-outline-light btn-lg px-4">
             <icon :icon="['fas', 'heart']" class="me-1" />
-            {{ t('donation') }}
+            {{ t('becomeSponsor') }}
           </router-link>
-          <router-link tag="button" class="btn btn-outline-light border-0 btn-lg px-4 me-md-2" :to="$lp('/patrons')">
+          <a class="btn btn-outline-light border-0 btn-lg px-4 me-md-2" href="#contributors">
             <icon :icon="['fas', 'user-friends']" class="me-1" />
-            {{ t('patrons') }}
-          </router-link>
+            {{ t('contributors') }}
+          </a>
         </div>
       </div>
     </div>
   </div>
+
+  <section id="christian">
+    <div class="container col-xxl-8 px-4">
+      <div class="row align-items-center g-5 py-5">
+        <div class="col-10 col-sm-8 col-lg-6 align-items-center">
+          <img
+            src="/assets/images/cla.jpg"
+            class="d-block mx-lg-auto img-fluid rounded shadow"
+            alt="Christian Lamprecht"
+            width="400"
+            height="400"
+            loading="lazy"
+          />
+        </div>
+        <div class="col-lg-6">
+          <h2 class="display-5 fw-bold lh-1 mb-4">
+            {{ t('meetChristian') }}
+          </h2>
+          <figure>
+            <blockquote class="blockquote fst-italic">"{{ t('$quote') }}"</blockquote>
+            <figcaption class="blockquote-footer text-end mt-3">Christian Lamprecht, {{ t('$cTitle') }}</figcaption>
+          </figure>
+          <div class="d-flex mt-3">
+            <a
+              class="btn btn-primary btn-sm me-1"
+              href="https://www.linkedin.com/in/clampr/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <icon :icon="['fab', 'linkedin']" class="me-sm-1" />
+              <span class="d-none d-sm-inline"> LinkedIn </span>
+            </a>
+            <a class="btn btn-dark btn-sm me-2" href="https://github.com/clampr" target="_blank" rel="noreferrer">
+              <icon :icon="['fab', 'github']" class="me-sm-1" />
+              <span class="d-none d-sm-inline"> GitHub </span>
+            </a>
+            <router-link class="btn btn-danger btn-sm" :to="$lp('/sponsor')">
+              <icon :icon="['fas', 'heart']" class="me-1" />
+              {{ t('sponsor') }}
+            </router-link>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Contributors -->
+  <section id="contributors" class="bg-light py-5">
+    <div class="container">
+      <div class="text-center mb-5">
+        <h2 class="display-6 fw-bold">
+          {{ t('contributors') }}
+        </h2>
+        <p class="lead text-muted col-lg-8 mx-auto mb-0">
+          {{ t('$contributorsText') }}
+        </p>
+      </div>
+      <div class="row row-cols-2 row-cols-sm-3 row-cols-md-5 g-4 justify-content-center">
+        <div v-for="login in contributors" :key="login" class="col">
+          <a
+            :href="`https://github.com/${login}`"
+            class="contributor d-block text-center text-decoration-none"
+            target="_blank"
+            rel="noreferrer nofollow"
+          >
+            <img
+              :src="`https://github.com/${login}.png?size=192`"
+              :alt="login"
+              class="contributor-avatar rounded-circle mb-3"
+              width="96"
+              height="96"
+              loading="lazy"
+            />
+            <span class="d-block fw-semibold text-dark text-truncate">@{{ login }}</span>
+          </a>
+        </div>
+      </div>
+      <div class="text-center mt-5">
+        <a class="btn btn-dark btn-lg" href="https://github.com/meteostat" target="_blank" rel="noreferrer">
+          <icon :icon="['fab', 'github']" class="me-2" />
+          {{ t('contributeOnGithub') }}
+        </a>
+      </div>
+    </div>
+  </section>
 </template>
 
 <script lang="ts">
@@ -107,7 +192,21 @@ export default defineComponent({
       ]
     });
 
-    return { t };
+    // Top 10 human contributors across all non-fork repos of github.com/meteostat (by commit count, ties alphabetical)
+    const contributors = [
+      'clampr',
+      'mrsjuli',
+      'rfoel',
+      'twilightDD',
+      'Kkoile',
+      'amotl',
+      'ghostrider',
+      'GrahamHallEvergreen',
+      'ida',
+      'Kugeleis'
+    ];
+
+    return { t, contributors };
   }
 });
 </script>
@@ -126,6 +225,25 @@ export default defineComponent({
 
 .bg-love {
   background: linear-gradient(to right, #cc2b5e, #753a88);
+}
+
+.contributor {
+  .contributor-avatar {
+    background: $white;
+    box-shadow:
+      0 0 0 4px $white,
+      $box-shadow-sm;
+    transition:
+      transform 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  &:hover .contributor-avatar {
+    transform: scale(1.06);
+    box-shadow:
+      0 0 0 4px $primary,
+      $box-shadow;
+  }
 }
 </style>
 
@@ -163,7 +281,13 @@ export default defineComponent({
         "title": "Show Your Love or Get Involved",
         "text": "We believe in open weather and climate data, but we need your help to continue our mission. Your contribution helps both Meteostat and the initiatives building on it move forward. Thank you!"
       }
-    ]
+    ],
+    "meetChristian": "Meet Christian.",
+    "$quote": "Running an open source project can be challenging. You are always short on resources of all kinds – especially time and money. It is our passion for weather and climate that keeps us going. Meteostat is only possible thanks to dozens of generous backers and contributors who keep supporting the project. Thank you all!",
+    "$cTitle": "Founder & Maintainer",
+    "contributors": "Contributors",
+    "$contributorsText": "The talented developers who are building Meteostat and its interfaces.",
+    "contributeOnGithub": "Contribute on GitHub"
   },
   "de": {
     "$meta": {
@@ -197,7 +321,13 @@ export default defineComponent({
         "title": "Unterstützen Sie Meteostat",
         "text": "Wir glauben an offene Wetter- und Klimadaten, brauchen aber Ihre Hilfe, um unsere Mission fortzusetzen. Ihr Beitrag hilft Meteostat und allen darauf aufbauenden Initiativen, sich weiterzuentwickeln. Vielen Dank!"
       }
-    ]
+    ],
+    "meetChristian": "Das ist Christian.",
+    "$quote": "Ein Open-Source-Projekt zu betreiben, kann eine Herausforderung sein. Es mangelt immer an Ressourcen aller Art – vor allem an Zeit und Geld. Unsere Leidenschaft für Wetter und Klima hält uns am Laufen. Meteostat ist nur dank Dutzender großzügiger Förderer und Mitwirkender möglich, die das Projekt unterstützen. Vielen Dank an Sie alle!",
+    "$cTitle": "Gründer & Geschäftsführer",
+    "contributors": "Mitwirkende",
+    "$contributorsText": "Die engagierten Entwickler, die Meteostat und seine Schnittstellen programmieren und unterhalten.",
+    "contributeOnGithub": "Auf GitHub mitwirken"
   },
   "it": {
     "$meta": {
@@ -231,7 +361,13 @@ export default defineComponent({
         "title": "Sostienici o partecipa",
         "text": "Crediamo nei dati meteo e climatici aperti, ma abbiamo bisogno del tuo aiuto per portare avanti la nostra missione. Il tuo contributo aiuta Meteostat e le iniziative che si basano su di esso a crescere. Grazie!"
       }
-    ]
+    ],
+    "meetChristian": "Incontra Christian.",
+    "$quote": "Gestire un progetto open source può essere impegnativo. Si è sempre a corto di risorse di ogni tipo, soprattutto tempo e denaro. È la nostra passione per il meteo e il clima a farci andare avanti. Meteostat esiste solo grazie a decine di generosi sostenitori e collaboratori che continuano a supportare il progetto. Grazie a tutti!",
+    "$cTitle": "Fondatore e sviluppatore",
+    "contributors": "Contributori",
+    "$contributorsText": "I talentuosi sviluppatori che stanno costruendo Meteostat e le sue interfacce.",
+    "contributeOnGithub": "Contribuisci su GitHub"
   },
   "es": {
     "$meta": {
@@ -265,7 +401,13 @@ export default defineComponent({
         "title": "Apóyanos o participa",
         "text": "Creemos en los datos meteorológicos y climáticos abiertos, pero necesitamos tu ayuda para continuar con nuestra misión. Tu contribución ayuda a Meteostat y a las iniciativas basadas en él a seguir avanzando. ¡Gracias!"
       }
-    ]
+    ],
+    "meetChristian": "Conoce a Christian.",
+    "$quote": "Llevar un proyecto de código abierto puede ser todo un reto. Siempre faltan recursos de todo tipo, sobre todo tiempo y dinero. Lo que nos impulsa es nuestra pasión por el tiempo y el clima. Meteostat solo es posible gracias a decenas de generosos mecenas y colaboradores que siguen apoyando el proyecto. ¡Gracias a todos!",
+    "$cTitle": "Fundador y desarrollador",
+    "contributors": "Colaboradores",
+    "$contributorsText": "Los talentosos desarrolladores que están construyendo Meteostat y sus interfaces.",
+    "contributeOnGithub": "Contribuir en GitHub"
   },
   "nl": {
     "$meta": {
@@ -299,7 +441,13 @@ export default defineComponent({
         "title": "Steun ons of doe mee",
         "text": "Wij geloven in open weer- en klimaatgegevens, maar we hebben jouw hulp nodig om onze missie voort te zetten. Jouw bijdrage helpt Meteostat en de initiatieven die erop voortbouwen vooruit. Bedankt!"
       }
-    ]
+    ],
+    "meetChristian": "Ontmoet Christian.",
+    "$quote": "Een opensourceproject runnen kan een uitdaging zijn. Je komt altijd middelen tekort – vooral tijd en geld. Onze passie voor weer en klimaat houdt ons gaande. Meteostat is alleen mogelijk dankzij tientallen gulle supporters en bijdragers die het project blijven steunen. Bedankt allemaal!",
+    "$cTitle": "Oprichter & ontwikkelaar",
+    "contributors": "Bijdragers",
+    "$contributorsText": "De getalenteerde ontwikkelaars die Meteostat en zijn interfaces bouwen.",
+    "contributeOnGithub": "Bijdragen op GitHub"
   },
   "fr": {
     "$meta": {
@@ -333,7 +481,13 @@ export default defineComponent({
         "title": "Soutenez-nous ou participez",
         "text": "Nous croyons aux données météorologiques et climatiques ouvertes, mais nous avons besoin de votre aide pour poursuivre notre mission. Votre contribution aide Meteostat et les initiatives qui s'appuient sur lui à aller de l'avant. Merci !"
       }
-    ]
+    ],
+    "meetChristian": "Rencontrez Christian.",
+    "$quote": "Gérer un projet open source peut être un défi. On manque toujours de ressources de toutes sortes, surtout de temps et d'argent. C'est notre passion pour la météo et le climat qui nous fait avancer. Meteostat n'existe que grâce à des dizaines de généreux mécènes et contributeurs qui continuent de soutenir le projet. Merci à vous tous !",
+    "$cTitle": "Fondateur et Mainteneur",
+    "contributors": "Contributeurs",
+    "$contributorsText": "Les développeurs talentueux qui construisent Meteostat et ses interfaces.",
+    "contributeOnGithub": "Contribuer sur GitHub"
   },
   "pt": {
     "$meta": {
@@ -367,7 +521,13 @@ export default defineComponent({
         "title": "Apoie-nos ou participe",
         "text": "Acreditamos em dados meteorológicos e climáticos abertos, mas precisamos da sua ajuda para continuar a nossa missão. O seu contributo ajuda o Meteostat e as iniciativas que nele se baseiam a avançar. Obrigado!"
       }
-    ]
+    ],
+    "meetChristian": "Conheça o Christian.",
+    "$quote": "Gerir um projeto de código aberto pode ser um desafio. Faltam sempre recursos de todo o tipo, sobretudo tempo e dinheiro. É a nossa paixão pelo tempo e pelo clima que nos faz continuar. O Meteostat só é possível graças a dezenas de apoiantes e contribuidores generosos que continuam a apoiar o projeto. Obrigado a todos!",
+    "$cTitle": "Fundador e programador",
+    "contributors": "Contribuidores",
+    "$contributorsText": "Os talentosos programadores que estão a construir o Meteostat e as suas interfaces.",
+    "contributeOnGithub": "Contribuir no GitHub"
   },
   "ru": {
     "$meta": {
@@ -401,7 +561,13 @@ export default defineComponent({
         "title": "Поддержите нас или присоединяйтесь",
         "text": "Мы верим в открытые данные о погоде и климате, но нам нужна ваша помощь, чтобы продолжать нашу миссию. Ваш вклад помогает развиваться и Meteostat, и проектам, построенным на его основе. Спасибо!"
       }
-    ]
+    ],
+    "meetChristian": "Познакомьтесь с Кристианом.",
+    "$quote": "Вести проект с открытым исходным кодом непросто. Всегда не хватает ресурсов — особенно времени и денег. Нас движет страсть к погоде и климату. Meteostat существует только благодаря десяткам щедрых спонсоров и участников, которые продолжают поддерживать проект. Спасибо всем вам!",
+    "$cTitle": "Основатель и разработчик",
+    "contributors": "Участники",
+    "$contributorsText": "Талантливые разработчики, которые создают Meteostat и его интерфейсы.",
+    "contributeOnGithub": "Участвовать на GitHub"
   }
 }
 </i18n>

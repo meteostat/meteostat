@@ -11,7 +11,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['plugins/**/*.test.ts', 'src/**/*.test.ts'],
+    include: ['plugins/**/*.test.ts', 'src/**/*.test.ts', 'worker/**/*.test.ts'],
     testTimeout: 30000
   }
 });

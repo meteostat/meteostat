@@ -109,7 +109,7 @@ describe('legacy URLs', () => {
     expect(devSiteRedirect('/cookbook/python/location-input')).toBe('/docs/python/timeseries#location-input');
     expect(devSiteRedirect('/changelog/bulk/rss.xml')).toBe('/docs/changelog/bulk/rss.xml');
     expect(devSiteRedirect('/overview')).toBe('/docs');
-    expect(devSiteRedirect('/donate.html')).toBe('/donate');
+    expect(devSiteRedirect('/donate.html')).toBe('/sponsor');
     expect(devSiteRedirect('/cookbook/python')).toBe('/docs/cookbook');
     expect(devSiteRedirect('/guide/')).toBe('/docs');
   });
