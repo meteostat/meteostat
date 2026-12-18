@@ -97,7 +97,7 @@
         </p>
       </div>
       <div class="row row-cols-2 row-cols-sm-3 row-cols-md-5 g-4 justify-content-center">
-        <div v-for="login in contributors" :key="login" class="col">
+        <div v-for="{ login } in contributors" :key="login" class="col">
           <a
             :href="`https://github.com/${login}`"
             class="contributor d-block text-center text-decoration-none"
@@ -127,6 +127,7 @@
 </template>
 
 <script lang="ts">
+import contributors from '~/data/contributors.json';
 import { defineComponent } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useHead } from '@unhead/vue';
@@ -147,20 +148,7 @@ export default defineComponent({
       ]
     });
 
-    // Top 10 human contributors across all non-fork repos of github.com/meteostat (by commit count, ties alphabetical)
-    const contributors = [
-      'clampr',
-      'mrsjuli',
-      'rfoel',
-      'twilightDD',
-      'Kkoile',
-      'amotl',
-      'ghostrider',
-      'GrahamHallEvergreen',
-      'ida',
-      'Kugeleis'
-    ];
-
+    // People contributing to meteostat/meteostat and meteostat/weather-stations: src/contributors
     return { t, contributors };
   }
 });
