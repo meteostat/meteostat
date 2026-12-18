@@ -11,7 +11,9 @@ on:
 
 concurrency:
   group: webapp-sync-contributors
-  cancel-in-progress: true
+  # Queue instead of cancelling: a run cancelled between its push and the deploy dispatch would leave
+  # the change on main undeployed, as the next run finds nothing to commit
+  cancel-in-progress: false
 
 permissions:
   contents: write
