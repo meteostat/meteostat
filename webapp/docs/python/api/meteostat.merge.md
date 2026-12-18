@@ -18,6 +18,11 @@ Merge multiple time series objects into a single object.
 
 :::
 
+## Overlapping Data
+
+Where time series overlap (same weather station, time and source), values of later time series take precedence. Missing
+values are taken from earlier ones. Hence, please pass newest data last.
+
 ## Parameters
 
 | Parameter | Description                                                          | Data Type                                       | Default Value |

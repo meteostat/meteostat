@@ -172,6 +172,9 @@ df = ts.fetch()
 print(df)
 ```
 
+Where time series overlap (same weather station, time and source), values of later time series take precedence and
+missing values are taken from earlier ones. Pass newest data last.
+
 ## 👀 Learn More {#learn-more}
 
 ::doc-cards

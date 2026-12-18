@@ -35,8 +35,9 @@ def merge(objs: List[TimeSeries]) -> TimeSeries:
     """
     Merge one or multiple Meteostat time series into a common one
 
-    In case of duplicate index, the last row will be prefered.
-    Hence, please pass newest data last.
+    Where time series overlap (same station, time and source), values of
+    later time series take precedence; missing values are taken from earlier
+    ones. Hence, please pass newest data last.
 
     Parameters
     ----------
@@ -89,8 +90,10 @@ def merge(objs: List[TimeSeries]) -> TimeSeries:
         ):
             multi_station = True
 
+    # concat_fragments() prefers the first fragment for identical rows, but
+    # merge() prefers the last time series: pass the fragments in reverse
     df = data_service.concat_fragments(
-        [obj._df for obj in objs if obj._df is not None],
+        [obj._df for obj in reversed(objs) if obj._df is not None],
         list(dict.fromkeys(parameters)),
     )
     df = schema_service.format(df, ts.granularity)
