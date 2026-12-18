@@ -28,30 +28,9 @@
 
 Meteostat collects weather observations from national weather services and thousands of stations around the world, and turns them into clean, consistent and free data: hourly, daily and monthly time series and climate normals, for any weather station or any place on Earth.
 
-## ⚡ Quick Start
-
-**🐍 Python**: daily weather for any place, interpolated from nearby stations
-
-```sh
-pip install meteostat
-```
-
-```python
-from datetime import date
-import meteostat as ms
-
-point = ms.Point(50.1155, 8.6842, 113)  # Frankfurt, Germany
-stations = ms.nearby(point, limit=4)
-ts = ms.daily(stations, date(2018, 1, 1), date(2018, 12, 31))
-df = ms.interpolate(ts, point).fetch()
-```
-
-**⌨️ Command line**: the hottest day of 2024 at Frankfurt Airport
-
-```sh
-uv tool install meteostat-cli
-meteo daily 10637 -s 2024-01-01 -e 2024-12-31 -p tmax --agg max
-```
+<p align="center">
+  <img src=".github/assets/reach.svg" alt="270K+ Python downloads per month, 80K+ website visitors per month, 670+ stars on GitHub, 14K+ API users, 60M+ API and data requests per month" width="100%">
+</p>
 
 ## 🧩 Components
 
@@ -59,12 +38,6 @@ The Python package, JSON API, CLI, webapp and documentation live in this reposit
 
 <p align="center">
   <a href="python"><img src=".github/assets/components/python.svg" alt="Python Package" width="33%" align="top"></a><a href="https://rapidapi.com/meteostat/api/meteostat"><img src=".github/assets/components/api.svg" alt="JSON API" width="33%" align="top"></a><a href="cli"><img src=".github/assets/components/cli.svg" alt="CLI" width="33%" align="top"></a><a href="webapp"><img src=".github/assets/components/webapp.svg" alt="Webapp" width="33%" align="top"></a><a href="webapp/docs"><img src=".github/assets/components/docs.svg" alt="Documentation" width="33%" align="top"></a><a href="https://github.com/meteostat/weather-stations"><img src=".github/assets/components/weather-stations.svg" alt="Weather Stations" width="33%" align="top"></a>
-</p>
-
-## 📈 By the Numbers
-
-<p align="center">
-  <img src=".github/assets/reach.svg" alt="270K+ Python downloads per month, 80K+ website visitors per month, 670+ stars on GitHub, 14K+ API users, 60M+ API and data requests per month" width="100%">
 </p>
 
 ## 🎓 Used in Research
