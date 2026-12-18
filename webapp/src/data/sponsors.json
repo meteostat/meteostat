@@ -3,24 +3,9 @@
     "id": "github:wozalabs",
     "name": "Woza Labs",
     "url": "https://www.wozalabs.com",
-    "avatar": "https://github.com/wozalabs.png?size=200",
-    "tier": "gold",
-    "platform": "github"
-  },
-  {
-    "id": "github:gutzbenj",
-    "name": "Benjamin Gutzmann",
-    "url": "https://github.com/gutzbenj",
-    "avatar": "https://github.com/gutzbenj.png?size=200",
-    "tier": "backer",
-    "platform": "github"
-  },
-  {
-    "id": "github:joeshull",
-    "name": "Joe Shull",
-    "url": "https://github.com/joeshull",
-    "avatar": "https://github.com/joeshull.png?size=200",
-    "tier": "backer",
-    "platform": "github"
+    "avatar": "https://avatars.githubusercontent.com/u/71907277?s=200&v=4",
+    "tier": "silver",
+    "platform": "github",
+    "since": "2026-12-17"
   }
 ]
