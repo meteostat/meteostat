@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.3](https://github.com/meteostat/meteostat/compare/v2.3.2...v2.3.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* **python:** prefer the last time series in merge() again ([#386](https://github.com/meteostat/meteostat/issues/386)) ([c177c95](https://github.com/meteostat/meteostat/commit/c177c95db6cc4d97da2dbdadb062e998a0698db9))
+
 ## [2.3.2](https://github.com/meteostat/meteostat/compare/v2.3.1...v2.3.2) (2026-12-15)
 
 
