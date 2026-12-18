@@ -48,17 +48,17 @@ Meteostat consists of these open source components. The Python package, JSON API
 Meteostat data appears in peer-reviewed studies by researchers at:
 
 <!-- research:start -->
-<p align="center"><b>
-  <a href="https://doi.org/10.1073/pnas.2507311122">University of Oxford</a> &nbsp;·&nbsp;
-  <a href="https://doi.org/10.1038/s41598-023-38392-3">Harvard University</a> &nbsp;·&nbsp;
-  <a href="https://doi.org/10.1038/s41598-023-34940-z">MIT</a> &nbsp;·&nbsp;
-  <a href="https://doi.org/10.1038/s41598-023-33921-6">ETH Zürich</a> &nbsp;·&nbsp;
-  <a href="https://doi.org/10.1021/acsestair.6c00140">NASA JPL</a> &nbsp;·&nbsp;
-  <a href="https://doi.org/10.1038/s41598-023-38392-3">Microsoft Research</a>
-</b></p>
+
+- [University of Oxford](https://doi.org/10.1073/pnas.2507311122)
+- [Harvard University](https://doi.org/10.1038/s41598-023-38392-3)
+- [MIT](https://doi.org/10.1038/s41598-023-34940-z)
+- [ETH Zürich](https://doi.org/10.1038/s41598-023-33921-6)
+- [NASA JPL](https://doi.org/10.1021/acsestair.6c00140)
+- [Microsoft Research](https://doi.org/10.1038/s41598-023-38392-3)
+
 <!-- research:end -->
 
-<p align="center"><sub>Using Meteostat in your research? Please cite it, see <a href="CITATION.cff">CITATION.cff</a> or <i>Cite this repository</i> in the sidebar.</sub></p>
+Using Meteostat in your research? Please cite it: see [CITATION.cff](CITATION.cff) or *Cite this repository* in the sidebar.
 
 ## 💖 Sponsors
 
