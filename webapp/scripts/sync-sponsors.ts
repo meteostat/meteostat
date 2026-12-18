@@ -16,6 +16,7 @@ import {
   BACKER_DAYS,
   TIER_ORDER,
   compareSponsors,
+  isListed,
   mergeSponsors,
   renderReadmeBlock,
   tierForAmount,
@@ -187,9 +188,12 @@ if (!PATREON_TOKEN || !PATREON_CAMPAIGN_ID) {
   console.warn('PATREON_TOKEN or PATREON_CAMPAIGN_ID is not set: keeping the current Patreon sponsors');
 }
 
+const overrides: Overrides = JSON.parse(fs.readFileSync(OVERRIDES, 'utf8'));
 const github = SPONSORS_GH_TOKEN ? await githubSponsors(SPONSORS_GH_TOKEN, now) : keep('github');
-const patreon =
+const patreonAll =
   PATREON_TOKEN && PATREON_CAMPAIGN_ID ? await patreonSponsors(PATREON_TOKEN, PATREON_CAMPAIGN_ID) : keep('patreon');
+// Patrons are opt-in (overrides.json `include`): the others don't go into the public sponsors.json at all
+const patreon = patreonAll.filter((sponsor) => isListed(sponsor, overrides));
 
 // One entry per sponsor: the highest tier wins
 const byId = new Map<string, Sponsor>();
@@ -199,9 +203,10 @@ for (const sponsor of [...github, ...patreon]) {
 }
 const sponsors = [...byId.values()].sort(compareSponsors);
 fs.writeFileSync(DATA, JSON.stringify(sponsors, null, 2) + '\n');
-console.log(`sponsors.json: ${github.length} from GitHub, ${patreon.length} from Patreon`);
+console.log(
+  `sponsors.json: ${github.length} from GitHub, ${patreon.length} of ${patreonAll.length} from Patreon (opted in)`
+);
 
-const overrides: Overrides = JSON.parse(fs.readFileSync(OVERRIDES, 'utf8'));
 let readme = fs.readFileSync(README, 'utf8');
 const blocks = [
   [

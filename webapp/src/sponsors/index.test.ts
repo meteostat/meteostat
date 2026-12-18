@@ -25,7 +25,7 @@ const sponsor = (id: string, tier: Sponsor['tier'], extra: Partial<Sponsor> = {}
   ...extra
 });
 
-const none: Overrides = { sponsors: [], patch: {}, exclude: [] };
+const none: Overrides = { sponsors: [], patch: {}, exclude: [], include: [] };
 
 describe('tierForAmount', () => {
   it('matches the highest tier the amount reaches', () => {
@@ -60,12 +60,24 @@ describe('mergeSponsors', () => {
         { ...sponsor('manual:new', 'backer'), until: '2027-06-01' }
       ],
       patch: { a: { name: 'Acme', logo: 'https://example.com/logo.svg' } },
-      exclude: ['b']
+      exclude: ['b'],
+      include: []
     };
     const merged = mergeSponsors([sponsor('a', 'gold'), sponsor('b', 'silver')], overrides, '2026-12-18');
     expect(merged.map((s) => s.id)).toEqual(['a', 'manual:acme', 'manual:new']);
     expect(merged[0]).toMatchObject({ name: 'Acme', logo: 'https://example.com/logo.svg' });
     expect(merged[2]).not.toHaveProperty('until');
+  });
+
+  it('lists Patreon patrons only when they opted in', () => {
+    const patron = (id: string) => sponsor(id, 'bronze', { platform: 'patreon' });
+    const overrides: Overrides = { ...none, include: ['patreon:1', 'patreon:3'], exclude: ['patreon:3'] };
+    const merged = mergeSponsors(
+      [patron('patreon:1'), patron('patreon:2'), patron('patreon:3')],
+      overrides,
+      '2026-12-18'
+    );
+    expect(merged.map((s) => s.id)).toEqual(['patreon:1']);
   });
 });
 

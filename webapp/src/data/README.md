@@ -26,5 +26,8 @@ Static files served by URL (images, flags, icons) belong in `public/assets/` ins
   It can be a URL or a file in `public/assets/sponsors/`, given as `/assets/sponsors/<file>`.
   Set `tier` to keep a sponsor from before the current pricing in their tier: `{ "github:acme": { "tier": "gold" } }`.
 - `exclude`: ids of platform sponsors who don't want to be listed.
+- `include`: ids of Patreon patrons (`patreon:<user id>`) who agreed to be listed. Patreon has no privacy setting like
+  GitHub Sponsors (where only public sponsorships are listed), so patrons are opt-in: the sync leaves everyone else out
+  of `sponsors.json`, and so off the site and the README.
 
 A push to `main` that changes the file deploys the webapp and refreshes the README block.
