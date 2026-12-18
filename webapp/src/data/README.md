@@ -8,7 +8,7 @@ Generated data used by the app and the docs. Import it with `~/data/<file>.json`
 | `contributors.json` | About page: top 10 contributors | **Webapp Sync Contributors** workflow (`.github/workflows/webapp-sync-contributors.yml`), from the GitHub contributors of `meteostat/meteostat` and `meteostat/weather-stations` (`src/contributors/index.ts`); weekly or by hand; commits to `main` |
 | `parameters.json` | Docs: parameters and providers tables, `/docs/parameters.json` | **Sync Metadata** workflow (`.github/workflows/sync-metadata.yml`), from Meteostat Python; opens a pull request |
 | `providers.json` | Docs: providers table, `/docs/providers.json` | **Sync Metadata** workflow, as above |
-| `sponsors.json` | Sponsor page, home page, footer, README sponsors block (merged with `src/sponsors/overrides.json`) | **Webapp Sync Sponsors** workflow (`.github/workflows/webapp-sync-sponsors.yml`), from GitHub Sponsors and Patreon; daily, by webhook or by hand; commits to `main` |
+| `sponsors.json` | Sponsor page, home page, footer, README sponsors block (merged with `src/sponsors/overrides.json`) | **Webapp Sync Sponsors** workflow (`.github/workflows/webapp-sync-sponsors.yml`), from GitHub Sponsors and Patreon; daily or by hand; commits to `main` |
 | `stripes.json` | Home page: warming stripes | `npx tsx scripts/stripes.ts`, once a year after the previous year is complete |
 
 Static files served by URL (images, flags, icons) belong in `public/assets/` instead.
