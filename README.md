@@ -1,40 +1,43 @@
-<p align="center">
-  <a href="https://meteostat.net">
-    <img src=".github/assets/banner.svg" alt="Meteostat: the weather's record keeper" width="100%">
+<!-- PROJECT SHIELDS -->
+<div align="center">
+  
+  [![Downloads][downloads-shield]][downloads-url]
+  [![Coverage][coverage-shield]][coverage-url]
+  [![Provider Tests][provider-tests-shield]][provider-tests-url]
+  [![Issues][issues-shield]][issues-url]
+  [![MIT License][license-shield]][license-url]
+  [![Stargazers][stars-shield]][stars-url]
+  
+</div>
+
+
+<!-- PROJECT LOGO -->
+<br />
+<div align="center">
+  <a href="https://github.com/meteostat/meteostat">
+    <img src="https://media.meteostat.net/icon.svg" alt="Meteostat Logo" width="80" height="80">
   </a>
-</p>
 
-<p align="center">
-  <a href="https://pypi.org/project/meteostat/"><img src="https://img.shields.io/pypi/v/meteostat?style=flat-square&color=0678be&label=PyPI" alt="PyPI"></a>
-  <a href="https://pypi.org/project/meteostat/"><img src="https://img.shields.io/pypi/dm/meteostat?style=flat-square&color=0678be&label=downloads" alt="Downloads"></a>
-  <a href="https://codecov.io/gh/meteostat/meteostat"><img src="https://img.shields.io/codecov/c/github/meteostat/meteostat?style=flat-square&label=coverage" alt="Coverage"></a>
-  <a href="https://github.com/meteostat/meteostat/actions/workflows/python-provider-tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/meteostat/meteostat/python-provider-tests.yml?style=flat-square&label=provider%20tests" alt="Provider tests"></a>
-  <a href="https://github.com/meteostat/meteostat/stargazers"><img src="https://img.shields.io/github/stars/meteostat/meteostat?style=flat-square&color=0678be" alt="Stars"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/meteostat/meteostat?style=flat-square&color=0678be" alt="MIT License"></a>
-</p>
+  <h3 align="center">Meteostat</h3>
 
-<p align="center">
-  <b>
-    <a href="https://meteostat.net">Website</a> &nbsp;·&nbsp;
-    <a href="https://meteostat.net/docs">Documentation</a> &nbsp;·&nbsp;
-    <a href="python">Python</a> &nbsp;·&nbsp;
-    <a href="cli">CLI</a> &nbsp;·&nbsp;
-    <a href="https://meteostat.net/docs/api">JSON API</a> &nbsp;·&nbsp;
-    <a href="https://meteostat.net/sponsor">Sponsor</a>
-  </b>
-</p>
-
-<br>
-
-Meteostat collects weather observations from national weather services and thousands of stations around the world, and turns them into clean, consistent and free data: hourly, daily and monthly time series and climate normals, for any weather station or any place on Earth.
-
-<p align="center">
-  <img src=".github/assets/reach.svg" alt="270K+ Python downloads per month, 80K+ website visitors per month, 670+ stars on GitHub, 14K+ API users, 60M+ API and data requests per month" width="100%">
-</p>
+  <p align="center">
+    Access and analyze historical weather and climate data.
+    <p>
+      <a href="https://meteostat.net/docs"><strong>Explore the docs »</strong></a>
+    </p>
+    <p>
+      <a href="https://meteostat.net">Visit Website</a>
+      &middot;
+      <a href="https://github.com/meteostat/meteostat/issues">Report Bug</a>
+      &middot;
+      <a href="https://github.com/orgs/meteostat/discussions">Request Feature</a>
+    </p>
+  </p>
+</div>
 
 ## 🧩 Components
 
-The Python package, JSON API, CLI, webapp and documentation live in this repository; the weather stations directory has its own.
+Meteostat consists of these open source components. The Python package, JSON API, CLI, webapp and documentation live in this repository; the others have their own repositories.
 
 <p align="center">
   <a href="python"><img src=".github/assets/components/python.svg" alt="Python Package" width="33%" align="top"></a><a href="https://rapidapi.com/meteostat/api/meteostat"><img src=".github/assets/components/api.svg" alt="JSON API" width="33%" align="top"></a><a href="cli"><img src=".github/assets/components/cli.svg" alt="CLI" width="33%" align="top"></a><a href="webapp"><img src=".github/assets/components/webapp.svg" alt="Webapp" width="33%" align="top"></a><a href="webapp/docs"><img src=".github/assets/components/docs.svg" alt="Documentation" width="33%" align="top"></a><a href="https://github.com/meteostat/weather-stations"><img src=".github/assets/components/weather-stations.svg" alt="Weather Stations" width="33%" align="top"></a>
@@ -83,10 +86,19 @@ Contributions are welcome, from bug reports to new weather data providers. Pleas
 
 ## 📄 License
 
-The code is licensed under the [MIT License](LICENSE). Data provided by Meteostat is generally licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0); see the [documentation](https://meteostat.net/docs/license) for details.
+Meteostat is licensed under the [**MIT License**](LICENSE). Data provided by Meteostat is generally licensed under the [**Creative Commons Attribution 4.0 International (CC BY 4.0)**](https://creativecommons.org/licenses/by/4.0) license. Please refer to the [documentation](https://meteostat.net/docs/license) for more information.
 
-<br>
 
-<p align="center">
-  <a href="https://meteostat.net"><img src="https://media.meteostat.net/icon.svg" alt="Meteostat" width="40" height="40"></a>
-</p>
+<!-- MARKDOWN LINKS & IMAGES -->
+[downloads-shield]: https://img.shields.io/pypi/dm/meteostat
+[downloads-url]: https://pypi.org/project/meteostat/
+[coverage-shield]: https://codecov.io/gh/meteostat/meteostat/branch/main/graph/badge.svg
+[coverage-url]: https://codecov.io/gh/meteostat/meteostat
+[provider-tests-shield]: https://github.com/meteostat/meteostat/actions/workflows/python-provider-tests.yml/badge.svg
+[provider-tests-url]: https://github.com/meteostat/meteostat/actions/workflows/python-provider-tests.yml
+[issues-shield]: https://img.shields.io/github/issues/meteostat/meteostat.svg
+[issues-url]: https://github.com/meteostat/meteostat/issues
+[license-shield]: https://img.shields.io/github/license/meteostat/meteostat.svg
+[license-url]: https://github.com/meteostat/meteostat?tab=readme-ov-file#-license
+[stars-shield]: https://img.shields.io/github/stars/meteostat/meteostat.svg
+[stars-url]: https://github.com/meteostat/meteostat/stargazers
