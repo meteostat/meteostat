@@ -32,8 +32,9 @@ import {
 } from '../src/seo/meta';
 import metaLabels from '../src/components/panels/Meta.i18n.json';
 import { devSiteRedirect, blogRedirect, docsRedirect } from '../src/seo/redirects';
+import { HOOKS_PATH, handleSponsorHook, type HookEnv } from './hooks';
 
-interface Env {
+interface Env extends HookEnv {
   ASSETS: Fetcher;
   /** Meteostat API base URL (wrangler.jsonc vars; overridable for testing) */
   API_BASE?: string;
@@ -45,7 +46,9 @@ const API_TIMEOUT_MS = 4000;
 const API_CACHE_TTL = 60 * 60 * 24; // 1 day at the edge
 
 /** Pages that exist in every language (mirrors translateableRoutes in Footer.vue) */
-const TRANSLATED_STATIC_PAGES = new Set(['/donate', '/patrons', '/about', '/support']);
+const TRANSLATED_STATIC_PAGES = new Set(['/sponsor', '/about', '/support']);
+/** Former pages merged into /sponsor (old path → new path, both without locale) */
+const MOVED_PAGES: Record<string, string> = { '/donate': '/sponsor', '/patrons': '/sponsor' };
 /** Imprint and privacy policy, now docs pages (old app path → docs path) */
 const LEGAL_PAGES: Record<string, string> = { '/legal': '/docs/imprint', '/privacy': '/docs/privacy' };
 
@@ -258,6 +261,7 @@ async function resolvePage(locale: string, path: string, url: URL): Promise<Resp
     return { ...defaultPage(locale, path, true), title: mapsTitle(locale), description: mapsDescription(locale) };
   }
   if (LEGAL_PAGES[path]) return redirect(new URL(LEGAL_PAGES[path], url), 301);
+  if (MOVED_PAGES[path]) return redirect(new URL(`/${locale}${MOVED_PAGES[path]}${url.search}`, url), 301);
 
   const segments = path.slice(1).split('/').map(decodeURIComponent);
   const [section, a, b] = segments;
@@ -407,6 +411,10 @@ export default {
   async fetch(request, env): Promise<Response> {
     API = env.API_BASE || DEFAULT_API;
     const url = new URL(request.url);
+
+    // Sponsor webhooks (GitHub Sponsors, Patreon) → sync workflow
+    const hook = url.pathname.match(HOOKS_PATH);
+    if (hook) return handleSponsorHook(request, env, hook[1]);
 
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return env.ASSETS.fetch(request);

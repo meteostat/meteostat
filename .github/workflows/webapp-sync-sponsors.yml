@@ -1,0 +1,69 @@
+name: Webapp Sync Sponsors
+
+# Regenerates webapp/src/data/sponsors.json from GitHub Sponsors and Patreon, and the sponsors
+# and research blocks in README.md. Commits to main when something changed and deploys the
+# webapp (commits made with GITHUB_TOKEN don't trigger the Webapp Deploy workflow by themselves).
+#
+# Triggers: daily, by hand, when the overrides or src/sponsors/index.ts change, and by the
+# webapp worker's sponsor webhooks (POST /hooks/sponsors/{github,patreon} → repository_dispatch
+# "sponsors").
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+  repository_dispatch:
+    types: [sponsors]
+  push:
+    branches:
+      - main
+    paths:
+      - "webapp/src/sponsors/overrides.json"
+      - "webapp/src/sponsors/index.ts"
+
+concurrency:
+  group: webapp-sync-sponsors
+  # Queue instead of cancelling: a run cancelled between its push and the deploy dispatch would leave
+  # the change on main undeployed, as the next run finds nothing to commit
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+defaults:
+  run:
+    working-directory: webapp
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: webapp/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Sync sponsors
+        run: npx tsx scripts/sync-sponsors.ts
+        env:
+          SPONSORS_GH_TOKEN: ${{ secrets.SPONSORS_GH_TOKEN }}
+          PATREON_TOKEN: ${{ secrets.PATREON_TOKEN }}
+          PATREON_CAMPAIGN_ID: ${{ vars.PATREON_CAMPAIGN_ID }}
+      - name: Commit and deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add src/data/sponsors.json ../README.md
+          # (A push of overrides.json deploys the webapp by itself)
+          if git diff --cached --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: sync sponsors"
+          git push
+          gh workflow run webapp-deploy.yml --ref main

@@ -99,17 +99,14 @@
             <router-link class="nav-item" :to="$lp('/maps')">
               <span class="nav-link">{{ t('maps') }}</span>
             </router-link>
-            <router-link class="nav-item" :to="$lp('/patrons')">
-              <span class="nav-link">{{ t('patrons') }}</span>
-            </router-link>
             <router-link class="nav-item" to="/docs">
               <span class="nav-link">{{ t('documentation') }}</span>
             </router-link>
           </ul>
           <div class="navbar-actions">
-            <router-link class="nav-button donate" :class="{ active: $route.name === 'Donate' }" :to="$lp('/donate')">
+            <router-link class="nav-button donate" :class="{ active: $route.name === 'Sponsor' }" :to="$lp('/sponsor')">
               <icon :icon="['fas', 'heart']" />
-              {{ t('donation') }}
+              {{ t('sponsor') }}
             </router-link>
             <a
               v-if="!englishOnly"

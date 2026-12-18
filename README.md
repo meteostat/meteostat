@@ -35,28 +35,58 @@
   </p>
 </div>
 
+<br>
+
+Meteostat collects weather observations from national weather services and thousands of stations around the world, and turns them into clean, consistent and free data: hourly, daily and monthly time series and climate normals, for any weather station or any place on Earth.
+
 ## 🧩 Components
 
-Meteostat consists of these open source components. The Python package, JSON API, CLI, webapp and documentation live in this repository; the others have their own repositories.
+The Python package, JSON API, CLI, webapp and documentation live in this repository; the weather stations directory has its own.
 
 <p align="center">
   <a href="python"><img src=".github/assets/components/python.svg" alt="Python Package" width="33%" align="top"></a><a href="https://rapidapi.com/meteostat/api/meteostat"><img src=".github/assets/components/api.svg" alt="JSON API" width="33%" align="top"></a><a href="cli"><img src=".github/assets/components/cli.svg" alt="CLI" width="33%" align="top"></a><a href="webapp"><img src=".github/assets/components/webapp.svg" alt="Webapp" width="33%" align="top"></a><a href="webapp/docs"><img src=".github/assets/components/docs.svg" alt="Documentation" width="33%" align="top"></a><a href="https://github.com/meteostat/weather-stations"><img src=".github/assets/components/weather-stations.svg" alt="Weather Stations" width="33%" align="top"></a>
 </p>
 
-## 🌟 Featured In
+## 🎓 Used in Research
 
-Meteostat has been featured and used by various media outlets and organizations, including:
+Meteostat data appears in peer-reviewed studies by researchers at:
 
-- [Towards Data Science](https://towardsdatascience.com/get-temperature-data-by-location-with-python-52ed872dd621/)
-- [ZEIT ONLINE](https://www.zeit.de/digital/internet/2022-03/desinformation-russland-ukraine-fotos-fake-news-falschinformation-echtheit)
-- [Deutsche Presse-Agentur (dpa)](https://dpa-factchecking.com/germany/230103-99-92282/)
-- [heise online](https://www.heise.de/news/Open-Source-Projekt-zu-Klimadaten-Meteostat-Python-Library-1-0-erschienen-4985015.html)
+<!-- research:start -->
 
-Join the growing community of users and researchers relying on Meteostat for their weather data needs.
+- [University of Oxford](https://doi.org/10.1073/pnas.2507311122)
+- [Harvard University](https://doi.org/10.1038/s41598-023-38392-3)
+- [MIT](https://doi.org/10.1038/s41598-023-34940-z)
+- [ETH Zürich](https://doi.org/10.1038/s41598-023-33921-6)
+- [NASA JPL](https://doi.org/10.1021/acsestair.6c00140)
+- [Microsoft Research](https://doi.org/10.1038/s41598-023-38392-3)
+
+<!-- research:end -->
+
+Using Meteostat in your research? Please cite it: see [CITATION.cff](CITATION.cff) or *Cite this repository* in the sidebar.
+
+## 💖 Sponsors
+
+Meteostat is free and open thanks to its sponsors. Your sponsorship pays for servers, data processing and development.
+
+<!-- sponsors:start -->
+<p align="center"><sub><b>🥇 GOLD SPONSORS</b></sub></p>
+<h3 align="center">
+  <a href="https://www.wozalabs.com">Woza Labs</a>
+</h3>
+<p align="center">
+  <a href="https://github.com/sponsors/meteostat"><img src="https://img.shields.io/badge/Sponsor_on_GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
+  <a href="https://www.patreon.com/meteostat"><img src="https://img.shields.io/badge/Join_on_Patreon-f96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Join on Patreon"></a>
+</p>
+<p align="center"><sub><a href="https://meteostat.net/sponsor">Tiers and perks »</a></sub></p>
+<!-- sponsors:end -->
 
 ## 🤝 Contributing
 
-Please read our [contributing guidelines](CONTRIBUTING.md).
+Contributions are welcome, from bug reports to new weather data providers. Please read our [contributing guidelines](CONTRIBUTING.md) first.
+
+<a href="https://github.com/meteostat/meteostat/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=meteostat/meteostat&max=48" alt="Contributors">
+</a>
 
 ## 📄 License
 

@@ -1,0 +1,10 @@
+{
+  "sponsors": [],
+  "patch": {
+    "github:wozalabs": {
+      "tier": "gold"
+    }
+  },
+  "exclude": [],
+  "include": []
+}
