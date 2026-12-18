@@ -1,0 +1,53 @@
+name: Webapp Sync Contributors
+
+# Regenerates webapp/src/data/contributors.json (About page) from the contributors of
+# meteostat/meteostat and meteostat/weather-stations. Commits to main when something changed and
+# deploys the webapp (commits made with GITHUB_TOKEN don't trigger the Webapp Deploy workflow by
+# themselves).
+on:
+  schedule:
+    - cron: '43 4 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: webapp-sync-contributors
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  actions: write
+
+defaults:
+  run:
+    working-directory: webapp
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: webapp/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Sync contributors
+        run: npx tsx scripts/sync-contributors.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Commit and deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add src/data/contributors.json
+          if git diff --cached --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: sync contributors"
+          git push
+          gh workflow run webapp-deploy.yml --ref main
