@@ -4,7 +4,8 @@
  *
  *   SPONSORS_GH_TOKEN=… PATREON_TOKEN=… PATREON_CAMPAIGN_ID=… npx tsx scripts/sync-sponsors.ts
  *
- *  - SPONSORS_GH_TOKEN: classic token with the read:org and read:user scopes, from an owner of the meteostat org
+ *  - SPONSORS_GH_TOKEN: classic token of clampr with the read:org and read:user scopes (clampr owns the meteostat
+ *    org; GitHub shows sponsorship details of an account only to its own token)
  *  - PATREON_TOKEN: creator access token (https://www.patreon.com/portal/registration/register-clients)
  *  - PATREON_CAMPAIGN_ID: the campaign's id
  *
@@ -57,21 +58,26 @@ interface GitHubSponsorship {
   } | null;
 }
 
+/** Sponsored accounts: the org, and the maintainer's personal account that older sponsorships go to */
+const GITHUB_ACCOUNTS = ['meteostat', 'clampr'];
+
 const GITHUB_QUERY = `
-query ($after: String) {
-  organization(login: "meteostat") {
-    sponsorshipsAsMaintainer(first: 100, after: $after, activeOnly: false) {
-      pageInfo { hasNextPage endCursor }
-      nodes {
-        isActive
-        isOneTimePayment
-        privacyLevel
-        createdAt
-        tier { monthlyPriceInCents }
-        sponsorEntity {
-          __typename
-          ... on User { login name url avatarUrl(size: 200) websiteUrl }
-          ... on Organization { login name url avatarUrl(size: 200) websiteUrl }
+query ($login: String!, $after: String) {
+  repositoryOwner(login: $login) {
+    ... on Sponsorable {
+      sponsorshipsAsMaintainer(first: 100, after: $after, activeOnly: false) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          isActive
+          isOneTimePayment
+          privacyLevel
+          createdAt
+          tier { monthlyPriceInCents }
+          sponsorEntity {
+            __typename
+            ... on User { login name url avatarUrl(size: 200) websiteUrl }
+            ... on Organization { login name url avatarUrl(size: 200) websiteUrl }
+          }
         }
       }
     }
@@ -80,23 +86,25 @@ query ($after: String) {
 
 async function githubSponsors(token: string, now: Date): Promise<Sponsor[]> {
   const sponsorships: GitHubSponsorship[] = [];
-  let after: string | null = null;
-  do {
-    const response = await fetch('https://api.github.com/graphql', {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${token}`,
-        'content-type': 'application/json',
-        'user-agent': 'meteostat-webapp'
-      },
-      body: JSON.stringify({ query: GITHUB_QUERY, variables: { after } })
-    });
-    const json: any = await response.json();
-    if (!response.ok || json.errors) throw new Error(`GitHub: ${JSON.stringify(json.errors ?? json)}`);
-    const connection = json.data.organization.sponsorshipsAsMaintainer;
-    sponsorships.push(...connection.nodes);
-    after = connection.pageInfo.hasNextPage ? connection.pageInfo.endCursor : null;
-  } while (after);
+  for (const login of GITHUB_ACCOUNTS) {
+    let after: string | null = null;
+    do {
+      const response = await fetch('https://api.github.com/graphql', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'content-type': 'application/json',
+          'user-agent': 'meteostat-webapp'
+        },
+        body: JSON.stringify({ query: GITHUB_QUERY, variables: { login, after } })
+      });
+      const json: any = await response.json();
+      if (!response.ok || json.errors) throw new Error(`GitHub: ${JSON.stringify(json.errors ?? json)}`);
+      const connection = json.data.repositoryOwner.sponsorshipsAsMaintainer;
+      sponsorships.push(...connection.nodes);
+      after = connection.pageInfo.hasNextPage ? connection.pageInfo.endCursor : null;
+    } while (after);
+  }
 
   const backerSince = new Date(now.getTime() - BACKER_DAYS * DAY_MS).toISOString();
   const sponsors: Sponsor[] = [];
