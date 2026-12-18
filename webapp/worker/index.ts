@@ -32,9 +32,8 @@ import {
 } from '../src/seo/meta';
 import metaLabels from '../src/components/panels/Meta.i18n.json';
 import { devSiteRedirect, blogRedirect, docsRedirect } from '../src/seo/redirects';
-import { HOOKS_PATH, handleSponsorHook, type HookEnv } from './hooks';
 
-interface Env extends HookEnv {
+interface Env {
   ASSETS: Fetcher;
   /** Meteostat API base URL (wrangler.jsonc vars; overridable for testing) */
   API_BASE?: string;
@@ -411,10 +410,6 @@ export default {
   async fetch(request, env): Promise<Response> {
     API = env.API_BASE || DEFAULT_API;
     const url = new URL(request.url);
-
-    // Sponsor webhooks (GitHub Sponsors, Patreon) → sync workflow
-    const hook = url.pathname.match(HOOKS_PATH);
-    if (hook) return handleSponsorHook(request, env, hook[1]);
 
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return env.ASSETS.fetch(request);
