@@ -66,7 +66,7 @@ export function tierLink(platform: 'github' | 'patreon', tier: { github?: number
     : `https://www.patreon.com/checkout/meteostat?rid=${id}`;
 }
 
-/** Reach, shown on the Sponsor page. Update `asOf` with the numbers */
+/** Reach, shown on the Sponsor page and in the README (scripts/readme-assets.ts). Update `asOf` with the numbers */
 export const REACH = {
   asOf: '2026-12-01',
   downloads: 270_000,
@@ -145,33 +145,38 @@ export const README_END = '<!-- sponsors:end -->';
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-/** README block: Gold and Silver sponsors with logo and link */
+/** README block: Gold and Silver sponsors (logo, or name without one) and the sponsor buttons */
 export function renderReadmeBlock(sponsors: Sponsor[]): string {
   const groups = sponsorsByTier(sponsors);
-  const logos = (tier: 'gold' | 'silver', size: number) =>
-    groups[tier]
-      .map((sponsor) => {
-        // Site paths (logos in public/assets/sponsors) need the domain outside the website
-        const image = sponsorLogo(sponsor)?.replace(/^\/(?!\/)/, 'https://meteostat.net/');
-        const name = escapeHtml(sponsor.name);
-        const inner = image
-          ? `<img src="${escapeHtml(image)}" alt="${name}" title="${name}" height="${size}">`
-          : `<strong>${name}</strong>`;
-        return sponsor.url ? `<a href="${escapeHtml(sponsor.url)}">${inner}</a>` : inner;
-      })
-      .join('\n  ');
+  const entries = (tier: 'gold' | 'silver', size: number) => {
+    const items = groups[tier].map((sponsor) => {
+      // Site paths (logos in public/assets/sponsors) need the domain outside the website
+      const image = sponsorLogo(sponsor)?.replace(/^\/(?!\/)/, 'https://meteostat.net/');
+      const name = escapeHtml(sponsor.name);
+      const inner = image ? `<img src="${escapeHtml(image)}" alt="${name}" title="${name}" height="${size}">` : name;
+      return sponsor.url ? `<a href="${escapeHtml(sponsor.url)}">${inner}</a>` : inner;
+    });
+    return items.join(' &nbsp;·&nbsp;\n  ');
+  };
   const lines = [README_START];
-  for (const [tier, size, label] of [
-    ['gold', 80, 'Gold'],
-    ['silver', 48, 'Silver']
-  ] as const) {
-    if (!groups[tier].length) continue;
-    lines.push(`<p align="center"><strong>${label}</strong></p>`, `<p align="center">\n  ${logos(tier, size)}\n</p>`);
+  if (groups.gold.length) {
+    lines.push(
+      '<p align="center"><sub><b>🥇 GOLD SPONSORS</b></sub></p>',
+      `<h3 align="center">\n  ${entries('gold', 80)}\n</h3>`
+    );
+  }
+  if (groups.silver.length) {
+    lines.push(
+      '<p align="center"><sub><b>🥈 SILVER SPONSORS</b></sub></p>',
+      `<p align="center"><b>\n  ${entries('silver', 48)}\n</b></p>`
+    );
   }
   lines.push(
     '<p align="center">',
-    '  <a href="https://meteostat.net/sponsor"><strong>Become a sponsor »</strong></a>',
+    `  <a href="${SPONSOR_LINKS.github}"><img src="https://img.shields.io/badge/Sponsor_on_GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>`,
+    `  <a href="${SPONSOR_LINKS.patreon}"><img src="https://img.shields.io/badge/Join_on_Patreon-f96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Join on Patreon"></a>`,
     '</p>',
+    '<p align="center"><sub><a href="https://meteostat.net/sponsor">Tiers and perks »</a></sub></p>',
     README_END
   );
   return lines.join('\n');
@@ -194,5 +199,11 @@ export function renderResearchBlock(count = 6): string {
   const links = RESEARCH_INSTITUTIONS.slice(0, count).map(
     ({ name, doi }) => `<a href="https://doi.org/${escapeHtml(doi)}">${escapeHtml(name)}</a>`
   );
-  return [RESEARCH_START, '<p align="center">', `  ${links.join(' ·\n  ')}`, '</p>', RESEARCH_END].join('\n');
+  return [
+    RESEARCH_START,
+    '<p align="center"><b>',
+    `  ${links.join(' &nbsp;·&nbsp;\n  ')}`,
+    '</b></p>',
+    RESEARCH_END
+  ].join('\n');
 }

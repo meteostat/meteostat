@@ -78,7 +78,7 @@ describe('README block', () => {
     ]);
     expect(block).toContain('<a href="https://gold.example"><img src="https://img.example/g.png" alt="Gold &amp; Co"');
     // Avatars are no logos: the name instead
-    expect(block).toContain('<strong>Silver</strong>');
+    expect(block).toMatch(/SILVER SPONSORS[\s\S]*Silver/);
     expect(block).not.toContain('s.png');
     expect(block).not.toContain('Bronze');
     expect(block.startsWith(README_START) && block.endsWith(README_END)).toBe(true);
@@ -124,7 +124,7 @@ describe('renderResearchBlock', () => {
   it('links the first institutions to their papers', () => {
     const block = renderResearchBlock(2);
     const [first, second, third] = RESEARCH_INSTITUTIONS;
-    expect(block).toContain(`<a href="https://doi.org/${first.doi}">${first.name}</a> ·`);
+    expect(block).toContain(`<a href="https://doi.org/${first.doi}">${first.name}</a> &nbsp;·&nbsp;`);
     expect(block).toContain(`>${second.name}</a>`);
     expect(block).not.toContain(third.name);
     expect(block.startsWith(RESEARCH_START) && block.endsWith(RESEARCH_END)).toBe(true);
