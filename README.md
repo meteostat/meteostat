@@ -35,9 +35,13 @@
   </p>
 </div>
 
+<br>
+
+Meteostat collects weather observations from national weather services and thousands of stations around the world, and turns them into clean, consistent and free data: hourly, daily and monthly time series and climate normals, for any weather station or any place on Earth.
+
 ## 🧩 Components
 
-Meteostat consists of these open source components. The Python package, JSON API, CLI, webapp and documentation live in this repository; the others have their own repositories.
+The Python package, JSON API, CLI, webapp and documentation live in this repository; the weather stations directory has its own.
 
 <p align="center">
   <a href="python"><img src=".github/assets/components/python.svg" alt="Python Package" width="33%" align="top"></a><a href="https://rapidapi.com/meteostat/api/meteostat"><img src=".github/assets/components/api.svg" alt="JSON API" width="33%" align="top"></a><a href="cli"><img src=".github/assets/components/cli.svg" alt="CLI" width="33%" align="top"></a><a href="webapp"><img src=".github/assets/components/webapp.svg" alt="Webapp" width="33%" align="top"></a><a href="webapp/docs"><img src=".github/assets/components/docs.svg" alt="Documentation" width="33%" align="top"></a><a href="https://github.com/meteostat/weather-stations"><img src=".github/assets/components/weather-stations.svg" alt="Weather Stations" width="33%" align="top"></a>
