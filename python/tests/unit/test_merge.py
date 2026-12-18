@@ -91,3 +91,47 @@ class TestMerge:
 
         with pytest.raises(ValueError, match="divergent granularity"):
             merge([ts_daily, ts_hourly])
+
+
+class TestMergeOverlap:
+    """Test which values merge() keeps where time series overlap"""
+
+    @staticmethod
+    def _ts(values: dict) -> TimeSeries:
+        stations_df = pd.DataFrame(
+            {"latitude": [50.0], "longitude": [8.0], "elevation": [100]},
+            index=pd.Index(["TEST"], name="id"),
+        )
+        index = pd.MultiIndex.from_tuples(
+            [("TEST", pd.Timestamp("2024-01-01"), "ghcnd")],
+            names=["station", "time", "source"],
+        )
+        return TimeSeries(
+            granularity=Granularity.DAILY,
+            stations=stations_df,
+            df=pd.DataFrame({k: [v] for k, v in values.items()}, index=index),
+            start=None,
+            end=None,
+        )
+
+    def test_last_time_series_wins(self):
+        """Values of later time series take precedence"""
+        old = self._ts({"temp": 1.0, "prcp": 5.0})
+        new = self._ts({"temp": 2.0, "prcp": 6.0})
+
+        df = merge([old, new]).fetch()
+        assert df is not None
+
+        assert df["temp"].tolist() == [2.0]
+        assert df["prcp"].tolist() == [6.0]
+
+    def test_missing_values_are_taken_from_earlier_time_series(self):
+        """Gaps in later time series are filled from earlier ones"""
+        old = self._ts({"temp": 1.0, "prcp": 5.0})
+        new = self._ts({"temp": 2.0, "prcp": float("nan")})
+
+        df = merge([old, new]).fetch()
+        assert df is not None
+
+        assert df["temp"].tolist() == [2.0]
+        assert df["prcp"].tolist() == [5.0]
