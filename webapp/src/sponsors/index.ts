@@ -66,7 +66,7 @@ export function tierLink(platform: 'github' | 'patreon', tier: { github?: number
     : `https://www.patreon.com/checkout/meteostat?rid=${id}`;
 }
 
-/** Reach, shown on the Sponsor page and in the README (scripts/readme-assets.ts). Update `asOf` with the numbers */
+/** Reach, shown on the Sponsor page. Update `asOf` with the numbers */
 export const REACH = {
   asOf: '2026-12-01',
   downloads: 270_000,
