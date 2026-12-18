@@ -194,16 +194,9 @@ export function updateReadme(readme: string, block: string, markers = [README_ST
 export const RESEARCH_START = '<!-- research:start -->';
 export const RESEARCH_END = '<!-- research:end -->';
 
-/** README block: the first `count` research institutions, each linked to its paper */
+/** README block: the first `count` research institutions as a Markdown list, each linked to its paper */
 export function renderResearchBlock(count = 6): string {
-  const links = RESEARCH_INSTITUTIONS.slice(0, count).map(
-    ({ name, doi }) => `<a href="https://doi.org/${escapeHtml(doi)}">${escapeHtml(name)}</a>`
-  );
-  return [
-    RESEARCH_START,
-    '<p align="center"><b>',
-    `  ${links.join(' &nbsp;·&nbsp;\n  ')}`,
-    '</b></p>',
-    RESEARCH_END
-  ].join('\n');
+  const items = RESEARCH_INSTITUTIONS.slice(0, count).map(({ name, doi }) => `- [${name}](https://doi.org/${doi})`);
+  // Blank lines around the list, so Markdown renders it next to the HTML comments
+  return [RESEARCH_START, '', ...items, '', RESEARCH_END].join('\n');
 }

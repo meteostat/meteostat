@@ -124,8 +124,8 @@ describe('renderResearchBlock', () => {
   it('links the first institutions to their papers', () => {
     const block = renderResearchBlock(2);
     const [first, second, third] = RESEARCH_INSTITUTIONS;
-    expect(block).toContain(`<a href="https://doi.org/${first.doi}">${first.name}</a> &nbsp;·&nbsp;`);
-    expect(block).toContain(`>${second.name}</a>`);
+    expect(block).toContain(`\n- [${first.name}](https://doi.org/${first.doi})\n`);
+    expect(block).toContain(`- [${second.name}](`);
     expect(block).not.toContain(third.name);
     expect(block.startsWith(RESEARCH_START) && block.endsWith(RESEARCH_END)).toBe(true);
   });
