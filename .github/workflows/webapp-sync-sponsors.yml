@@ -1,11 +1,13 @@
 name: Webapp Sync Sponsors
 
-# Regenerates webapp/src/data/sponsors.json from GitHub Sponsors and Patreon, and the
-# sponsors and research blocks in README.md. Commits to main when something changed and deploys the webapp
-# (commits made with GITHUB_TOKEN don't trigger the Webapp Deploy workflow by themselves).
+# Regenerates webapp/src/data/sponsors.json from GitHub Sponsors and Patreon, and the sponsors
+# and research blocks and the images (banner, reach numbers) of README.md. Commits to main when
+# something changed and deploys the webapp (commits made with GITHUB_TOKEN don't trigger the
+# Webapp Deploy workflow by themselves).
 #
-# Triggers: daily, by hand, when the overrides or src/sponsors/index.ts change, and by the webapp worker's sponsor
-# webhooks (POST /hooks/sponsors/{github,patreon} → repository_dispatch "sponsors").
+# Triggers: daily, by hand, when the overrides or src/sponsors/index.ts change, and by the
+# webapp worker's sponsor webhooks (POST /hooks/sponsors/{github,patreon} → repository_dispatch
+# "sponsors").
 on:
   schedule:
     - cron: '17 4 * * *'
@@ -49,11 +51,13 @@ jobs:
           SPONSORS_GH_TOKEN: ${{ secrets.SPONSORS_GH_TOKEN }}
           PATREON_TOKEN: ${{ secrets.PATREON_TOKEN }}
           PATREON_CAMPAIGN_ID: ${{ vars.PATREON_CAMPAIGN_ID }}
+      - name: README images
+        run: npx tsx scripts/readme-assets.ts
       - name: Commit and deploy
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add src/data/sponsors.json ../README.md
+          git add src/data/sponsors.json ../README.md ../.github/assets
           # (A push of overrides.json deploys the webapp by itself)
           if git diff --cached --quiet; then
             echo "No changes"
