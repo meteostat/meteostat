@@ -4,15 +4,11 @@ name: Webapp Sync Sponsors
 # and research blocks in README.md. Commits to main when something changed and deploys the
 # webapp (commits made with GITHUB_TOKEN don't trigger the Webapp Deploy workflow by themselves).
 #
-# Triggers: daily, by hand, when the overrides or src/sponsors/index.ts change, and by the
-# webapp worker's sponsor webhooks (POST /hooks/sponsors/{github,patreon} → repository_dispatch
-# "sponsors").
+# Triggers: daily, by hand, and when the overrides or src/sponsors/index.ts change.
 on:
   schedule:
     - cron: '17 4 * * *'
   workflow_dispatch:
-  repository_dispatch:
-    types: [sponsors]
   push:
     branches:
       - main
