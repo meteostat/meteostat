@@ -7,5 +7,14 @@
     "tier": "silver",
     "platform": "github",
     "since": "2026-12-17"
+  },
+  {
+    "id": "github:niklas-heer",
+    "name": "Niklas Heer",
+    "url": "https://github.com/niklas-heer",
+    "avatar": "https://avatars.githubusercontent.com/u/1914063?s=200&u=116c0352ba9cfbf85991fc74d22a8fa209fd16aa&v=4",
+    "tier": "bronze",
+    "platform": "github",
+    "since": "2024-05-12"
   }
 ]
