@@ -198,33 +198,31 @@ def to_direction(value: int | float | None) -> Optional[str]:
     """
     Convert degrees to wind direction
     """
-    # Handle None and NaN values
-    if value is None or pd.isna(value):
+    # Handle None, NaN and infinite values
+    if value is None or pd.isna(value) or not math.isfinite(value):
         return None
 
     # Normalize value to 0-359 range
     value = value % 360
 
-    wdir = None
-
-    if (337 <= value <= 360) or value <= 23:
-        wdir = "N"
-    if 24 <= value <= 68:
-        wdir = "NE"
-    if 69 <= value <= 113:
-        wdir = "E"
-    if 114 <= value <= 158:
-        wdir = "SE"
-    if 159 <= value <= 203:
-        wdir = "S"
-    if 204 <= value <= 248:
-        wdir = "SW"
-    if 249 <= value <= 293:
-        wdir = "W"
-    if 294 <= value <= 336:
-        wdir = "NW"
-
-    return wdir
+    # Sector boundaries sit halfway between the integer degree ranges
+    # (e.g. N ends at 23 and NE starts at 24), so fractional values
+    # such as 23.5 fall into a sector instead of returning None.
+    if value < 23.5 or value >= 336.5:
+        return "N"
+    if value < 68.5:
+        return "NE"
+    if value < 113.5:
+        return "E"
+    if value < 158.5:
+        return "SE"
+    if value < 203.5:
+        return "S"
+    if value < 248.5:
+        return "SW"
+    if value < 293.5:
+        return "W"
+    return "NW"
 
 
 def to_condition(value: Any) -> Optional[str]:

@@ -325,6 +325,11 @@ class TestToDirectionEdgeCases:
         result = to_direction(np.nan)
         assert result is None
 
+    def test_infinity_returns_none(self):
+        """to_direction(inf) should return None, not a made-up direction."""
+        assert to_direction(np.inf) is None
+        assert to_direction(-np.inf) is None
+
     def test_negative_90_not_north(self):
         """to_direction(-90) should NOT return 'N'."""
         result = to_direction(-90)
@@ -353,6 +358,22 @@ class TestToDirectionEdgeCases:
     def test_360_returns_north(self):
         """360 degrees should return North."""
         assert to_direction(360) == "N"
+
+    def test_fractional_degrees_between_integer_ranges(self):
+        """Fractional degrees must not fall between sectors and return None."""
+        assert to_direction(23.4) == "N"
+        assert to_direction(23.5) == "NE"
+        assert to_direction(68.5) == "E"
+        assert to_direction(113.5) == "SE"
+        assert to_direction(158.5) == "S"
+        assert to_direction(203.5) == "SW"
+        assert to_direction(248.5) == "W"
+        assert to_direction(293.5) == "NW"
+        assert to_direction(336.4) == "NW"
+        assert to_direction(336.5) == "N"
+        # Also after normalization of negative / >360 inputs
+        assert to_direction(-23.5) == "N"
+        assert to_direction(383.5) == "NE"
 
 
 class TestWeatherConditionConversions:
