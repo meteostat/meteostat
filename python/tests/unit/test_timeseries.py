@@ -157,6 +157,54 @@ class TestTimeSeriesCompleteness:
         result = ts.completeness(Parameter.TEMP)
         assert result == 0.0
 
+    @pytest.mark.parametrize(
+        "start,end,missing,station_count,expected",
+        [
+            ("2024-01-01", "2024-12-31", 0, 1, 1.0),
+            ("2024-01-01", "2024-12-31", 3, 1, 0.75),
+            ("2024-02-01", "2024-02-29", 0, 1, 1.0),
+            ("2023-12-01", "2024-02-29", 1, 1, 0.67),
+            ("2024-01-15", "2024-03-15", 0, 1, 1.0),
+            ("2024-01-01", "2024-12-31", 6, 2, 0.75),
+        ],
+    )
+    def test_monthly_completeness(
+        self, stations_df, start, end, missing, station_count, expected
+    ):
+        start = datetime.fromisoformat(start)
+        end = datetime.fromisoformat(end)
+        stations = pd.concat([stations_df] * station_count)
+        stations.index = pd.Index([f"TEST{i}" for i in range(station_count)], name="id")
+        dates = pd.date_range(start, end, freq="MS")
+        index = pd.MultiIndex.from_product(
+            [stations.index, dates, ["meteostat"]],
+            names=["station", "time", "source"],
+        )
+        df = pd.DataFrame({Parameter.TEMP: 20.0}, index=index)
+        df.iloc[:missing, 0] = float("nan")
+        ts = TimeSeries(
+            granularity=Granularity.MONTHLY,
+            stations=stations,
+            df=df,
+            start=start,
+            end=end,
+            multi_station=station_count > 1,
+        )
+
+        assert ts.completeness(Parameter.TEMP) == expected
+        assert ts.completeness() == expected
+
+    def test_monthly_completeness_without_month_start(self, stations_df):
+        ts = TimeSeries(
+            granularity=Granularity.MONTHLY,
+            stations=stations_df,
+            df=None,
+            start=datetime(2024, 1, 15),
+            end=datetime(2024, 1, 31),
+        )
+
+        assert ts.completeness(Parameter.TEMP) is None
+
 
 class TestTimeSeriesStartEnd:
     """Test TimeSeries start/end preservation"""
