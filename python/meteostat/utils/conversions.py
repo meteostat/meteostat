@@ -198,8 +198,8 @@ def to_direction(value: int | float | None) -> Optional[str]:
     """
     Convert degrees to wind direction
     """
-    # Handle None and NaN values
-    if value is None or pd.isna(value):
+    # Handle None, NaN and infinite values
+    if value is None or pd.isna(value) or not math.isfinite(value):
         return None
 
     # Normalize value to 0-359 range

@@ -325,6 +325,11 @@ class TestToDirectionEdgeCases:
         result = to_direction(np.nan)
         assert result is None
 
+    def test_infinity_returns_none(self):
+        """to_direction(inf) should return None, not a made-up direction."""
+        assert to_direction(np.inf) is None
+        assert to_direction(-np.inf) is None
+
     def test_negative_90_not_north(self):
         """to_direction(-90) should NOT return 'N'."""
         result = to_direction(-90)
