@@ -85,9 +85,11 @@ class TimeSeries:
             return 0
 
         if self.granularity is Granularity.MONTHLY:
-            return len(pd.date_range(start=self.start, end=self.end, freq="MS")) * len(
-                self.stations
-            )
+            # Monthly rows sit at midnight on the first of each month, so count
+            # those timestamps; date_range would keep the start's time of day
+            start = pd.Timestamp(self.start)
+            months = pd.date_range(start=start.normalize(), end=self.end, freq="MS")
+            return len(months[months >= start]) * len(self.stations)
 
         diff = self.end - self.start
 

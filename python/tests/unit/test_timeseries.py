@@ -194,6 +194,36 @@ class TestTimeSeriesCompleteness:
         assert ts.completeness(Parameter.TEMP) == expected
         assert ts.completeness() == expected
 
+    @pytest.mark.parametrize(
+        "start,end,months",
+        [
+            # Start late on the last day of the month before
+            (datetime(2023, 12, 31, 23), datetime(2024, 3, 1), 3),
+            # Start after midnight on a month start: that month is excluded
+            (datetime(2024, 1, 1, 6), datetime(2024, 3, 1, 12), 2),
+        ],
+    )
+    def test_monthly_completeness_start_with_time(
+        self, stations_df, start, end, months
+    ):
+        dates = pd.date_range("2024-01-01", "2024-03-01", freq="MS")
+        dates = dates[(dates >= start) & (dates <= end)]
+        assert len(dates) == months
+        index = pd.MultiIndex.from_product(
+            [stations_df.index, dates, ["meteostat"]],
+            names=["station", "time", "source"],
+        )
+        df = pd.DataFrame({Parameter.TEMP: 20.0}, index=index)
+        ts = TimeSeries(
+            granularity=Granularity.MONTHLY,
+            stations=stations_df,
+            df=df,
+            start=start,
+            end=end,
+        )
+
+        assert ts.completeness(Parameter.TEMP) == 1.0
+
     def test_monthly_completeness_without_month_start(self, stations_df):
         ts = TimeSeries(
             granularity=Granularity.MONTHLY,
