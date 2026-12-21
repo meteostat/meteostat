@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.4](https://github.com/meteostat/meteostat/compare/v2.3.3...v2.3.4) (2026-12-21)
+
+
+### Bug Fixes
+
+* **python:** count calendar months in monthly completeness ([#392](https://github.com/meteostat/meteostat/issues/392)) ([61d447b](https://github.com/meteostat/meteostat/commit/61d447b2b2041756c1f91dc39c46f1610b9169e8))
+* **python:** return a direction for fractional wind degrees in to_direction ([#390](https://github.com/meteostat/meteostat/issues/390)) ([7fca03c](https://github.com/meteostat/meteostat/commit/7fca03cc01adc73dd4f708529ac340a664d03f1f))
+
 ## [2.3.3](https://github.com/meteostat/meteostat/compare/v2.3.2...v2.3.3) (2026-12-18)
 
 
