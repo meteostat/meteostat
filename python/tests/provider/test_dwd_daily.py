@@ -24,3 +24,25 @@ def test_dwd_daily():
     # Check that data contains reasonable number of non-missing entries.
     assert df["temp"].notna().sum() >= 3, "Insufficient temperature data returned."
     assert df["prcp"].notna().sum() >= 3, "Insufficient precipitation data returned."
+
+
+def test_dwd_daily_solar():
+    """
+    It should load solar radiation from DWD Open Data (daily)
+    """
+    query = ProviderRequest(
+        start=datetime(2024, 6, 1),
+        end=datetime(2024, 6, 10),
+        station=ms.Station(id="10637", identifiers={"national": "01420"}),
+        parameters=[ms.Parameter.SGHI, ms.Parameter.SDHI],
+    )
+    df = fetch(query)
+
+    assert df is not None and not df.empty, "No data returned at all."
+    df = df.loc[query.start : query.end]
+    assert df["sghi"].notna().sum() >= 8, "Insufficient global radiation returned."
+    assert df["sdhi"].notna().sum() >= 8, "Insufficient diffuse radiation returned."
+    # Daily sum in MJ/m²
+    assert df["sghi"].dropna().between(0.5, 40).all(), (
+        "Global radiation isn't in MJ/m²."
+    )

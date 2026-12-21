@@ -214,3 +214,36 @@ def test_monthly_from_daily(monkeypatch):
     assert row[P.PRCP] == 50.8  # sum (mm)
     assert row[P.PRES] == 1020.9  # mean (hPa)
     assert row[P.TSUN] == 4458  # sum (minutes)
+
+
+@pytest.mark.parametrize(
+    "provider, source, folder, time_columns",
+    [
+        (daily_derived, "hourly", "hourly", ["year", "month", "day", "hour"]),
+        (monthly_derived, "daily", "daily", ["year", "month", "day"]),
+    ],
+)
+def test_derived_skips_parameters_without_aggregation(
+    monkeypatch, provider, source, folder, time_columns
+):
+    """Solar radiation isn't aggregated, but the other parameters still are"""
+    source_df = with_sources(METEOSTAT / folder / "2024" / "10637.csv.gz", time_columns)
+    monkeypatch.setattr(
+        provider, source, lambda *args, **kwargs: FakeTimeSeries(source_df)
+    )
+
+    def fetch(parameters):
+        return provider.fetch(
+            ProviderRequest(
+                station=ms.Station(id="10637", timezone="UTC"),
+                parameters=parameters,
+                start=datetime(2024, 1, 1),
+                end=datetime(2024, 1, 31),
+            )
+        )
+
+    df = fetch([P.TEMP, P.SGHI, P.SDHI])
+    assert df is not None
+    assert list(df.columns) == [P.TEMP]
+    assert df[P.TEMP].notna().any()
+    assert fetch([P.SGHI]) is None

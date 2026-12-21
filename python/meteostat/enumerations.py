@@ -47,9 +47,12 @@ class Parameter(StrEnum):
     SNWD = "snwd"  # Snow depth on ground
     SNOW = "snow"  # Snowfall (aggregation: sum)
     TSUN = "tsun"  # Sunshine duration (aggregation: sum)
-    SGHI = "sghi"  # TBD
-    SDNI = "sdni"  # TBD
-    SDHI = "sdhi"  # TBD
+    SGHI = (
+        "sghi"  # Global horizontal radiation: W/m² (hourly), MJ/m² (aggregation: sum)
+    )
+    SDHI = (
+        "sdhi"  # Diffuse horizontal radiation: W/m² (hourly), MJ/m² (aggregation: sum)
+    )
     CLDC = "cldc"  # Cloud cover (aggregation: mean)
     VSBY = "vsby"  # Visibility (aggregation: mean)
     COCO = "coco"  # Weather condition code at time of observation
@@ -72,6 +75,8 @@ class Unit(StrEnum):
     DEGREES = "°"
     MINUTES = "min"
     OKTAS = "okta"
+    WM2 = "W/m²"
+    MJM2 = "MJ/m²"
 
 
 class UnitSystem(StrEnum):

@@ -7,7 +7,8 @@ tests/fixtures/providers/README.md).
 
 GSA units (from the API's metadata): °C, %, mm, cm (snow depth), m/s,
 °, hPa (hourly "pred" at sea level, the others at station level), hours
-(sunshine), 1/100 (cloud cover), SYNOP cloud cover as a code.
+(sunshine), 1/100 (cloud cover), SYNOP cloud cover as a code, W/m² (hourly
+global radiation) and J/cm² (daily and monthly sums of global radiation).
 
 The code is licensed under the MIT license.
 """
@@ -60,6 +61,7 @@ class TestGsaHourly:
             P.RHUM,
             P.TSUN,
             P.SNWD,
+            P.SGHI,
         ]
         return fetch(
             monkeypatch,
@@ -93,6 +95,9 @@ class TestGsaHourly:
     def test_sunshine_from_hours(self, df):
         assert df.loc[datetime(2026, 1, 11, 10), P.TSUN] == 48  # so_h 0.8 h
 
+    def test_global_radiation_in_wm2(self, df):
+        assert df.loc[datetime(2026, 1, 11, 10), P.SGHI] == 258  # cglo W/m²
+
 
 class TestGsaDaily:
     @pytest.fixture
@@ -109,6 +114,7 @@ class TestGsaDaily:
             P.RHUM,
             P.TSUN,
             P.CLDC,
+            P.SGHI,
         ]
         return fetch(
             monkeypatch,
@@ -143,6 +149,10 @@ class TestGsaDaily:
     def test_sunshine_from_hours(self, df):
         assert df.loc[datetime(2026, 1, 11), P.TSUN] == 204  # so_h 3.4 h
 
+    def test_daily_sum_in_mjm2(self, df):
+        assert df.loc[datetime(2026, 1, 11), P.SGHI] == 5.14  # cglo_j 514 J/cm²
+        assert df.loc[datetime(2026, 1, 9), P.SGHI] == 1.23  # cglo_j 123 J/cm²
+
     def test_cloud_cover_from_percent(self, df):
         assert df.loc[datetime(2026, 1, 9), P.CLDC] == 8  # bewm_mittel 100/100
         assert df.loc[datetime(2026, 1, 11), P.CLDC] == 7  # bewm_mittel 93/100
@@ -163,6 +173,7 @@ class TestGsaMonthly:
             P.PRES,
             P.TSUN,
             P.CLDC,
+            P.SGHI,
         ]
         return fetch(
             monkeypatch,
@@ -187,6 +198,10 @@ class TestGsaMonthly:
 
     def test_sunshine_from_hours(self, df):
         assert df.loc[datetime(2026, 1, 1), P.TSUN] == 3300  # so_h 55 h
+
+    def test_monthly_sum_in_mjm2(self, df):
+        assert df.loc[datetime(2026, 1, 1), P.SGHI] == 98.1  # cglo_j 9810 J/cm²
+        assert df.loc[datetime(2026, 2, 1), P.SGHI] == 152.23  # cglo_j 15223 J/cm²
 
     def test_wind_from_ms(self, df):
         assert df.loc[datetime(2026, 1, 1), P.WSPD] == 11.9  # vv_mittel 3.3 m/s

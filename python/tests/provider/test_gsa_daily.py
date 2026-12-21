@@ -24,3 +24,22 @@ def test_gsa_daily():
     # Check that data contains reasonable number of non-missing entries.
     assert df["temp"].notna().sum() >= 3, "Insufficient temperature data returned."
     assert df["prcp"].notna().sum() >= 3, "Insufficient precipitation data returned."
+
+
+def test_gsa_daily_solar():
+    """
+    It should load global radiation from GeoSphere Austria Data Hub (daily)
+    """
+    query = ProviderRequest(
+        start=datetime(2024, 6, 1),
+        end=datetime(2024, 6, 10),
+        station=ms.Station(id="11035", identifiers={"national": "5904"}),
+        parameters=[ms.Parameter.SGHI],
+    )
+    df = fetch(query)
+
+    assert df is not None and not df.empty, "No data returned at all."
+    assert df["sghi"].notna().sum() >= 8, "Insufficient global radiation returned."
+    assert df["sghi"].dropna().between(0.5, 40).all(), (
+        "Global radiation isn't in MJ/m²."
+    )

@@ -97,7 +97,7 @@ class SchemaService:
             try:
                 temp[col] = temp[col].astype(parameter.dtype)
                 if "float" in str(parameter.dtype).lower():
-                    temp[col] = temp[col].round(1)
+                    temp[col] = temp[col].round(parameter.decimals)
             except (TypeError, ValueError):
                 pass
 

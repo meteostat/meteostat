@@ -19,6 +19,7 @@ from meteostat.api.config import config
 from meteostat.core.network import network_service
 from meteostat.utils.conversions import (
     hours_to_minutes,
+    jcm2_to_mjm2,
     ms_to_kmh,
     percentage_to_okta,
     pres_to_msl,
@@ -40,6 +41,7 @@ PARAMETER_MAPPING: Dict[str, Parameter] = {
     "vv_mittel": Parameter.WSPD,  # Mean wind speed (m/s) - Windgeschwindigkeit Mittelwert
     "p": Parameter.PRES,  # Mean air pressure (hPa) - Luftdruck Mittelwert
     "so_h": Parameter.TSUN,  # Sunshine duration (h) - Sonnenscheindauer
+    "cglo_j": Parameter.SGHI,  # Global radiation sum (J/cm²) - Globalstrahlung
     "bewm_mittel": Parameter.CLDC,  # Mean cloud cover (%) - Bedeckung Mittelwert
 }
 
@@ -145,6 +147,9 @@ def get_data(
         if Parameter.TSUN in df.columns:
             df[Parameter.TSUN] = df[Parameter.TSUN].apply(hours_to_minutes)
 
+        if Parameter.SGHI in df.columns:
+            df[Parameter.SGHI] = df[Parameter.SGHI].apply(jcm2_to_mjm2)
+
         if Parameter.CLDC in df.columns:
             # Convert cloud cover from % to okta
             df[Parameter.CLDC] = df[Parameter.CLDC].apply(percentage_to_okta)
@@ -154,8 +159,8 @@ def get_data(
                 lambda row: pres_to_msl(row, elevation), axis=1
             )
 
-        # Round values
-        df = df.round(1)
+        # Round values (radiation in MJ/m² to 0.01, its resolution in J/cm²)
+        df = df.round({col: 2 if col == Parameter.SGHI else 1 for col in df.columns})
 
         return df
 

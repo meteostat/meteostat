@@ -34,6 +34,7 @@ PARAMETER_MAPPING: Dict[str, Parameter] = {
     "rf": Parameter.RHUM,  # Relative humidity (%)
     "so_h": Parameter.TSUN,  # Sunshine duration (h)
     "sh": Parameter.SNWD,  # Snow depth (cm)
+    "cglo": Parameter.SGHI,  # Global radiation, calibrated hourly mean (W/m²)
 }
 
 # Inverse mapping

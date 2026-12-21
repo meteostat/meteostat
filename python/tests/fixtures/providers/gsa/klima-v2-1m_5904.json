@@ -117,6 +117,15 @@
        3.6,
        3.6
       ]
+     },
+     "cglo_j": {
+      "name": "Globalstrahlung Monatssumme",
+      "unit": "J/cm²",
+      "data": [
+       9810,
+       15223,
+       37550
+      ]
      }
     },
     "station": 5904

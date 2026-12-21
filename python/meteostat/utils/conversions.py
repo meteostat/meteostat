@@ -185,13 +185,31 @@ def percentage_to_okta(value: int | float | None) -> Optional[int]:
     return round(float(value) / 12.5)
 
 
-def jcm2_to_wm2(value: int | float | None) -> Optional[int]:
+def jcm2_to_wm2(value: int | float | None) -> Optional[float]:
     """
-    Convert Joule/CM^2 to Watt/M^2
+    Convert the radiation of one hour (J/cm²) to its mean irradiance (W/m²)
     """
     if value is None or pd.isna(value):
         return None
-    return round(float(value) * 2.78)
+    return float(value) * 10000 / 3600
+
+
+def kjm2_to_wm2(value: int | float | None) -> Optional[float]:
+    """
+    Convert the radiation of one hour (kJ/m²) to its mean irradiance (W/m²)
+    """
+    if value is None or pd.isna(value):
+        return None
+    return float(value) * 1000 / 3600
+
+
+def jcm2_to_mjm2(value: int | float | None) -> Optional[float]:
+    """
+    Convert radiation from J/cm² to MJ/m²
+    """
+    if value is None or pd.isna(value):
+        return None
+    return float(value) / 100
 
 
 def to_direction(value: int | float | None) -> Optional[str]:

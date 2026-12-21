@@ -18,6 +18,7 @@ from meteostat.enumerations import TTL, Parameter
 from meteostat.typing import ProviderRequest
 from meteostat.utils.conversions import (
     kelvin_to_celsius,
+    kjm2_to_wm2,
     ms_to_kmh,
     percentage_to_okta,
     temp_dwpt_to_rhum,
@@ -114,6 +115,7 @@ def get_df(station: str) -> Optional[pd.DataFrame]:
         Parameter.WSPD: [],
         Parameter.WPGT: [],
         Parameter.TSUN: [],
+        Parameter.SGHI: [],
         Parameter.PRES: [],
         Parameter.CLDC: [],
         Parameter.VSBY: [],
@@ -288,6 +290,25 @@ def get_df(station: str) -> Optional[pd.DataFrame]:
     ):
         data[Parameter.TSUN].append(
             float(value) / 60
+            if value.lstrip("-").replace(".", "", 1).isdigit()
+            else None
+        )
+
+    # Global irradiance (kJ/m² of the last hour)
+    for value in (
+        re.sub(
+            r"/\s+/",
+            " ",
+            placemark.xpath(
+                'kml:ExtendedData/dwd:Forecast[@dwd:elementName="Rad1h"]/dwd:value',
+                namespaces=tree.nsmap,
+            )[0].text,
+        )
+        .strip()
+        .split()
+    ):
+        data[Parameter.SGHI].append(
+            kjm2_to_wm2(float(value))
             if value.lstrip("-").replace(".", "", 1).isdigit()
             else None
         )
