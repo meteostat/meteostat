@@ -84,6 +84,13 @@ class TimeSeries:
         if self.start is None or self.end is None:
             return 0
 
+        if self.granularity is Granularity.MONTHLY:
+            # Monthly rows sit at midnight on the first of each month, so count
+            # those timestamps; date_range would keep the start's time of day
+            start = pd.Timestamp(self.start)
+            months = pd.date_range(start=start.normalize(), end=self.end, freq="MS")
+            return len(months[months >= start]) * len(self.stations)
+
         diff = self.end - self.start
 
         return (
@@ -290,6 +297,9 @@ class TimeSeries:
     ) -> Optional[float]:
         """
         Get completeness for a specific parameter or the entire DataFrame.
+
+        Monthly completeness counts month-start timestamps within the requested
+        time range for each station, rather than hours or days.
 
         Parameters
         ----------
