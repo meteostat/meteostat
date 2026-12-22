@@ -75,6 +75,11 @@ def list_providers(context: Context) -> ProvidersResponse:
                 end=spec.end.isoformat() if spec.end else None,
                 countries=list(spec.countries) if spec.countries else None,
                 parameters=[str(p) for p in spec.parameters],
+                # getattr: ProviderSpec.requires is new in the meteostat library
+                requires=[
+                    list(r) if isinstance(r, tuple) else r
+                    for r in getattr(spec, "requires", [])
+                ],
             )
         )
     return ProvidersResponse(meta=EmptyMeta(), data=data).cache(caching.META)

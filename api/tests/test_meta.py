@@ -63,6 +63,7 @@ def test_providers(client):
     assert dwd["granularity"] == "hourly"
     assert dwd["grade"] == "record"
     assert dwd["countries"] == ["DE"]
+    assert isinstance(dwd["requires"], list)
     assert dwd["license"]["attribution"] == "Deutscher Wetterdienst"
     assert dwd["license"]["commercial"] is True
     assert metar["license"] == {
