@@ -10,7 +10,7 @@ import calendar
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from functools import cache
 from zoneinfo import ZoneInfo, available_timezones
 
@@ -203,8 +203,11 @@ def hourly_period(
     tz = ZoneInfo(tz_name)
     start_dt = _datetime(start, "start", tz, is_end=False)
     end_dt = _datetime(end, "end", tz, is_end=True)
-    _order(start_dt, end_dt)
-    if end_dt - start_dt > timedelta(days=max_days):
+    # Compare in UTC: within one time zone, Python compares wall times, which
+    # repeat when the clocks go back
+    start_utc, end_utc = start_dt.astimezone(UTC), end_dt.astimezone(UTC)
+    _order(start_utc, end_utc)
+    if end_utc - start_utc > timedelta(days=max_days):
         raise ValidationError.param(
             "end", f"The date range must not exceed {max_days} days for hourly data"
         )
