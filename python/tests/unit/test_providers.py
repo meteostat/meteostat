@@ -76,7 +76,7 @@ class TestFetchData:
 
 def _make_spec(requires) -> ProviderSpec:
     return ProviderSpec(
-        id="test",
+        id=Provider.HOURLY,
         name="Test",
         granularity=Granularity.HOURLY,
         priority=Priority.NONE,
@@ -95,14 +95,14 @@ class TestRequires:
         service = ProviderService(providers=[_make_spec(requires)])
         req = Request(
             granularity=Granularity.HOURLY,
-            providers=["test"],
+            providers=[Provider.HOURLY],
             parameters=[Parameter.TEMP],
             station=station,
         )
         return service.filter_providers(req, station)
 
     def test_no_requirements(self):
-        assert self._filter([], Station(id="$0001")) == ["test"]
+        assert self._filter([], Station(id="$0001")) == [Provider.HOURLY]
 
     def test_missing_identifier(self):
         station = Station(id="10637", identifiers={"wmo": "10637"})
@@ -110,7 +110,7 @@ class TestRequires:
 
     def test_present_identifier(self):
         station = Station(id="10637", identifiers={"national": "01420"})
-        assert self._filter(["identifiers.national"], station) == ["test"]
+        assert self._filter(["identifiers.national"], station) == [Provider.HOURLY]
 
     def test_missing_coordinate(self):
         station = Station(id="$0001", latitude=50.0)
@@ -118,11 +118,11 @@ class TestRequires:
 
     def test_present_coordinates(self):
         station = Station(id="$0001", latitude=50.0, longitude=8.0)
-        assert self._filter(["latitude", "longitude"], station) == ["test"]
+        assert self._filter(["latitude", "longitude"], station) == [Provider.HOURLY]
 
     def test_alternatives(self):
         requires = [("identifiers.ghcnd", "identifiers.ghcn")]
         assert self._filter(requires, Station(id="1", identifiers={"ghcn": "X"})) == [
-            "test"
+            Provider.HOURLY
         ]
         assert self._filter(requires, Station(id="1")) == []
