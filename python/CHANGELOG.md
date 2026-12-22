@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.0](https://github.com/meteostat/meteostat/compare/v2.3.4...v2.4.0) (2026-12-22)
+
+
+### Features
+
+* add station requirements to provider metadata ([#394](https://github.com/meteostat/meteostat/issues/394)) ([4ead734](https://github.com/meteostat/meteostat/commit/4ead7346e7f8c9099b90fb4a448b1a11abdb877b))
+
 ## [2.3.4](https://github.com/meteostat/meteostat/compare/v2.3.3...v2.3.4) (2026-12-21)
 
 
