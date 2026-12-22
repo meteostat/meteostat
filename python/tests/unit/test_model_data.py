@@ -53,7 +53,7 @@ def providers(mocker):
 
 def _sources(model=None) -> list:
     ts = ms.hourly(
-        Station(id="10637", country="DE"),
+        Station(id="10637", country="DE", identifiers={"mosmix": "10637"}),
         START,
         END,
         parameters=[ms.Parameter.TEMP],

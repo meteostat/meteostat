@@ -4,6 +4,7 @@ Shared fixtures for integration tests
 
 import os
 import sqlite3
+from dataclasses import replace
 from datetime import date
 
 import pandas as pd
@@ -240,18 +241,9 @@ def patch_provider_start_date(mocker):
 
             if original_provider:
                 # Create a modified provider spec with an earlier start date
-                modified_provider = original_provider.__class__(
-                    id=original_provider.id,
-                    name=original_provider.name,
-                    granularity=original_provider.granularity,
-                    priority=original_provider.priority,
-                    grade=original_provider.grade,
-                    license=original_provider.license,
-                    parameters=original_provider.parameters,
+                modified_provider = replace(
+                    original_provider,
                     start=date(2025, 1, 1),  # Set to an earlier date to allow test data
-                    end=original_provider.end,
-                    countries=original_provider.countries,
-                    module=original_provider.module,
                 )
                 return modified_provider
 

@@ -31,6 +31,7 @@ PROVIDER_HOURLY = ProviderSpec(
     ],
     start=date(1890, 1, 1),
     module="meteostat.providers.meteostat.hourly",
+    requires=["id"],
 )
 
 PROVIDER_OBSERVATIONS = ProviderSpec(
@@ -56,6 +57,7 @@ PROVIDER_OBSERVATIONS = ProviderSpec(
     # The observations file covers the last few days
     start=date.today() - timedelta(days=3),
     module="meteostat.providers.meteostat.observations",
+    requires=["id"],
 )
 
 PROVIDER_DAILY = ProviderSpec(
@@ -80,6 +82,7 @@ PROVIDER_DAILY = ProviderSpec(
     ],
     start=date(1781, 1, 1),
     module="meteostat.providers.meteostat.daily",
+    requires=["id"],
 )
 
 PROVIDER_DAILY_DERIVED = ProviderSpec(
@@ -104,6 +107,7 @@ PROVIDER_DAILY_DERIVED = ProviderSpec(
     ],
     start=date(1890, 1, 1),
     module="meteostat.providers.meteostat.daily_derived",
+    requires=["id"],
 )
 
 PROVIDER_MONTHLY = ProviderSpec(
@@ -123,6 +127,7 @@ PROVIDER_MONTHLY = ProviderSpec(
     ],
     start=date(1781, 1, 1),
     module="meteostat.providers.meteostat.monthly",
+    requires=["id"],
 )
 
 PROVIDER_MONTHLY_DERIVED = ProviderSpec(
@@ -142,6 +147,7 @@ PROVIDER_MONTHLY_DERIVED = ProviderSpec(
     ],
     start=date(1781, 1, 1),
     module="meteostat.providers.meteostat.monthly_derived",
+    requires=["id"],
 )
 
 PROVIDER_DWD_HOURLY = ProviderSpec(
@@ -170,6 +176,7 @@ PROVIDER_DWD_HOURLY = ProviderSpec(
     ],
     start=date(1939, 1, 1),
     module="meteostat.providers.dwd.hourly",
+    requires=["identifiers.national"],
 )
 
 PROVIDER_DWD_POI = ProviderSpec(
@@ -200,6 +207,7 @@ PROVIDER_DWD_POI = ProviderSpec(
     ],
     start=date.today() - timedelta(days=1),
     module="meteostat.providers.dwd.poi",
+    requires=["identifiers.wmo"],
 )
 
 PROVIDER_DWD_MOSMIX = ProviderSpec(
@@ -228,6 +236,7 @@ PROVIDER_DWD_MOSMIX = ProviderSpec(
     ],
     start=date.today(),
     module="meteostat.providers.dwd.mosmix",
+    requires=["identifiers.mosmix"],
 )
 
 PROVIDER_DWD_DAILY = ProviderSpec(
@@ -258,6 +267,7 @@ PROVIDER_DWD_DAILY = ProviderSpec(
     ],
     start=date(1781, 1, 1),
     module="meteostat.providers.dwd.daily",
+    requires=["identifiers.national"],
 )
 
 PROVIDER_DWD_MONTHLY = ProviderSpec(
@@ -276,6 +286,7 @@ PROVIDER_DWD_MONTHLY = ProviderSpec(
     parameters=[Parameter.TEMP, Parameter.TMIN, Parameter.TMAX, Parameter.PRCP],
     start=date(1851, 1, 1),
     module="meteostat.providers.dwd.monthly",
+    requires=["identifiers.national"],
 )
 
 PROVIDER_ECCC_HOURLY = ProviderSpec(
@@ -301,6 +312,7 @@ PROVIDER_ECCC_HOURLY = ProviderSpec(
     ],
     start=date(1939, 1, 1),
     module="meteostat.providers.eccc.hourly",
+    requires=["identifiers.national"],
 )
 
 PROVIDER_ECCC_DAILY = ProviderSpec(
@@ -327,6 +339,7 @@ PROVIDER_ECCC_DAILY = ProviderSpec(
     ],
     start=date(1939, 1, 1),
     module="meteostat.providers.eccc.daily",
+    requires=["identifiers.national"],
 )
 
 PROVIDER_ECCC_MONTHLY = ProviderSpec(
@@ -352,6 +365,7 @@ PROVIDER_ECCC_MONTHLY = ProviderSpec(
     ],
     start=date(1939, 1, 1),
     module="meteostat.providers.eccc.monthly",
+    requires=["identifiers.national"],
 )
 
 PROVIDER_ISD_LITE = ProviderSpec(
@@ -378,6 +392,7 @@ PROVIDER_ISD_LITE = ProviderSpec(
     start=date(1931, 1, 1),
     end=date(2025, 8, 27),
     module="meteostat.providers.noaa.isd_lite",
+    requires=["identifiers.usaf"],
 )
 
 PROVIDER_GHCND = ProviderSpec(
@@ -405,6 +420,7 @@ PROVIDER_GHCND = ProviderSpec(
     ],
     start=date(1931, 1, 1),
     module="meteostat.providers.noaa.ghcnd",
+    requires=[("identifiers.ghcnd", "identifiers.ghcn")],
 )
 
 PROVIDER_GHCNH = ProviderSpec(
@@ -432,6 +448,7 @@ PROVIDER_GHCNH = ProviderSpec(
     ],
     start=date(1750, 1, 1),
     module="meteostat.providers.noaa.ghcnh",
+    requires=[("identifiers.ghcnh", "identifiers.ghcn")],
 )
 
 PROVIDER_CLIMAT = ProviderSpec(
@@ -458,6 +475,7 @@ PROVIDER_CLIMAT = ProviderSpec(
     ],
     start=date(1875, 6, 1),
     module="meteostat.providers.dwd.climat",
+    requires=["identifiers.wmo"],
 )
 
 PROVIDER_METAR = ProviderSpec(
@@ -479,6 +497,7 @@ PROVIDER_METAR = ProviderSpec(
     ],
     start=date.today() - timedelta(days=1),
     module="meteostat.providers.noaa.metar",
+    requires=["identifiers.icao"],
 )
 
 PROVIDER_METNO_FORECAST = ProviderSpec(
@@ -506,6 +525,7 @@ PROVIDER_METNO_FORECAST = ProviderSpec(
     ],
     start=date.today(),
     module="meteostat.providers.metno.forecast",
+    requires=["latitude", "longitude"],
 )
 
 PROVIDER_GSA_HOURLY = ProviderSpec(
@@ -532,6 +552,7 @@ PROVIDER_GSA_HOURLY = ProviderSpec(
     ],
     start=date(1880, 4, 1),
     module="meteostat.providers.gsa.hourly",
+    requires=["identifiers.national"],
 )
 
 PROVIDER_GSA_SYNOP = ProviderSpec(
@@ -557,6 +578,7 @@ PROVIDER_GSA_SYNOP = ProviderSpec(
     ],
     start=date(2000, 1, 1),
     module="meteostat.providers.gsa.synop",
+    requires=["identifiers.wmo"],
 )
 
 PROVIDER_GSA_DAILY = ProviderSpec(
@@ -584,6 +606,7 @@ PROVIDER_GSA_DAILY = ProviderSpec(
     ],
     start=date(1880, 4, 1),
     module="meteostat.providers.gsa.daily",
+    requires=["identifiers.national"],
 )
 
 PROVIDER_GSA_MONTHLY = ProviderSpec(
@@ -609,6 +632,7 @@ PROVIDER_GSA_MONTHLY = ProviderSpec(
     ],
     start=date(1880, 4, 1),
     module="meteostat.providers.gsa.monthly",
+    requires=["identifiers.national"],
 )
 
 
@@ -637,6 +661,7 @@ PROVIDER_ERA5 = ProviderSpec(
     ],
     start=date(1950, 1, 1),
     module="meteostat.providers.era5.hourly",
+    requires=["latitude", "longitude"],
 )
 
 PROVIDER_REANALYSIS = ProviderSpec(
@@ -660,6 +685,7 @@ PROVIDER_REANALYSIS = ProviderSpec(
         Parameter.WDIR,
     ],  # Bias-corrected parameters plus raw wind direction passthrough
     start=date(1950, 1, 1),
+    requires=["latitude", "longitude"],
 )
 
 

@@ -72,3 +72,57 @@ class TestFetchData:
 
         assert isinstance(df, pd.DataFrame)
         assert not df.empty
+
+
+def _make_spec(requires) -> ProviderSpec:
+    return ProviderSpec(
+        id="test",
+        name="Test",
+        granularity=Granularity.HOURLY,
+        priority=Priority.NONE,
+        grade=None,
+        license=None,
+        parameters=[Parameter.TEMP],
+        start=date(2000, 1, 1),
+        requires=requires,
+    )
+
+
+class TestRequires:
+    """Test filtering of providers by the station fields they require"""
+
+    def _filter(self, requires, station: Station) -> list:
+        service = ProviderService(providers=[_make_spec(requires)])
+        req = Request(
+            granularity=Granularity.HOURLY,
+            providers=["test"],
+            parameters=[Parameter.TEMP],
+            station=station,
+        )
+        return service.filter_providers(req, station)
+
+    def test_no_requirements(self):
+        assert self._filter([], Station(id="$0001")) == ["test"]
+
+    def test_missing_identifier(self):
+        station = Station(id="10637", identifiers={"wmo": "10637"})
+        assert self._filter(["identifiers.national"], station) == []
+
+    def test_present_identifier(self):
+        station = Station(id="10637", identifiers={"national": "01420"})
+        assert self._filter(["identifiers.national"], station) == ["test"]
+
+    def test_missing_coordinate(self):
+        station = Station(id="$0001", latitude=50.0)
+        assert self._filter(["latitude", "longitude"], station) == []
+
+    def test_present_coordinates(self):
+        station = Station(id="$0001", latitude=50.0, longitude=8.0)
+        assert self._filter(["latitude", "longitude"], station) == ["test"]
+
+    def test_alternatives(self):
+        requires = [("identifiers.ghcnd", "identifiers.ghcn")]
+        assert self._filter(requires, Station(id="1", identifiers={"ghcn": "X"})) == [
+            "test"
+        ]
+        assert self._filter(requires, Station(id="1")) == []
