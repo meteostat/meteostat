@@ -126,3 +126,13 @@ class TestRequires:
             Provider.HOURLY
         ]
         assert self._filter(requires, Station(id="1")) == []
+
+    def test_alternatives_as_list(self):
+        requires = [["identifiers.ghcnd", "identifiers.ghcn"]]
+        assert _make_spec(requires).requires == [
+            ("identifiers.ghcnd", "identifiers.ghcn")
+        ]
+        assert self._filter(requires, Station(id="1", identifiers={"ghcn": "X"})) == [
+            Provider.HOURLY
+        ]
+        assert self._filter(requires, Station(id="1")) == []

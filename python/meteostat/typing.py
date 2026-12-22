@@ -70,6 +70,13 @@ class ProviderSpec:
     # alternatives of which at least one is required.
     requires: List[str | Tuple[str, ...]] = field(default_factory=list)
 
+    def __post_init__(self) -> None:
+        # Alternatives may arrive as lists (e.g. from JSON); store them as tuples
+        self.requires = [
+            tuple(requirement) if isinstance(requirement, list) else requirement
+            for requirement in self.requires
+        ]
+
 
 @dataclass
 class ParameterSpec:
