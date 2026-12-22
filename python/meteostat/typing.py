@@ -4,7 +4,7 @@ Meteostat Typing
 
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, Tuple
 
 from meteostat.core.validator import Validator
 from meteostat.enumerations import (
@@ -65,6 +65,17 @@ class ProviderSpec:
     end: Optional[date] = None  # The end date of the provider's data
     countries: Optional[list[str]] = None  # List of supported countries
     module: Optional[str] = None  # Module path to the provider's API
+    # Station fields the provider needs to fetch data (e.g. "latitude" or
+    # "identifiers.national"). All entries are required; a tuple lists
+    # alternatives of which at least one is required.
+    requires: List[str | Tuple[str, ...]] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        # Alternatives may arrive as lists (e.g. from JSON); store them as tuples
+        self.requires = [
+            tuple(requirement) if isinstance(requirement, list) else requirement
+            for requirement in self.requires
+        ]
 
 
 @dataclass

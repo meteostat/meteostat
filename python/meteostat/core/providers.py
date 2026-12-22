@@ -31,6 +31,27 @@ def _as_datetime(value: Optional[date]) -> Optional[datetime]:
     return datetime.combine(value, datetime.min.time()) if value else None
 
 
+def _has_field(station: Station, path: str) -> bool:
+    """
+    Check if a station has a value for a field path (e.g. "identifiers.wmo")
+    """
+    if path.startswith("identifiers."):
+        return bool(station.identifiers.get(path.split(".", 1)[1]))
+    return getattr(station, path, None) is not None
+
+
+def meets_requirements(provider: ProviderSpec, station: Station) -> bool:
+    """
+    Check if a station has all fields a provider requires
+    """
+    return all(
+        any(_has_field(station, path) for path in requirement)
+        if isinstance(requirement, tuple)
+        else _has_field(station, requirement)
+        for requirement in provider.requires
+    )
+
+
 class ProviderService:
     """
     Provider Service
@@ -164,6 +185,15 @@ class ProviderService:
                     "Skipping provider '%s' as it does not serve the station's country ('%s')",
                     provider_id,
                     station.country,
+                )
+                return False
+
+            # Filter out providers which need station fields the station lacks
+            if not meets_requirements(provider, station):
+                logger.info(
+                    "Skipping provider '%s' as the station lacks required fields (%s)",
+                    provider_id,
+                    provider.requires,
                 )
                 return False
 

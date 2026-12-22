@@ -161,6 +161,13 @@ class Provider(Model):
         examples=[["DE"]],
     )
     parameters: list[str] = Field(examples=[["temp", "prcp"]])
+    requires: list[str | list[str]] = Field(
+        description="Station fields the provider needs (e.g. "
+        '"identifiers.national" or "latitude"). Every entry is required; '
+        "an entry that is a list names alternatives of which at least one is "
+        "required",
+        examples=[["latitude", "longitude"]],
+    )
 
 
 class ProvidersResponse(Response):
