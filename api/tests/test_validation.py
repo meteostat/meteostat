@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -98,6 +98,25 @@ def test_hourly_period_datetimes():
     assert period.start.hour == 6
     assert period.end.hour == 13
     assert period.end.utcoffset().total_seconds() == 3600
+
+
+def test_hourly_period_daylight_saving():
+    # 00:45 to 01:15 UTC, the clocks go back at 01:00 UTC (02:45+02:00 to 02:15+01:00)
+    period = validation.hourly_period(
+        "2024-10-27T00:45Z", "2024-10-27T01:15Z", "Europe/Berlin", 30
+    )
+    assert period.end.astimezone(UTC) - period.start.astimezone(UTC) == timedelta(
+        minutes=30
+    )
+    # 30 days and 50 minutes, but only 29 days and 23:50 hours of wall time
+    error = _error(
+        validation.hourly_period,
+        "2024-10-27T00:30Z",
+        "2024-11-26T01:20Z",
+        "Europe/Berlin",
+        30,
+    )
+    assert error.detail == "The date range must not exceed 30 days for hourly data"
 
 
 def test_hourly_period_required():
