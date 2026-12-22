@@ -236,6 +236,10 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
     Build a time series response from source data
     """
     df = _selected(data.df, opts.parameters)
+    if df is not None:
+        # Periods without any data are left out
+        values = [p for p in opts.parameters if p in df.columns]
+        df = df[df[values].notna().any(axis=1)]
     end = opts.request.end
     # Years are for climate normals only
     assert not isinstance(end, int)
