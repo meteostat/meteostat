@@ -19,10 +19,12 @@ class Point:
     def __init__(
         self, latitude: float, longitude: float, elevation: Optional[int] = None
     ) -> None:
-        if latitude < -90 or latitude > 90:
+        # Chained comparisons also reject NaN, which would otherwise pass
+        # both bounds checks and silently yield NaN distances downstream
+        if not -90 <= latitude <= 90:
             raise ValueError("Latitude must be between -90 and 90")
 
-        if longitude < -180 or longitude > 180:
+        if not -180 <= longitude <= 180:
             raise ValueError("Longitude must be between -180 and 180")
 
         self.latitude = latitude
