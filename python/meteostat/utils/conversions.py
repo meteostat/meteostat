@@ -180,9 +180,12 @@ def percentage_to_okta(value: int | float | None) -> Optional[int]:
     """
     Convert cloud cover percentage to oktas
     """
-    if value is None or pd.isna(value):
+    if value is None or pd.isna(value) or not math.isfinite(value):
         return None
-    return round(float(value) / 12.5)
+    # Oktas are defined on a 0-8 scale (see the CLDC validators), so clamp
+    # out-of-range percentages from upstream sources instead of emitting
+    # values the schema would reject
+    return max(0, min(8, round(float(value) / 12.5)))
 
 
 def jcm2_to_wm2(value: int | float | None) -> Optional[int]:
