@@ -35,6 +35,16 @@ class TestConfigService:
         result = config._parse_env_value("myint", "42")
         assert result == 42
 
+    def test_load_env_with_bool_for_int_keeps_default(self, monkeypatch):
+        """Test a JSON boolean for an int setting is skipped, not read as 1"""
+
+        class TestConfig(ConfigService):
+            myint: int = 42
+
+        monkeypatch.setenv("TEST_MYINT", "true")
+        config = TestConfig(prefix="TEST")
+        assert config.myint == 42
+
     def test_parse_env_value_bool(self):
         """Test parsing bool environment variable"""
 
