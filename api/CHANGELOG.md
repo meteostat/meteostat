@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/meteostat/meteostat/compare/api-v0.2.2...api-v0.3.0) (2026-12-24)
+
+
+### Features
+
+* add station requirements to provider metadata ([#394](https://github.com/meteostat/meteostat/issues/394)) ([4ead734](https://github.com/meteostat/meteostat/commit/4ead7346e7f8c9099b90fb4a448b1a11abdb877b))
+
+
+### Bug Fixes
+
+* **api:** compare hourly ranges in UTC across daylight saving changes ([#393](https://github.com/meteostat/meteostat/issues/393)) ([f9bd698](https://github.com/meteostat/meteostat/commit/f9bd698baa25ed989adc4b2d7c9bb3b76f3a3aaf))
+
 ## [0.2.2](https://github.com/meteostat/meteostat/compare/api-v0.2.1...api-v0.2.2) (2026-12-17)
 
 
