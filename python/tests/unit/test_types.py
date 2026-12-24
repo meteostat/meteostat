@@ -153,6 +153,14 @@ class TestValidateParsedValue:
             validate_parsed_value(value, expected_type, original_type, "is_active")
         assert "boolean type only accepts" in str(excinfo.value)
 
+    def test_validate_parsed_value_bool_rejected_for_int(self):
+        """Test a boolean is not accepted as an int (bool subclasses int)"""
+        for value in (True, False):
+            with pytest.raises(ValueError) as excinfo:
+                validate_parsed_value(value, int, int, "age")
+            assert "has type bool" in str(excinfo.value)
+            assert "but expected int" in str(excinfo.value)
+
     def test_validate_parsed_value_optional_with_none(self):
         """Test validation of None value for Optional type"""
         original_type = str | None

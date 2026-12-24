@@ -132,6 +132,15 @@ def validate_parsed_value(
             f"but boolean type only accepts 0, 1, true, or false"
         )
 
+    # bool is a subclass of int, so isinstance(True, int) is True. A JSON
+    # boolean is never a valid value for a non-boolean setting (for
+    # example MS_CACHE_TTL=true must not silently become a TTL of 1).
+    if isinstance(value, bool) and expected_type is not bool:
+        raise ValueError(
+            f"Environment variable '{property_name}' has type bool "
+            f"but expected {type_name}"
+        )
+
     # Get the origin type for parameterized generics (e.g., list[str] -> list)
     origin_type = get_origin(expected_type)
 
