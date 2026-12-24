@@ -164,7 +164,7 @@ def _get_time_origin(group: str, bucket: str) -> Optional[int]:
         )
         raw = _get_chunk(url)
 
-        if raw is None:
+        if not raw:
             return None
 
         try:
@@ -178,11 +178,22 @@ def _get_time_origin(group: str, bucket: str) -> Optional[int]:
     return _time_origin_cache[key]
 
 
+class ChunkUnavailable(Exception):
+    """
+    A Zarr chunk couldn't be fetched or decoded right now (worth retrying later)
+    """
+
+
 def _get_chunk(url: str) -> Optional[bytes]:
     """
     Fetch a single Zarr chunk, retrying a few times on the CDS backend's
     intermittent "LICENSES_NOT_ACCEPTED" 403 (seen even for an already
     licensed, otherwise working key)
+
+    Returns empty bytes if the chunk isn't stored (404): Zarr doesn't write
+    chunks which only hold the fill value, which is the case for every chunk
+    of a grid block ERA5-Land has no land cells in (e.g. small islands).
+    Returns None if the chunk couldn't be fetched.
     """
     headers = {"Authorization": f"Bearer {config.copernicus_cds_api_key}"}
 
@@ -191,6 +202,10 @@ def _get_chunk(url: str) -> Optional[bytes]:
 
         if response.status_code == 200:
             return response.content
+
+        if response.status_code == 404:
+            logger.debug(f"ERA5 chunk '{url}' isn't stored (no data)")
+            return b""
 
         if response.status_code == 403 and "LICENSES_NOT_ACCEPTED" in response.text:
             sleep(0.5)
@@ -205,7 +220,7 @@ def _get_chunk(url: str) -> Optional[bytes]:
     return None
 
 
-@cache_service.cache(TTL.MONTH, "pickle")
+@cache_service.cache(TTL.MONTH, "pickle", cache_none=True)
 def get_chunk_series(
     raw_var: str,
     lat_chunk_idx: int,
@@ -221,22 +236,26 @@ def get_chunk_series(
     Cached per chunk (each covering ~3.85 years for this grid cell), so a
     query for a sub-range of an already-fetched chunk is served entirely
     from the local cache.
+
+    Returns None if the chunk isn't stored (no data for this grid block),
+    which is cached too. Raises ChunkUnavailable if it can't be fetched or
+    decoded, which isn't cached.
     """
     try:
         import numcodecs
-    except ImportError:
+    except ImportError as error:
         logger.warning(
             "The ERA5 provider requires the 'numcodecs' package. "
             "Install the 'extras' dependency group to use this provider."
         )
-        return None
+        raise ChunkUnavailable("numcodecs is not installed") from error
 
     group, bucket = RAW_VAR_GROUP[raw_var]
 
     origin = _get_time_origin(group, bucket)
 
     if origin is None:
-        return None
+        raise ChunkUnavailable(f"No time origin for '{group}'")
 
     url = (
         f"{config.era5_endpoint}/{bucket}/arco/reanalysis_era5_land/"
@@ -246,6 +265,9 @@ def get_chunk_series(
     raw = _get_chunk(url)
 
     if raw is None:
+        raise ChunkUnavailable(f"Could not fetch '{url}'")
+
+    if not raw:
         return None
 
     try:
@@ -264,6 +286,16 @@ def get_chunk_series(
 
     except Exception as error:
         logger.error(error, exc_info=True)
+        raise ChunkUnavailable(f"Could not decode '{url}'") from error
+
+
+def _get_chunk_series_or_none(*args: int | str) -> Optional[pd.DataFrame]:
+    """
+    Like get_chunk_series, but None if the chunk is currently unavailable
+    """
+    try:
+        return get_chunk_series(*args)
+    except ChunkUnavailable:
         return None
 
 
@@ -313,7 +345,7 @@ def get_series(
         chunk_df
         for time_chunk_idx in range(start_chunk, end_chunk + 1)
         if (
-            chunk_df := get_chunk_series(
+            chunk_df := _get_chunk_series_or_none(
                 raw_var,
                 lat_chunk_idx,
                 lon_chunk_idx,
