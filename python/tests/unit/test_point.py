@@ -4,7 +4,10 @@ Test Point class
 The code is licensed under the MIT license.
 """
 
+import math
+
 import pytest
+
 from meteostat import Point
 
 
@@ -36,6 +39,23 @@ class TestPointValidation:
         with pytest.raises(Exception) as excinfo:
             Point(91.0, 90.0)
         assert str(excinfo.value) == "Latitude must be between -90 and 90"
+
+    @pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf])
+    def test_point_non_finite_latitude(self, value):
+        """
+        It should raise an exception for non-finite latitudes (NaN would
+        otherwise pass both bounds checks)
+        """
+        with pytest.raises(ValueError, match="Latitude must be between -90 and 90"):
+            Point(value, 90.0)
+
+    @pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf])
+    def test_point_non_finite_longitude(self, value):
+        """
+        It should raise an exception for non-finite longitudes
+        """
+        with pytest.raises(ValueError, match="Longitude must be between -180 and 180"):
+            Point(45.0, value)
 
     def test_point_invalid_longitude(self):
         """
