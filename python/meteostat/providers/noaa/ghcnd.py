@@ -161,6 +161,15 @@ def dly_to_df(ftp: FTP, station_id: str) -> pd.DataFrame:
             all_dicts[element]["DAY"] += [str(day)]
             all_dicts[element][element.upper()] += [value]
 
+    # Drop elements without a single usable value (all missing or flagged):
+    # their empty columns can't form dates, and pandas would type them float
+    all_dicts = {
+        element: values for element, values in all_dicts.items() if values["ID"]
+    }
+
+    if not all_dicts:
+        return pd.DataFrame(index=pd.Index([], name="MM/DD/YYYY"))
+
     # Create dataframes from dict
     all_dfs = {}
     for element in list(all_dicts.keys()):
