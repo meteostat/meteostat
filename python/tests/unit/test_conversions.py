@@ -234,6 +234,18 @@ class TestCloudCoverConversions:
         """Test percentage to okta conversion with NaN"""
         assert percentage_to_okta(np.nan) is None
 
+    def test_percentage_to_okta_out_of_range(self):
+        """Out-of-range percentages are treated as missing"""
+        assert percentage_to_okta(112) is None
+        assert percentage_to_okta(100.1) is None
+        assert percentage_to_okta(-20) is None
+        assert percentage_to_okta(-999) is None
+
+    def test_percentage_to_okta_with_infinity(self):
+        """Test percentage to okta conversion with infinity"""
+        assert percentage_to_okta(float("inf")) is None
+        assert percentage_to_okta(float("-inf")) is None
+
 
 class TestRadiationConversions:
     """Test radiation conversion functions"""

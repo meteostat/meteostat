@@ -180,7 +180,11 @@ def percentage_to_okta(value: int | float | None) -> Optional[int]:
     """
     Convert cloud cover percentage to oktas
     """
-    if value is None or pd.isna(value):
+    if value is None or pd.isna(value) or not math.isfinite(value):
+        return None
+    # Percentages outside 0-100 are invalid or missing-data markers
+    # (e.g. -1, -999), so drop them instead of mapping them to oktas
+    if not 0 <= value <= 100:
         return None
     return round(float(value) / 12.5)
 
