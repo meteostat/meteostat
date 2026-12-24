@@ -103,6 +103,16 @@ def test_empty_range(client):
     assert response.json()["meta"]["licenses"] == []
 
 
+def test_empty_periods(client):
+    # Station 10640 has no precipitation data
+    url = "/stations/10640/hourly?start=2024-01-01&end=2024-01-01&parameters="
+
+    assert client.get(f"{url}prcp").json()["data"] == []
+    data = client.get(f"{url}temp,prcp").json()["data"]
+    assert len(data) == 24
+    assert data[0]["prcp"] is None
+
+
 @pytest.mark.parametrize(
     "query, name",
     [
