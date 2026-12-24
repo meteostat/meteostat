@@ -331,8 +331,11 @@ class TimeSeries:
             return 0.0
 
         if parameter:
+            # Count the squashed frame fetch() returns, not the raw data:
+            # the same timestamp may be present once per source, and
+            # counting every source row would report completeness above 1
             return round(
-                self.count(parameter) / target_length,
+                df[parameter].count() / target_length,
                 2,
             )
 

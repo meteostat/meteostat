@@ -432,3 +432,49 @@ class TestTimeSeriesStartEnd:
         completeness = ts.completeness(Parameter.TEMP)
         expected = 6 / 31
         assert abs(completeness - round(expected, 2)) < 0.01
+
+
+class TestCompletenessMultipleSources:
+    """Completeness must not count the same timestamp once per source"""
+
+    @staticmethod
+    def _ts(rows):
+        stations_df = pd.DataFrame(
+            {"latitude": [50.0], "longitude": [8.0], "elevation": [100]},
+            index=pd.Index(["TEST"], name="id"),
+        )
+        index = pd.MultiIndex.from_tuples(rows, names=["station", "time", "source"])
+        df = pd.DataFrame({"temp": [1.0] * len(rows)}, index=index)
+        return TimeSeries(
+            granularity=Granularity.DAILY,
+            stations=stations_df,
+            df=df,
+            start=datetime(2024, 1, 1),
+            end=datetime(2024, 1, 2),
+        )
+
+    def test_same_day_from_two_sources_counts_once(self):
+        """One of two days present from two sources is 50% complete"""
+        ts = self._ts(
+            [
+                ("TEST", pd.Timestamp("2024-01-01"), "ghcnd"),
+                ("TEST", pd.Timestamp("2024-01-01"), "dwd_daily"),
+            ]
+        )
+
+        assert ts.completeness(Parameter.TEMP) == 0.5
+        assert ts.completeness() == 0.5
+
+    def test_full_range_from_two_sources_is_not_above_one(self):
+        """Both days present from two sources each is 100%, not 200%"""
+        ts = self._ts(
+            [
+                ("TEST", pd.Timestamp("2024-01-01"), "ghcnd"),
+                ("TEST", pd.Timestamp("2024-01-01"), "dwd_daily"),
+                ("TEST", pd.Timestamp("2024-01-02"), "ghcnd"),
+                ("TEST", pd.Timestamp("2024-01-02"), "dwd_daily"),
+            ]
+        )
+
+        assert ts.completeness(Parameter.TEMP) == 1.0
+        assert ts.completeness() == 1.0
