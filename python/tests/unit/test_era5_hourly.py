@@ -5,10 +5,12 @@ from unittest.mock import MagicMock
 import numpy as np
 import numcodecs
 import pandas as pd
+import pytest
 
 import meteostat as ms
 from meteostat.providers.era5 import hourly as era5_hourly
 from meteostat.providers.era5.hourly import (
+    ChunkUnavailable,
     _grid_index,
     GRID_LAT_START,
     GRID_LON_START,
@@ -90,10 +92,25 @@ def test_get_chunk_gives_up_after_retries_exhausted(mocker):
 
 def test_get_chunk_returns_none_on_other_error_status(mocker):
     mock_network = mocker.patch("meteostat.providers.era5.hourly.network_service")
-    mock_network.get.return_value = MagicMock(status_code=404, text="Not Found")
+    mock_network.get.return_value = MagicMock(status_code=500, text="Server Error")
 
     assert era5_hourly._get_chunk("https://example.test/chunk") is None
     assert mock_network.get.call_count == 1
+
+
+def test_get_chunk_returns_empty_bytes_for_chunk_not_stored(mocker):
+    """
+    It should report a 404 as a chunk which isn't stored (empty bytes) rather
+    than a failure: Zarr doesn't write chunks which only hold the fill value,
+    e.g. every chunk of a grid block without ERA5-Land land cells
+    """
+    mock_logger = mocker.patch("meteostat.providers.era5.hourly.logger")
+    mock_network = mocker.patch("meteostat.providers.era5.hourly.network_service")
+    mock_network.get.return_value = MagicMock(status_code=404, text="Not Found")
+
+    assert era5_hourly._get_chunk("https://example.test/chunk") == b""
+    assert mock_network.get.call_count == 1
+    mock_logger.warning.assert_not_called()
 
 
 # ---- _get_time_origin ----
@@ -111,6 +128,13 @@ def test_get_time_origin_returns_none_when_chunk_fetch_fails(mocker):
     mocker.patch.object(era5_hourly, "_get_chunk", return_value=None)
 
     assert era5_hourly._get_time_origin("group-fail", "bucket-fail") is None
+
+
+def test_get_time_origin_returns_none_when_chunk_not_stored(mocker):
+    era5_hourly._time_origin_cache.clear()
+    mocker.patch.object(era5_hourly, "_get_chunk", return_value=b"")
+
+    assert era5_hourly._get_time_origin("group-empty", "bucket-empty") is None
 
 
 def test_get_time_origin_returns_none_on_malformed_payload(mocker):
@@ -143,32 +167,73 @@ def test_get_time_origin_parses_and_caches(mocker):
 # ---- get_chunk_series ----
 
 
-def test_get_chunk_series_returns_none_without_numcodecs(mocker):
+def test_get_chunk_series_raises_without_numcodecs(mocker):
     mocker.patch.dict(sys.modules, {"numcodecs": None})
 
-    assert era5_hourly.get_chunk_series.__wrapped__("t2m", 0, 0, 0, 0, 0) is None
+    with pytest.raises(ChunkUnavailable):
+        era5_hourly.get_chunk_series.__wrapped__("t2m", 0, 0, 0, 0, 0)
 
 
-def test_get_chunk_series_returns_none_when_origin_missing(mocker):
+def test_get_chunk_series_raises_when_origin_missing(mocker):
     mocker.patch.object(era5_hourly, "_get_time_origin", return_value=None)
 
-    assert era5_hourly.get_chunk_series.__wrapped__("t2m", 0, 0, 0, 0, 0) is None
+    with pytest.raises(ChunkUnavailable):
+        era5_hourly.get_chunk_series.__wrapped__("t2m", 0, 0, 0, 0, 0)
 
 
-def test_get_chunk_series_returns_none_when_chunk_fetch_fails(mocker):
+def test_get_chunk_series_raises_when_chunk_fetch_fails(mocker):
     mocker.patch.object(era5_hourly, "_get_time_origin", return_value=0)
     mocker.patch.object(era5_hourly, "_get_chunk", return_value=None)
 
-    assert era5_hourly.get_chunk_series.__wrapped__("t2m", 0, 0, 0, 0, 0) is None
+    with pytest.raises(ChunkUnavailable):
+        era5_hourly.get_chunk_series.__wrapped__("t2m", 0, 0, 0, 0, 0)
 
 
-def test_get_chunk_series_returns_none_on_malformed_payload(mocker):
+def test_get_chunk_series_raises_on_malformed_payload(mocker):
     mocker.patch.object(era5_hourly, "_get_time_origin", return_value=0)
     mocker.patch.object(
         era5_hourly, "_get_chunk", return_value=b"not-a-valid-blosc-payload"
     )
 
+    with pytest.raises(ChunkUnavailable):
+        era5_hourly.get_chunk_series.__wrapped__("t2m", 0, 0, 0, 0, 0)
+
+
+def test_get_chunk_series_returns_none_when_chunk_not_stored(mocker):
+    mocker.patch.object(era5_hourly, "_get_time_origin", return_value=0)
+    mocker.patch.object(era5_hourly, "_get_chunk", return_value=b"")
+
     assert era5_hourly.get_chunk_series.__wrapped__("t2m", 0, 0, 0, 0, 0) is None
+
+
+@pytest.fixture
+def chunk_cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(ms.config, "cache_directory", str(tmp_path))
+    monkeypatch.setattr(ms.config, "cache_enable", True)
+    monkeypatch.setattr(ms.config, "cache_autoclean", False)
+
+
+def test_get_chunk_series_caches_chunk_not_stored(mocker, chunk_cache):
+    """
+    It should cache a chunk which isn't stored, so it isn't requested again
+    on every run
+    """
+    mocker.patch.object(era5_hourly, "_get_time_origin", return_value=0)
+    mock_get_chunk = mocker.patch.object(era5_hourly, "_get_chunk", return_value=b"")
+
+    assert era5_hourly.get_chunk_series("t2m", 269, 146, 0, 0, 19) is None
+    assert era5_hourly.get_chunk_series("t2m", 269, 146, 0, 0, 19) is None
+    assert mock_get_chunk.call_count == 1
+
+
+def test_get_chunk_series_does_not_cache_failed_fetch(mocker, chunk_cache):
+    mocker.patch.object(era5_hourly, "_get_time_origin", return_value=0)
+    mock_get_chunk = mocker.patch.object(era5_hourly, "_get_chunk", return_value=None)
+
+    for _ in range(2):
+        with pytest.raises(ChunkUnavailable):
+            era5_hourly.get_chunk_series("t2m", 269, 146, 0, 0, 19)
+    assert mock_get_chunk.call_count == 2
 
 
 def test_get_chunk_series_decodes_real_payload(mocker):
@@ -213,6 +278,19 @@ def test_get_series_returns_none_when_origin_missing(mocker):
 def test_get_series_returns_none_when_all_chunks_missing(mocker):
     mocker.patch.object(era5_hourly, "_get_time_origin", return_value=0)
     mocker.patch.object(era5_hourly, "get_chunk_series", return_value=None)
+
+    result = era5_hourly.get_series(
+        50.0, 8.0, "t2m", pd.Timestamp("2023-01-01"), pd.Timestamp("2023-01-02")
+    )
+
+    assert result is None
+
+
+def test_get_series_returns_none_when_all_chunks_unavailable(mocker):
+    mocker.patch.object(era5_hourly, "_get_time_origin", return_value=0)
+    mocker.patch.object(
+        era5_hourly, "get_chunk_series", side_effect=ChunkUnavailable("down")
+    )
 
     result = era5_hourly.get_series(
         50.0, 8.0, "t2m", pd.Timestamp("2023-01-01"), pd.Timestamp("2023-01-02")
