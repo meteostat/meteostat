@@ -191,11 +191,11 @@ def percentage_to_okta(value: int | float | None) -> Optional[int]:
 
 def jcm2_to_wm2(value: int | float | None) -> Optional[int]:
     """
-    Convert Joule/CM^2 to Watt/M^2
+    Convert hourly energy (J/cm²) to average irradiance (W/m²).
     """
     if value is None or pd.isna(value):
         return None
-    return round(float(value) * 2.78)
+    return round(float(value) * 10_000 / 3_600)
 
 
 def to_direction(value: int | float | None) -> Optional[str]:
