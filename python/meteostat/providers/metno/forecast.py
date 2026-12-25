@@ -181,7 +181,9 @@ def get_df(latitude: float, longitude: float, elevation: int) -> Optional[pd.Dat
         return df
 
     except HTTPError as error:
-        status_code = error.response.status_code if error.response else "unknown"
+        status_code = (
+            error.response.status_code if error.response is not None else "unknown"
+        )
         logger.warning(
             f"Couldn't load weather forecast from met.no (status: {status_code})"
         )

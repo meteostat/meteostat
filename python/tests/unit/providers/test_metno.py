@@ -11,10 +11,12 @@ hourly values refer to the hour up to the time.
 The code is licensed under the MIT license.
 """
 
+import logging
 from datetime import datetime
 
 import pandas as pd
 import pytest
+import requests
 
 import meteostat as ms
 from meteostat.enumerations import Parameter as P
@@ -67,3 +69,25 @@ def test_precipitation_of_the_hour_up_to_the_time(df):
 def test_weather_condition_of_the_hour_up_to_the_time(df):
     assert df.loc[datetime(2026, 12, 9, 4), P.COCO] == 14  # lightsnow
     assert df.loc[datetime(2026, 12, 7, 11), P.COCO] == 3  # cloudy (10-11)
+
+
+def test_http_error_logs_status_code(monkeypatch, caplog):
+    # An error response is falsy (Response.__bool__ is Response.ok)
+    response = requests.Response()
+    response.status_code = 403
+    monkeypatch.setattr(ms.config, "metno_user_agent", "meteostat-tests")
+    monkeypatch.setattr(forecast.network_service, "get", lambda url, **kwargs: response)
+    with caplog.at_level(logging.WARNING, logger="meteostat"):
+        assert forecast.get_df(59.91, 10.75, 10) is None
+    assert "(status: 403)" in caplog.text
+
+
+def test_http_error_without_response(monkeypatch, caplog):
+    def get(url, **kwargs):
+        raise requests.HTTPError("no response")
+
+    monkeypatch.setattr(ms.config, "metno_user_agent", "meteostat-tests")
+    monkeypatch.setattr(forecast.network_service, "get", get)
+    with caplog.at_level(logging.WARNING, logger="meteostat"):
+        assert forecast.get_df(59.91, 10.75, 10) is None
+    assert "(status: unknown)" in caplog.text
