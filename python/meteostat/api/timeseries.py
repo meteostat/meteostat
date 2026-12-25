@@ -363,7 +363,15 @@ class TimeSeries:
                 continue
             for validator in parameter.validators:
                 if isinstance(validator, Validator):
-                    test = validator.test(df[col], df, col)
+                    if validator.ignore_na:
+                        # Missing values are not invalid values: only test
+                        # the rows which actually carry a value, like
+                        # schema cleaning does. Otherwise any gap (including
+                        # the rows fill=True adds) fails validation.
+                        present = df[col].notna()
+                        test = validator.test(df.loc[present, col], df[present], col)
+                    else:
+                        test = validator.test(df[col], df, col)
                 else:
                     test = validator(df[col], df, col)
 

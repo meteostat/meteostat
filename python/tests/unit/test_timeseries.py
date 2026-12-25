@@ -432,3 +432,72 @@ class TestTimeSeriesStartEnd:
         completeness = ts.completeness(Parameter.TEMP)
         expected = 6 / 31
         assert abs(completeness - round(expected, 2)) < 0.01
+
+
+class TestTimeSeriesValidate:
+    """Test TimeSeries.validate() method"""
+
+    @pytest.fixture
+    def stations_df(self):
+        return pd.DataFrame(
+            {
+                "name": ["Test"],
+                "latitude": [50.0],
+                "longitude": [8.0],
+                "elevation": [100],
+            },
+            index=pd.Index(["TEST"], name="id"),
+        )
+
+    def _make_ts(self, stations_df, values, end=datetime(2024, 1, 3)):
+        dates = pd.date_range("2024-01-01", periods=len(values), freq="D")
+        index = pd.MultiIndex.from_arrays(
+            [["TEST"] * len(values), dates, ["meteostat"] * len(values)],
+            names=["station", "time", "source"],
+        )
+        df = pd.DataFrame({Parameter.TEMP: values}, index=index)
+        return TimeSeries(
+            granularity=Granularity.DAILY,
+            stations=stations_df,
+            df=df,
+            start=datetime(2024, 1, 1),
+            end=end,
+        )
+
+    def test_validate_ignores_missing_values(self, stations_df):
+        """Missing values must not fail validation of in-range data"""
+        ts = self._make_ts(stations_df, [10.0, None, 12.0])
+        assert ts.validate() is True
+
+    def test_validate_ignores_filled_gaps(self, stations_df):
+        """Rows added by fill=True for gaps must not fail validation"""
+        ts = self._make_ts(stations_df, [10.0, 11.0, 12.0], end=datetime(2024, 1, 5))
+        assert ts.validate() is True
+
+    def test_validate_rejects_out_of_range_values(self, stations_df):
+        """Present values outside the valid range still fail validation"""
+        ts = self._make_ts(stations_df, [10.0, 999.0, 12.0])
+        assert ts.validate() is False
+
+    def test_validate_strict_validators_still_fail_on_missing(
+        self, stations_df, monkeypatch
+    ):
+        """Validators without ignore_na keep failing on missing values"""
+        from types import SimpleNamespace
+
+        import meteostat.api.timeseries as timeseries_module
+        from meteostat.core.validator import Validator
+
+        spec = SimpleNamespace(
+            validators=[
+                Validator(lambda series: series > 0),
+                lambda series, df, col: True,
+            ]
+        )
+        monkeypatch.setattr(
+            timeseries_module.parameter_service,
+            "get_parameter",
+            lambda parameter_id, granularity: spec,
+        )
+        ts = self._make_ts(stations_df, [10.0, None, 12.0])
+        assert ts.validate() is False
