@@ -5,6 +5,7 @@ The code is licensed under the MIT license.
 """
 
 import io
+import math
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
@@ -105,6 +106,20 @@ class TestNearby:
     def test_limit(self, mock_get):
         df = ms.nearby(FRANKFURT, radius=50000, limit=1)
         assert list(df.index) == ["10640"]
+
+    @pytest.mark.parametrize(
+        ("kwargs", "match"),
+        [
+            ({"limit": -1}, "Limit must not be negative"),
+            ({"radius": -1}, "Radius must not be negative"),
+            ({"radius": math.nan}, "Radius must not be negative"),
+        ],
+    )
+    def test_negative_radius_or_limit_rejected(self, kwargs, match):
+        # A negative limit must not reach DataFrame.head(), where it would
+        # silently drop stations from the end instead of limiting the result
+        with pytest.raises(ValueError, match=match):
+            ms.nearby(FRANKFURT, **kwargs)
 
     def test_no_stations_in_radius(self, mock_get):
         df = ms.nearby(ms.Point(0.0, 0.0), radius=1000)
