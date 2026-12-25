@@ -37,6 +37,16 @@ def nearby(
         Stations indexed by ID, with the same columns as ``ms.stations()``
         plus a ``distance`` column (meters)
     """
+    # Reject negative values instead of letting them reach the filters
+    # below: a negative limit would make DataFrame.head() drop stations
+    # from the end of the result, and a negative or NaN radius would
+    # silently match nothing. The negated comparison also rejects NaN.
+    if not radius >= 0:
+        raise ValueError("Radius must not be negative")
+
+    if not limit >= 0:
+        raise ValueError("Limit must not be negative")
+
     df = stations()
 
     lat1 = np.radians(point.latitude)
