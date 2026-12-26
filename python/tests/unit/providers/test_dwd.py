@@ -249,7 +249,10 @@ class TestDwdClimatFindFile:
 
 
 class TestDwdPoi:
-    """POI files of Dresden-Klotzsche (10488) and Fichtelberg (10578), 2026-12-06/07"""
+    """
+    POI files of Dresden-Klotzsche (10488) and Fichtelberg (10578), 2026-12-06/07,
+    and Berlin-Dahlem (10381), 2026-12-25/26
+    """
 
     @pytest.fixture(autouse=True)
     def local_poi(self, monkeypatch):
@@ -294,6 +297,18 @@ class TestDwdPoi:
         assert df.loc[datetime(2026, 12, 7, 9), P.CLDC] == 8  # 100 %
         assert df.loc[datetime(2026, 12, 7, 6), P.CLDC] == 6  # 75 %
         assert df.loc[datetime(2026, 12, 7, 5), P.CLDC] == 0  # 0 %
+
+    def test_weather_condition(self):
+        df = self.get("10488")
+        assert df.loc[datetime(2026, 12, 7, 8), P.COCO] == 4  # 4: overcast
+        assert df.loc[datetime(2026, 12, 6, 22), P.COCO] == 15  # 15: snowfall
+
+    def test_weather_condition_with_missing_values(self):
+        df = self.get("10381")
+        assert pd.isna(df.loc[datetime(2026, 12, 26, 6), P.COCO])  # ---
+        assert df.loc[datetime(2026, 12, 26, 7), P.COCO] == 7  # 7: light rain
+        assert df.loc[datetime(2026, 12, 26, 8), P.COCO] == 5  # 5: fog
+        assert df.loc[datetime(2026, 12, 25, 8), P.COCO] == 3  # 3: cloudy
 
     def test_missing_values(self):
         assert pd.isna(self.get("10578").loc[datetime(2026, 12, 7, 9), P.PRES])  # ---
