@@ -11,6 +11,7 @@ All fixtures are **real data**, trimmed to a few records, except where marked _c
 | `dwd/ftp/.../monthly/kl/recent/monatswerte_KL_01420_akt.zip` | DWD Open Data, monthly KL | Frankfurt/Main (01420) | 2026-06..08 |
 | `dwd/ftp/.../CLIMAT/monthly/qc/*/recent/10637.txt` | DWD CLIMAT | Frankfurt (10637) | 2025 |
 | `dwd/poi/10488-BEOB.csv`, `10578-BEOB.csv` | DWD POI (`weather/weather_reports/poi`) | Dresden-Klotzsche, Fichtelberg | 2026-12-06/07 |
+| `dwd/poi/10381-BEOB.csv` | DWD POI (`weather/weather_reports/poi`) | Berlin-Dahlem | 2026-12-25/26 (missing weather code at 06 UTC, downloaded 2026-12-26) |
 | `dwd/mosmix/MOSMIX_L_LATEST_10637.kmz` | DWD MOSMIX_L | Frankfurt (10637) | issued 2026-12-07 09 UTC, 9 time steps |
 | `eccc/*.json` | MSC GeoMet API (api.weather.gc.ca) | Ottawa CDA RCS (6105978), Ottawa Intl (6106001), Toronto Intl A (6158731), Delhi CS (6131983) | hourly 2025-04-03; daily 2025-02-05..10; monthly 2005 |
 | `gsa/*.json` | GeoSphere Austria Data Hub | Wien Hohe Warte (5904; SYNOP 11035) | hourly/daily 2026-01-09..11; monthly 2026-01..03; SYNOP 2026-11-02 06–12 UTC |
