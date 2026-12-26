@@ -380,6 +380,50 @@ class TestFillDf:
         # Should have 4 rows (2 stations × 2 days)
         assert len(result) == 4
 
+    @pytest.mark.parametrize(
+        "start, end, freq, times",
+        [
+            # 1 January, 00:00 to 03:00 in India (UTC+05:30)
+            (
+                "2023-12-31 18:30",
+                "2023-12-31 21:30",
+                "1h",
+                ["2023-12-31 19:00", "2023-12-31 20:00", "2023-12-31 21:00"],
+            ),
+            (
+                "2024-01-01 12:00",
+                "2024-01-04 12:00",
+                "1D",
+                ["2024-01-02", "2024-01-03", "2024-01-04"],
+            ),
+            (
+                "2024-01-01 12:00",
+                "2024-04-01",
+                "1MS",
+                ["2024-02-01", "2024-03-01", "2024-04-01"],
+            ),
+        ],
+    )
+    def test_fill_df_start_between_rows(self, start, end, freq, times):
+        """Test that data is kept if the start isn't a full hour, day or month"""
+        idx = pd.MultiIndex.from_product(
+            [["station1"], pd.to_datetime([times[0], times[2]])],
+            names=["station", "time"],
+        )
+        df = pd.DataFrame({"temp": [20.0, 22.0]}, index=idx)
+
+        result = fill_df(
+            df, start=pd.Timestamp(start), end=pd.Timestamp(end), freq=freq
+        )
+
+        expected = pd.DataFrame(
+            {"temp": [20.0, np.nan, 22.0]},
+            index=pd.MultiIndex.from_product(
+                [["station1"], pd.to_datetime(times)], names=["station", "time"]
+            ),
+        )
+        pd.testing.assert_frame_equal(result, expected, check_freq=False)
+
 
 class TestLocalize:
     """Test localize function"""

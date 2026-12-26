@@ -122,10 +122,16 @@ def fill_df(
     """
     Fill a DataFrame with a complete date range for each station
     """
+    # Rows sit on full hours, days or months, but the start may lie in between
+    # (e.g. midnight in India is 18:30 UTC): count from midnight, so that the
+    # range matches the existing rows
+    start = pd.Timestamp(start)
+    times = pd.date_range(start=start.normalize(), end=end, freq=freq)
+
     try:
         iterables = [
             df.index.get_level_values("station").unique(),
-            pd.date_range(start=start, end=end, freq=freq),
+            times[times >= start],
         ]
         names = ["station", "time"]
         if "source" in df.index.names:
