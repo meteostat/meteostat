@@ -10,6 +10,8 @@ The code is licensed under the MIT license.
 
 from datetime import datetime
 from ftplib import FTP
+from pathlib import Path
+from zipfile import ZipFile
 
 import pandas as pd
 import pytest
@@ -96,6 +98,38 @@ class TestDwdHourly:
     def test_weather_condition(self, df):
         assert df.loc[datetime(2026, 11, 20, 11), P.COCO] == 7  # WW 161: light rain
         assert pd.isna(df.loc[datetime(2026, 11, 20, 10), P.COCO])  # WW -1
+
+
+class TestDwdHourlyFileMatch:
+    """Matching a station's file, by national ID, among historical files"""
+
+    @pytest.fixture(autouse=True)
+    def historical_files(self, monkeypatch, tmp_path: Path):
+        """File names of DWD, with one constructed row each"""
+        directory = tmp_path / hourly.BASE_DIR.strip("/") / "air_temperature/historical"
+        directory.mkdir(parents=True)
+        for station, period, temp in (
+            ("00044", "20070401_20251231", 4.4),
+            ("00704", "19910101_20251231", 7.4),
+        ):
+            name = f"stundenwerte_TU_{station}_{period}_hist.zip"
+            with ZipFile(directory / name, "w") as zipped:
+                zipped.writestr(
+                    f"produkt_tu_stunde_{period}_{station}.txt",
+                    "STATIONS_ID;MESS_DATUM;QN_9;TT_TU;RF_TU;eor\n"
+                    f"{station};2024010100;3;{temp};90.0;eor\n",
+                )
+        monkeypatch.setattr(hourly, "get_ftp_connection", lambda: FakeFTP(tmp_path))
+
+    def test_ignores_start_date_matching_station_id(self):
+        # The record of 00044 starts on 2007-04-01, which contains 00704
+        df = hourly.get_df("air_temperature", "historical", "00704")
+        assert df is not None
+        assert df[P.TEMP].to_list() == [7.4]
+
+    def test_returns_none_without_file_of_station(self):
+        # 07040 is part of that date as well, but has no file
+        assert hourly.get_df("air_temperature", "historical", "07040") is None
 
 
 class TestDwdDaily:

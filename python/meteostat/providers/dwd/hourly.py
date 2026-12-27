@@ -123,7 +123,9 @@ def get_df(parameter_dir: str, mode: str, station_id: str) -> Optional[pd.DataFr
 
     ftp = get_ftp_connection()
     try:
-        remote_file = find_file(ftp, f"{parameter['dir']}/{mode}", station_id)
+        # Historical file names contain dates (stundenwerte_TU_00044_20070401_...):
+        # without the underscores, 00704 would match that start date
+        remote_file = find_file(ftp, f"{parameter['dir']}/{mode}", f"_{station_id}_")
 
         if remote_file is None:
             return None
