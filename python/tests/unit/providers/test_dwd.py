@@ -310,6 +310,10 @@ class TestDwdPoi:
         assert df.loc[datetime(2026, 12, 26, 8), P.COCO] == 5  # 5: fog
         assert df.loc[datetime(2026, 12, 25, 8), P.COCO] == 3  # 3: cloudy
 
+    @pytest.mark.parametrize("code", ["x", float("inf"), 8.5, None])
+    def test_unexpected_weather_code(self, code):
+        assert poi.get_coco(code) is None
+
     def test_missing_values(self):
         assert pd.isna(self.get("10578").loc[datetime(2026, 12, 7, 9), P.PRES])  # ---
 

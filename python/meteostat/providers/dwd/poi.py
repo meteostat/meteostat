@@ -68,7 +68,13 @@ def get_coco(code: str | int | float) -> Union[int, None]:
     if pd.isna(code):
         return None
     # A column with missing values is read as float: 8.0 -> "8"
-    return COCO_MAP.get(str(int(code)))
+    try:
+        number = float(code)
+    except (TypeError, ValueError):
+        return None
+    if not number.is_integer():
+        return None
+    return COCO_MAP.get(str(int(number)))
 
 
 @cache_service.cache(TTL.HOUR, "pickle")
