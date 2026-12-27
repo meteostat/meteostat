@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.4.2](https://github.com/meteostat/meteostat/compare/v2.4.1...v2.4.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* **python:** count each timestamp once in completeness() ([#404](https://github.com/meteostat/meteostat/issues/404)) ([12e25db](https://github.com/meteostat/meteostat/commit/12e25db87760420beac699262e68ffe6a486cded))
+* **python:** don't fail validate() on missing values ([#408](https://github.com/meteostat/meteostat/issues/408)) ([3a97225](https://github.com/meteostat/meteostat/commit/3a9722542e9c2da230382b240c89ffcbf31c7dff))
+* **python:** don't return DWD hourly data of another station ([#410](https://github.com/meteostat/meteostat/issues/410)) ([c278660](https://github.com/meteostat/meteostat/commit/c2786603843047d7a923078c6f2c21cf1a48fd2d))
+* **python:** keep data when filling from a start between two rows ([#409](https://github.com/meteostat/meteostat/issues/409)) ([3c7c114](https://github.com/meteostat/meteostat/commit/3c7c1145fc791f842c3b2867da88e0aec5e429df))
+* **python:** keep DWD POI weather codes if some are missing ([#411](https://github.com/meteostat/meteostat/issues/411)) ([5dfe8a6](https://github.com/meteostat/meteostat/commit/5dfe8a6876c3ac6c371ab64ee89d1fd141b9f47e))
+* **python:** log the HTTP status of failed met.no requests ([#407](https://github.com/meteostat/meteostat/issues/407)) ([7145e99](https://github.com/meteostat/meteostat/commit/7145e99cbcf30828494d4ed5845c76241596db5b))
+* **python:** reject negative radius and limit in nearby() ([#405](https://github.com/meteostat/meteostat/issues/405)) ([309d3f1](https://github.com/meteostat/meteostat/commit/309d3f1b6125a7a5e596239b1ea1c53a8ca57813))
+
 ## [2.4.1](https://github.com/meteostat/meteostat/compare/v2.4.0...v2.4.1) (2026-12-24)
 
 
