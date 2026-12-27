@@ -7,7 +7,7 @@ Parameters: https://www.dwd.de/DE/leistungen/met_verfahren_mosmix/mosmix_paramet
 import re
 from io import BytesIO
 from typing import Optional
-from datetime import datetime
+from datetime import datetime, timezone
 from zipfile import ZipFile
 from lxml import etree  # type: ignore
 
@@ -80,7 +80,7 @@ def get_df(station: str) -> Optional[pd.DataFrame]:
     # Parse KML
     tree = etree.fromstring(kml)
 
-    # Skip stale forecasts
+    # Skip stale forecasts (the issue time is in UTC)
     issue_time = datetime.strptime(
         tree.xpath(
             "//kml:kml/kml:Document/kml:ExtendedData/"
@@ -88,9 +88,9 @@ def get_df(station: str) -> Optional[pd.DataFrame]:
             namespaces=tree.nsmap,
         )[0].text,
         "%Y-%m-%dT%H:%M:%S.%fZ",
-    )
+    ).replace(tzinfo=timezone.utc)
     if (
-        datetime.now() - issue_time
+        datetime.now(timezone.utc) - issue_time
     ).total_seconds() > config.dwd_mosmix_staleness_threshold:
         return None
 

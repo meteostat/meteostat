@@ -8,7 +8,7 @@ values in the fixture, in the source's units.
 The code is licensed under the MIT license.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from ftplib import FTP
 from pathlib import Path
 from zipfile import ZipFile
@@ -398,3 +398,45 @@ class TestDwdMosmix:
     def test_weather_condition(self, df):
         assert df.loc[datetime(2026, 12, 7, 10), P.COCO] == 4  # ww 3: overcast
         assert df.loc[datetime(2026, 12, 8, 8), P.COCO] == 7  # ww 61: light rain
+
+
+def fake_datetime(hours_after_issue: float, utc_offset: float) -> type[datetime]:
+    """datetime whose now() is the given time after the fixture's issue time"""
+    utc_now = datetime(2026, 12, 7, 9, tzinfo=timezone.utc) + timedelta(
+        hours=hours_after_issue
+    )
+
+    class FakeDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            if tz is None:
+                # Naive local time of a machine at the given UTC offset
+                local = utc_now + timedelta(hours=utc_offset)
+                return local.replace(tzinfo=None)
+            return utc_now.astimezone(tz)
+
+    return FakeDatetime
+
+
+@pytest.mark.parametrize(
+    "hours_after_issue, utc_offset, fresh",
+    [
+        (2, 0, True),
+        (2, 13, True),  # New Zealand summer time
+        (6, 9, True),  # Japan
+        (13, 0, False),
+        (13, -10, False),  # Hawaii
+    ],
+)
+def test_dwd_mosmix_staleness_in_utc(monkeypatch, hours_after_issue, utc_offset, fresh):
+    kmz = FIXTURES / "dwd" / "mosmix" / "MOSMIX_L_LATEST_10637.kmz"
+    monkeypatch.setattr(
+        mosmix.network_service, "get", lambda url, **kwargs: fixture_response(kmz)
+    )
+    monkeypatch.setattr(
+        mosmix, "datetime", fake_datetime(hours_after_issue, utc_offset)
+    )
+
+    result = mosmix.get_df("10637")
+
+    assert (result is not None) is fresh
