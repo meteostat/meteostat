@@ -17,7 +17,7 @@ def minimum(value: int | float) -> Validator:
     def _func(series: Series) -> Series:
         return series >= value
 
-    return Validator(_func)
+    return Validator(_func, ignore_na=True)
 
 
 def maximum(value: int | float) -> Validator:
@@ -28,4 +28,4 @@ def maximum(value: int | float) -> Validator:
     def _func(series: Series) -> Series:
         return series <= value
 
-    return Validator(_func)
+    return Validator(_func, ignore_na=True)
