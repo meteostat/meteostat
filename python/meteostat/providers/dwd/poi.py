@@ -61,11 +61,20 @@ COCO_MAP = {
 }
 
 
-def get_coco(code: str | int) -> Union[int, None]:
+def get_coco(code: str | int | float) -> Union[int, None]:
     """
     Map DWD POI weather condition codes to Meteostat condicodes
     """
-    return COCO_MAP.get(str(code))
+    if pd.isna(code):
+        return None
+    # A column with missing values is read as float: 8.0 -> "8"
+    try:
+        number = float(code)
+    except (TypeError, ValueError):
+        return None
+    if not number.is_integer():
+        return None
+    return COCO_MAP.get(str(int(number)))
 
 
 @cache_service.cache(TTL.HOUR, "pickle")
