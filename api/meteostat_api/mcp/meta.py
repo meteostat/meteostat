@@ -6,19 +6,17 @@ from fastmcp import FastMCP
 from fastmcp.tools.base import ToolResult
 
 from meteostat_api.core import meta
-from meteostat_api.core.context import Context
 from meteostat_api.core.models import ParametersResponse, ProvidersResponse
-from meteostat_api.mcp.dependencies import context_dependency
+from meteostat_api.dependencies import ContextDep
 from meteostat_api.mcp.errors import map_errors
 from meteostat_api.mcp.params import Units
 from meteostat_api.mcp.results import READ_ONLY, output_schema, result
 
 
-def register(mcp: FastMCP, context: Context) -> None:
+def register(mcp: FastMCP) -> None:
     """
     Register the meta information tools
     """
-    ContextDep = context_dependency(context)
 
     @mcp.tool(
         annotations=READ_ONLY,
@@ -26,8 +24,8 @@ def register(mcp: FastMCP, context: Context) -> None:
     )
     @map_errors
     def list_parameters(
+        context: ContextDep,
         units: Units = "metric",
-        context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
         """
         List all meteorological parameters (e.g. temp, prcp, wspd) with their
@@ -43,7 +41,7 @@ def register(mcp: FastMCP, context: Context) -> None:
     )
     @map_errors
     def list_providers(
-        context: Context = ContextDep,  # type: ignore[assignment]
+        context: ContextDep,
     ) -> ToolResult:
         """
         List the data providers (e.g. national weather services) with their

@@ -7,7 +7,7 @@ from fastapi.responses import Response
 
 from meteostat_api.core import meta
 from meteostat_api.core.models import ParametersResponse, ProvidersResponse
-from meteostat_api.http.dependencies import ContextDep
+from meteostat_api.dependencies import ContextDep
 from meteostat_api.http.errors import ERROR_RESPONSES
 from meteostat_api.http.params import UnitsQuery
 from meteostat_api.http.responses import respond

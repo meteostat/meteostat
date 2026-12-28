@@ -1,22 +1,24 @@
 """
 App factory
 
-``create_app()`` builds the FastAPI application, with the MCP server mounted
-at ``/mcp``. Images built on top of the Meteostat API image import it to add
-routes, middleware, MCP tools and data sources (see README).
+``create_app()`` builds the FastAPI application, with the MCP server at
+``/mcp`` (``app.mcp()``). Images built on top of the Meteostat API image
+import it to add routes, middleware, MCP tools and data sources (see README).
 """
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, suppress
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager, suppress
 
 import anyio.to_thread
+import fastmcp
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
-from fastmcp.utilities.lifespan import combine_lifespans
+from fastmcp import FastMCP
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from meteostat_api import mcp as mcp_server
 from meteostat_api.config import Settings
 from meteostat_api.core.context import Context
 from meteostat_api.http import meta as meta_routes
@@ -26,7 +28,6 @@ from meteostat_api.http import timeseries as timeseries_routes
 from meteostat_api.http import openapi
 from meteostat_api.http.errors import install_error_handlers
 from meteostat_api.http.middleware import HeadMiddleware
-from meteostat_api.mcp import create_mcp
 from meteostat_api.sources import Sources
 from meteostat_api.sources.library import configure_user_agent
 from meteostat_api.version import VERSION
@@ -41,16 +42,50 @@ RETRY_DELAYS = (1, 2, 5, 10, 30)
 
 class _MCPPath:
     """
-    Serve the MCP endpoint at ``/mcp`` without a redirect to ``/mcp/``
+    Serve the MCP endpoint at ``/mcp/`` too, without a redirect to ``/mcp``
     """
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and scope["path"] == MCP_PATH:
-            scope = dict(scope, path=f"{MCP_PATH}/", raw_path=f"{MCP_PATH}/".encode())
+        if scope["type"] == "http" and scope["path"] == f"{MCP_PATH}/":
+            scope = dict(scope, path=MCP_PATH, raw_path=MCP_PATH.encode())
         await self.app(scope, receive, send)
+
+
+@contextmanager
+def _any_host_and_origin() -> Iterator[None]:
+    """
+    Accept any ``Host`` and ``Origin`` header at the MCP endpoint
+
+    ``app.mcp()`` validates them, so that only local hosts and
+    ``FASTAPI_PUBLIC_URL`` reach the server. The Meteostat API is deployed
+    behind arbitrary hostnames and serves public, read-only data without
+    sessions, so it keeps accepting all of them, unless the guard is turned
+    on explicitly with ``FASTMCP_HTTP_HOST_ORIGIN_PROTECTION``.
+    """
+    settings = fastmcp.settings
+    if settings.http_host_origin_protection:
+        yield
+        return
+    hosts, origins = settings.http_allowed_hosts, settings.http_allowed_origins
+    settings.http_allowed_hosts = settings.http_allowed_origins = ["*"]
+    try:
+        yield
+    finally:
+        settings.http_allowed_hosts, settings.http_allowed_origins = hosts, origins
+
+
+def _create_mcp(app: FastAPI, context: Context) -> FastMCP:
+    """
+    Serve the MCP server at ``/mcp``, in the app's process and lifespan
+    """
+    with _any_host_and_origin():
+        mcp = app.mcp(MCP_PATH, **mcp_server.server_options(context))
+    mcp_server.register(mcp, context.settings)
+    app.add_middleware(_MCPPath)
+    return mcp
 
 
 async def _load(app: FastAPI) -> None:
@@ -114,10 +149,6 @@ def create_app(
     context = Context(sources=sources, settings=settings)
     configure_user_agent(VERSION)
 
-    mcp = create_mcp(context) if settings.mcp else None
-    mcp_app = mcp.http_app(path="/", stateless_http=True) if mcp else None
-    lifespans = [lifespan] + ([mcp_app.lifespan] if mcp_app else [])
-
     app = FastAPI(
         title="Meteostat API",
         summary="Historical weather and climate data",
@@ -126,11 +157,10 @@ def create_app(
         openapi_tags=openapi.TAGS,
         license_info={"name": "MIT", "identifier": "MIT"},
         contact={"name": "Meteostat", "url": "https://meteostat.net"},
-        lifespan=combine_lifespans(*lifespans),
+        lifespan=lifespan,
     )
     app.state.ready = False
     app.state.context = context
-    app.state.mcp = mcp
 
     install_error_handlers(app)
     app.include_router(meta_routes.router)
@@ -167,9 +197,7 @@ def create_app(
 
     openapi.configure_openapi(app)
 
-    if mcp_app:
-        app.mount(MCP_PATH, mcp_app)
-        app.add_middleware(_MCPPath)
+    app.state.mcp = _create_mcp(app, context) if settings.mcp else None
     app.add_middleware(HeadMiddleware, mcp_path=MCP_PATH)
 
     return app

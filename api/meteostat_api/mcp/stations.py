@@ -9,22 +9,20 @@ from fastmcp.tools.base import ToolResult
 from pydantic import Field
 
 from meteostat_api.core import stations
-from meteostat_api.core.context import Context
 from meteostat_api.core.models import (
     StationListResponse,
     StationWithInventoryResponse,
 )
-from meteostat_api.mcp.dependencies import context_dependency
+from meteostat_api.dependencies import ContextDep
 from meteostat_api.mcp.errors import map_errors
 from meteostat_api.mcp.params import Fields, StationFields, StationId
 from meteostat_api.mcp.results import READ_ONLY, output_schema, result
 
 
-def register(mcp: FastMCP, context: Context) -> None:
+def register(mcp: FastMCP) -> None:
     """
     Register the weather station tools
     """
-    ContextDep = context_dependency(context)
 
     @mcp.tool(
         annotations=READ_ONLY,
@@ -32,6 +30,7 @@ def register(mcp: FastMCP, context: Context) -> None:
     )
     @map_errors
     def find_stations(
+        context: ContextDep,
         query: Annotated[
             str | None,
             Field(
@@ -84,7 +83,6 @@ def register(mcp: FastMCP, context: Context) -> None:
         ] = stations.DEFAULT_LIMIT,
         offset: Annotated[int, Field(description="Number of results to skip")] = 0,
         fields: StationFields = None,
-        context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
         """
         Find weather stations, in one of these ways:
@@ -124,6 +122,7 @@ def register(mcp: FastMCP, context: Context) -> None:
     )
     @map_errors
     def get_station(
+        context: ContextDep,
         station: StationId,
         include_inventory: Annotated[
             bool,
@@ -137,7 +136,6 @@ def register(mcp: FastMCP, context: Context) -> None:
             ),
         ] = False,
         fields: Fields = None,
-        context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
         """
         Get a weather station's meta data (name, country, region,

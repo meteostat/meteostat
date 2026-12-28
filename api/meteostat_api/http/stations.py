@@ -13,7 +13,7 @@ from meteostat_api.core.models import (
     StationListResponse,
     StationResponse,
 )
-from meteostat_api.http.dependencies import ContextDep
+from meteostat_api.dependencies import ContextDep
 from meteostat_api.http.errors import ERROR_RESPONSES, NOT_FOUND_RESPONSE
 from meteostat_api.http.params import FieldsQuery, StationPath
 from meteostat_api.http.responses import respond

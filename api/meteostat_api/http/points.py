@@ -13,7 +13,7 @@ from meteostat_api.core.models import (
     PointNormalsResponse,
     PointTimeSeriesResponse,
 )
-from meteostat_api.http.dependencies import ContextDep
+from meteostat_api.dependencies import ContextDep
 from meteostat_api.http.errors import ERROR_RESPONSES
 from meteostat_api.http.params import (
     DailyEnd,

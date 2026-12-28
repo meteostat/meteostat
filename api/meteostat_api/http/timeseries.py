@@ -8,7 +8,7 @@ from fastapi.responses import Response
 from meteostat_api.core import timeseries
 from meteostat_api.core.catalog import Granularity
 from meteostat_api.core.models import NormalsResponse, TimeSeriesResponse
-from meteostat_api.http.dependencies import ContextDep
+from meteostat_api.dependencies import ContextDep
 from meteostat_api.http.errors import ERROR_RESPONSES, NOT_FOUND_RESPONSE
 from meteostat_api.http.params import (
     DailyEnd,

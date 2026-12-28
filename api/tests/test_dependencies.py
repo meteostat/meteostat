@@ -2,9 +2,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from fastmcp import Client
 
-from meteostat_api.core.context import Context
-from meteostat_api.http.dependencies import ContextDep
-from meteostat_api.mcp.dependencies import context_dependency
+from meteostat_api.dependencies import ContextDep
 
 
 async def test_same_sources_for_http_and_mcp(app: FastAPI):
@@ -16,13 +14,26 @@ async def test_same_sources_for_http_and_mcp(app: FastAPI):
         return {}
 
     @app.state.mcp.tool
-    def mcp_tool(context: Context = context_dependency(app.state.context)) -> str:
+    def mcp_tool(context: ContextDep) -> str:
         """Test tool"""
         seen["mcp"] = context
         return "ok"
 
     with TestClient(app) as client:
         client.get("/test/sources")
+        # Through the MCP endpoint of the app (app.mcp())
+        response = client.post(
+            "/mcp",
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "tools/call",
+                "params": {"name": "mcp_tool", "arguments": {}},
+            },
+            headers={"Accept": "application/json, text/event-stream"},
+        )
+        assert response.status_code == 200
+        assert seen.pop("mcp") is app.state.context
     async with Client(app.state.mcp) as client:
         tools = await client.list_tools()
         await client.call_tool("mcp_tool", {})

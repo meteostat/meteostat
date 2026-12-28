@@ -1,10 +1,19 @@
 """
-MCP server factory
+MCP server
+
+The app creates the server with ``app.mcp(**server_options(context))`` and
+adds the tools with ``register(mcp, settings)``.
 """
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
 
 from fastmcp import FastMCP
 
+from meteostat_api.config import Settings
 from meteostat_api.core.context import Context
+from meteostat_api.dependencies import CONTEXT_KEY
 from meteostat_api.mcp import meta, stations, timeseries
 from meteostat_api.version import VERSION
 
@@ -15,20 +24,31 @@ stations and for any location (computed from nearby weather stations).
 """
 
 
-def create_mcp(context: Context) -> FastMCP:
+def server_options(context: Context) -> dict[str, Any]:
     """
-    Create the Meteostat MCP server
+    Arguments of the Meteostat MCP server (``FastMCP()``)
 
-    Tools get the data sources and settings from ``context``, the same
-    object the HTTP API uses.
+    Its lifespan provides ``context``, the same object the HTTP API uses, to
+    the tools (see ``meteostat_api.dependencies``).
     """
-    mcp = FastMCP(
-        "Meteostat",
-        instructions=INSTRUCTIONS,
-        version=VERSION,
-        mask_error_details=True,
-    )
-    meta.register(mcp, context)
-    stations.register(mcp, context)
-    timeseries.register(mcp, context)
-    return mcp
+
+    @asynccontextmanager
+    async def lifespan(_: FastMCP) -> AsyncIterator[dict[str, Any]]:
+        yield {CONTEXT_KEY: context}
+
+    return {
+        "name": "Meteostat",
+        "instructions": INSTRUCTIONS,
+        "version": VERSION,
+        "mask_error_details": True,
+        "lifespan": lifespan,
+    }
+
+
+def register(mcp: FastMCP, settings: Settings) -> None:
+    """
+    Register the Meteostat tools
+    """
+    meta.register(mcp)
+    stations.register(mcp)
+    timeseries.register(mcp, settings)

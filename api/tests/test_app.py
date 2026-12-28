@@ -1,4 +1,5 @@
 import meteostat as ms
+import pytest
 from fastapi.testclient import TestClient
 
 from meteostat_api import __version__, create_app
@@ -42,6 +43,26 @@ def test_mcp_mounted(client):
 
         assert response.status_code == 200
         assert "Meteostat" in response.text
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [{"Host": "api.example.com"}, {"Origin": "https://example.com"}],
+)
+def test_mcp_any_host_and_origin(client, headers):
+    response = client.post("/mcp", json=INITIALIZE, headers={**MCP_HEADERS, **headers})
+
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "status"), [("GET", "/mcp", 405), ("POST", "/mcp/foo", 404)]
+)
+def test_mcp_errors_are_problems(client, method, path, status):
+    response = client.request(method, path, headers=MCP_HEADERS)
+
+    assert response.status_code == status
+    assert response.headers["content-type"] == "application/problem+json"
 
 
 def test_mcp_disabled(sources):

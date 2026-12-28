@@ -261,9 +261,9 @@ Readiness check. Returns `200` with `{"status": "ok"}` once the instance can ser
 
 ## MCP Server
 
-The Meteostat API also serves an [MCP](https://modelcontextprotocol.io) server, built with [FastMCP](https://gofastmcp.com), at `/mcp` (Streamable HTTP, stateless). It runs in the same process as the HTTP API and can be turned off with `MS_API_MCP=false`.
+The Meteostat API also serves an [MCP](https://modelcontextprotocol.io) server, built with [FastMCP](https://gofastmcp.com), at `/mcp` (Streamable HTTP, stateless). It's part of the FastAPI app ([`app.mcp()`](https://fastapi.tiangolo.com/tutorial/mcp/)), so it runs in the same process and lifespan as the HTTP API, behind the same middleware. It can be turned off with `MS_API_MCP=false`.
 
-The tools are written by hand on top of the same core as the HTTP API and return the same `meta`/`data` structure (as structured content, with an output schema):
+The tools are written by hand on top of the same core as the HTTP API, with the same dependency for the data sources and settings, and return the same `meta`/`data` structure (as structured content, with an output schema):
 
 | Tool              | HTTP equivalent                                      |
 | ----------------- | ---------------------------------------------------- |
@@ -277,6 +277,8 @@ The tools are written by hand on top of the same core as the HTTP API and return
 Tools that work for stations and points take either `station` or `lat`/`lon` (and optionally `elevation`), and `get_weather` takes a `granularity`. Lists (e.g. `parameters`, `fields`) are JSON arrays instead of comma-separated strings. Tests check that every tool returns the same result as its HTTP equivalent, including errors.
 
 Errors are returned as tool errors with the same `detail` text as the HTTP API. Unexpected errors never expose exception details.
+
+The MCP server accepts any `Host` and `Origin` header, like the HTTP API. To accept only local hosts and the host of `FASTAPI_PUBLIC_URL` (or `FASTMCP_HTTP_ALLOWED_HOSTS`), set `FASTMCP_HTTP_HOST_ORIGIN_PROTECTION=true`.
 
 ## Configuration
 
@@ -328,7 +330,7 @@ from meteostat_api.sources import Sources
 app = create_app(sources=Sources(stations=MyStationSource()))
 ```
 
-The sources are passed to `create_app()` rather than replaced through FastAPI's `app.dependency_overrides`, which don't apply to MCP tools. Both interfaces get them from the same object, so a replaced source applies to both. Sources with a `load()` method are loaded in the background at startup.
+The sources are passed to `create_app()` rather than replaced through FastAPI's `app.dependency_overrides`, which don't apply to MCP tools. Routes and tools get them from the same object, through the same dependency (`ContextDep`, see [Extensions](#extensions)), so a replaced source applies to both. Sources with a `load()` method are loaded in the background at startup.
 
 ## Extensions
 
@@ -362,13 +364,25 @@ def my_tool(station: str) -> str:
     ...
 ```
 
-Routes and tools added after `create_app()` are included in the OpenAPI schema and the MCP tool list. The app's state also has `context` (`meteostat_api.core.context.Context`), `settings` and `sources`, so extensions can reuse the core:
+Routes and tools added after `create_app()` are included in the OpenAPI schema and the MCP tool list. They can reuse the core with the app's `Context` (`meteostat_api.core.context.Context`: data sources and settings), which routes and tools get with the same dependency, `ContextDep` (hidden from the tool's input schema):
 
 ```python
 from meteostat_api.core.stations import get_station
+from meteostat_api.dependencies import ContextDep
 
-station = get_station(app.state.context, "10637")
+
+@app.get("/stations/{station}/name")
+def station_name(context: ContextDep, station: str) -> str:
+    return get_station(context, station).data.name
+
+
+@app.state.mcp.tool
+def get_station_name(context: ContextDep, station: str) -> str:
+    """Get the name of a weather station"""
+    return get_station(context, station).data.name
 ```
+
+Outside of routes and tools, the context is `app.state.context`.
 
 Extensions are best built on top of the Docker image:
 

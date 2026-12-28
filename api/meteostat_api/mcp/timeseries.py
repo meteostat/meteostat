@@ -9,11 +9,11 @@ from fastmcp import FastMCP
 from fastmcp.tools.base import ToolResult
 from pydantic import Field
 
+from meteostat_api.config import Settings
 from meteostat_api.core import points, timeseries
 from meteostat_api.core.catalog import DEFAULT_NORMALS_PERIOD, Granularity
-from meteostat_api.core.context import Context
 from meteostat_api.core.models import NormalsResult, TimeSeriesResult
-from meteostat_api.mcp.dependencies import context_dependency
+from meteostat_api.dependencies import ContextDep
 from meteostat_api.mcp.errors import map_errors
 from meteostat_api.mcp.params import (
     Elevation,
@@ -34,12 +34,12 @@ WeatherParameters = parameters(
 NormalsParameters = parameters(Granularity.NORMALS)
 
 
-def register(mcp: FastMCP, context: Context) -> None:
+def register(mcp: FastMCP, settings: Settings) -> None:
     """
     Register the weather data tools
+
+    Their descriptions include the limits from ``settings``.
     """
-    ContextDep = context_dependency(context)
-    settings = context.settings
     normals_start, normals_end = DEFAULT_NORMALS_PERIOD
 
     @mcp.tool(
@@ -72,6 +72,7 @@ def register(mcp: FastMCP, context: Context) -> None:
     )
     @map_errors
     def get_weather(
+        context: ContextDep,
         granularity: Annotated[
             str,
             Field(
@@ -94,7 +95,6 @@ def register(mcp: FastMCP, context: Context) -> None:
         timezone: HourlyTimezone = None,
         model: Model = True,
         sources: Sources = False,
-        context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
         if points.is_point(station, lat, lon, elevation):
             return result(
@@ -145,6 +145,7 @@ def register(mcp: FastMCP, context: Context) -> None:
     )
     @map_errors
     def get_climate_normals(
+        context: ContextDep,
         station: OptionalStationId = None,
         lat: Lat = None,
         lon: Lon = None,
@@ -158,7 +159,6 @@ def register(mcp: FastMCP, context: Context) -> None:
         parameters: NormalsParameters = None,  # type: ignore[valid-type]
         units: Units = "metric",
         model: Model = True,
-        context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
         if points.is_point(station, lat, lon, elevation):
             return result(
