@@ -1,14 +1,22 @@
 [
   {
     "login": "clampr",
-    "contributions": 789
+    "contributions": 805
   },
   {
     "login": "mrsjuli",
     "contributions": 316
   },
   {
+    "login": "baimocn",
+    "contributions": 7
+  },
+  {
     "login": "dylanpulver",
+    "contributions": 6
+  },
+  {
+    "login": "AsadullahMaliyawala",
     "contributions": 3
   },
   {
@@ -29,14 +37,6 @@
   },
   {
     "login": "ajhaupt7",
-    "contributions": 1
-  },
-  {
-    "login": "baimocn",
-    "contributions": 1
-  },
-  {
-    "login": "BenSjoberg",
     "contributions": 1
   }
 ]
