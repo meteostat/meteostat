@@ -450,3 +450,14 @@ class TestWeatherConditionConversions:
         assert result[0] == "Clear"
         assert pd.isna(result[1])
         assert result[2] == "Storm"
+
+    def test_to_condition_rejects_fractional_code(self):
+        """A fractional code is invalid data, not a code to truncate."""
+        assert to_condition(1.5) is None
+        assert to_condition(2.9) is None
+        # Integral floats from a float column still map to a condition
+        assert to_condition(1.0) == "Clear"
+
+    def test_to_condition_rejects_bool_and_non_numeric(self):
+        assert to_condition(True) is None
+        assert to_condition("1") is None

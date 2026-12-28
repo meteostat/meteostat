@@ -6,6 +6,7 @@ The code is licensed under the MIT license.
 """
 
 import math
+from numbers import Real
 from typing import Any, Optional
 
 import pandas as pd
@@ -238,6 +239,15 @@ def to_condition(value: Any) -> Optional[str]:
     """
     # Handle None, NaN and pd.NA values
     if value is None or pd.isna(value):
+        return None
+
+    # Condition codes are integers. A fractional value is invalid
+    # data, not a code to truncate (1.5 is not "Clear"), a boolean
+    # is not code 1, and a non-numeric value must not raise here
+    # when this is applied to a whole column.
+    if isinstance(value, bool) or not isinstance(value, Real):
+        return None
+    if not float(value).is_integer():
         return None
 
     if value < 1 or value > 27:
