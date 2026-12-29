@@ -25,7 +25,9 @@ Precipitation (`prcp`) is interpolated conditionally and wind direction (`wdir`)
 
 :::warning[Deprecated]
 `distance_threshold`, `elevation_threshold` and `lapse_rate_threshold` are deprecated and will be removed in Meteostat 3. Passing them raises a `DeprecationWarning`. They still work as before: with `distance_threshold` (meters) and `elevation_threshold` (meters), the nearest station's values are used directly if it is within both (`None`: no limit), and with `lapse_rate_threshold` (meters), temperatures are only adjusted if at least one station's elevation differs from the point's by that much.
-::: See [Interpolation](../interpolation/overview.md#how-it-works) for the methods and [Interpolation Benchmarks](../interpolation/benchmarks.md) for the accuracy of the defaults and options.
+:::
+
+See [Interpolation](../interpolation/overview.md#how-it-works) for the methods and [Interpolation Benchmarks](../interpolation/benchmarks.md) for the accuracy of the defaults and options.
 
 ## Returns
 
