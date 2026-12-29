@@ -1,5 +1,5 @@
 """
-Test IDW (Inverse Distance Weighting) interpolation
+Test ADW (Angular Distance Weighting) interpolation
 
 The code is licensed under the MIT license.
 """
@@ -13,13 +13,13 @@ import pandas as pd
 from datetime import datetime
 from unittest.mock import MagicMock
 
-from meteostat.interpolation.idw import inverse_distance_weighting
+from meteostat.interpolation.adw import angular_distance_weighting
 from meteostat.api.point import Point
 from meteostat.api.timeseries import TimeSeries
 
 
-class TestIDW:
-    """Test IDW interpolation handles edge cases correctly"""
+class TestADW:
+    """Test ADW interpolation handles edge cases correctly"""
 
     def _create_mock_timeseries(self, freq: Optional[str] = "h") -> TimeSeries:
         """Create a mock TimeSeries object."""
@@ -47,7 +47,7 @@ class TestIDW:
         point = Point(50.5, 8.5, 150)
         ts = self._create_mock_timeseries()
 
-        idw_func = inverse_distance_weighting(power=2.0)
+        idw_func = angular_distance_weighting(power=2.0)
         result = idw_func(df, ts, point)
 
         if result.empty:
@@ -77,7 +77,7 @@ class TestIDW:
         point = Point(50.0, 8.0, 100)
         ts = self._create_mock_timeseries()
 
-        idw_func = inverse_distance_weighting(power=2.0)
+        idw_func = angular_distance_weighting(power=2.0)
         result = idw_func(df, ts, point)
 
         assert not result.empty and "temp" in result.columns
@@ -107,7 +107,7 @@ class TestIDW:
         point = Point(50.5, 8.5, 150)
         ts = self._create_mock_timeseries()
 
-        idw_func = inverse_distance_weighting(power=2.0)
+        idw_func = angular_distance_weighting(power=2.0)
         result = idw_func(df, ts, point)
 
         if not result.empty and "temp" in result.columns:
@@ -136,7 +136,7 @@ class TestIDW:
         point = Point(50.05, 8.05, 105)
         ts = self._create_mock_timeseries()
 
-        idw_func = inverse_distance_weighting(power=2.0)
+        idw_func = angular_distance_weighting(power=2.0)
         result = idw_func(df, ts, point)
 
         assert not result.empty
@@ -176,7 +176,7 @@ class TestIDW:
         # Normals-like granularity: no regular frequency
         ts = self._create_mock_timeseries(freq=None)
 
-        idw_func = inverse_distance_weighting(power=2.0)
+        idw_func = angular_distance_weighting(power=2.0)
         result = idw_func(df, ts, point)
 
         assert not result.empty
@@ -205,7 +205,7 @@ class TestIDW:
         point = Point(50.5, 8.5, 150)
         ts = self._create_mock_timeseries()
 
-        idw_func = inverse_distance_weighting(power=2.0)
+        idw_func = angular_distance_weighting(power=2.0)
         result = idw_func(df, ts, point)
 
         assert not result.empty
@@ -215,25 +215,28 @@ class TestIDW:
 
 def _reference_idw(df: pd.DataFrame, freq: Optional[str], power: float = 2.0):
     """
-    Per-timestamp reference implementation (the previous loop) for the
-    vectorized IDW
+    Per-timestamp reference implementation for the vectorized ADW: a station
+    at the point (horizontal distance zero) is used alone where it has data
     """
     rows = []
     for time_idx, group in df.groupby(pd.Grouper(level="time", freq=freq)):
         if group.empty:
             continue
         distance = group["effective_distance"]
-        if distance.min() == 0:
-            weights = (distance == 0).astype(float)
-        else:
-            weights = 1.0 / (distance**power)
-        if weights.sum() == 0 or np.isnan(weights.sum()):
+        at_point = group["distance"] == 0
+        with np.errstate(divide="ignore", over="ignore"):
+            idw = 1.0 / (distance**power)
+        if not np.nansum(np.where(at_point, 1.0, idw)) > 0:
             continue
-        weights = weights / weights.sum()
+        weights = idw.where(~at_point, 0.0)
         row = {}
         for col in ("temp", "prcp"):
-            valid = group[col].notna()
-            valid_weights = weights[valid]
+            valid = group[col].notna() & distance.notna()
+            if (valid & at_point).any():
+                valid = valid & at_point
+                valid_weights = at_point.astype(float)[valid]
+            else:
+                valid_weights = _angular(group[valid], weights[valid])
             if not valid.any() or valid_weights.sum() == 0:
                 row[col] = np.nan
             else:
@@ -243,8 +246,24 @@ def _reference_idw(df: pd.DataFrame, freq: Optional[str], power: float = 2.0):
     return rows
 
 
-class TestIDWVectorized:
-    """The vectorized IDW gives the same result as a per-timestamp loop"""
+def _angular(group: pd.DataFrame, weights: pd.Series) -> pd.Series:
+    """
+    Shepard's angular factor, station by station (point at 50, 8)
+    """
+    x = (group["longitude"] - 8) * 111.32 * np.cos(np.radians(50))
+    y = (group["latitude"] - 50) * 110.57
+    angle = np.arctan2(y, x).to_numpy()
+    w = weights.to_numpy()
+    factor = np.ones(len(w))
+    for i in range(len(w)):
+        j = np.arange(len(w)) != i
+        if w[j].sum() > 0:
+            factor[i] += np.sum(w[j] * (1 - np.cos(angle[i] - angle[j]))) / np.sum(w[j])
+    return weights * factor
+
+
+class TestADWVectorized:
+    """The vectorized ADW gives the same result as a per-timestamp loop"""
 
     def _df(self, times, distances, temps, prcps):
         index = pd.MultiIndex.from_tuples(
@@ -257,8 +276,8 @@ class TestIDWVectorized:
                 "effective_distance": distances,
                 "temp": temps,
                 "prcp": prcps,
-                "latitude": [50.0] * n,
-                "longitude": [8.0] * n,
+                "latitude": [50.0, 50.1, 49.95] * (n // 3),
+                "longitude": [8.1, 8.0, 7.9] * (n // 3),
                 "elevation": [100] * n,
                 "distance": distances,
             },
@@ -279,7 +298,7 @@ class TestIDWVectorized:
         ts = MagicMock(spec=TimeSeries)
         ts.freq = "h"
 
-        result = inverse_distance_weighting(power=2.0)(df, ts, Point(50, 8, 100))
+        result = angular_distance_weighting(power=2.0)(df, ts, Point(50, 8, 100))
         expected = _reference_idw(df, "h")
 
         assert result.index.tolist() == [time for time, _ in expected]
@@ -290,8 +309,10 @@ class TestIDWVectorized:
                     assert np.isnan(actual), (time, col)
                 else:
                     assert actual == pytest.approx(value), (time, col)
-        # The station at the exact location has no temp: NaN, not the others
-        assert np.isnan(result.loc[times[1], "temp"])
+        # The station at the exact location has no temp: the others fill in
+        assert result.loc[times[1], "temp"] == pytest.approx(
+            (5 / 400 + 6 / 900) / (1 / 400 + 1 / 900)
+        )
         assert result.loc[times[1], "prcp"] == pytest.approx(1.0)
         assert result["distance"].eq(0).all()
         assert result["elevation"].eq(100).all()
@@ -307,7 +328,7 @@ class TestIDWVectorized:
         ts = MagicMock(spec=TimeSeries)
         ts.freq = None
 
-        result = inverse_distance_weighting(power=2.0)(df, ts, Point(50, 8, 100))
+        result = angular_distance_weighting(power=2.0)(df, ts, Point(50, 8, 100))
 
         assert result.index.dtype == "int64"
         assert result.index.tolist() == [1, 2]
@@ -339,7 +360,7 @@ class TestIDWVectorized:
         ts = MagicMock(spec=TimeSeries)
         ts.freq = "h"
 
-        result = inverse_distance_weighting(power=power)(df, ts, Point(50, 8, 100))
+        result = angular_distance_weighting(power=power)(df, ts, Point(50, 8, 100))
         expected = _reference_idw(df, "h", power)
 
         assert result.index.tolist() == times
@@ -358,10 +379,146 @@ class TestIDWVectorized:
         ]
         temps = [1.0, 2.0, 6.0, 4.0, 5.0, 9.0, 7.0, 8.0, 9.0]
         df = self._df(times, distances, temps, [0.0] * 9)
+        # All stations in the same direction: no angular effect
+        df["latitude"], df["longitude"] = 50.0, 8.1
         ts = MagicMock(spec=TimeSeries)
         ts.freq = "h"
 
-        result = inverse_distance_weighting(power=0)(df, ts, Point(50, 8, 100))
+        result = angular_distance_weighting(power=0)(df, ts, Point(50, 8, 100))
 
         assert result.index.tolist() == times
         assert result["temp"].tolist() == pytest.approx([3.0, 6.0, 7.0])
+
+
+class TestADWCircularAndConditional:
+    """Vector-averaged directions and conditional amounts"""
+
+    def _df(self, distances, **columns):
+        time = datetime(2024, 1, 1)
+        index = pd.MultiIndex.from_tuples(
+            [(time, s) for s in "ABCD"[: len(distances)]],
+            names=["time", "station"],
+        )
+        return pd.DataFrame(
+            {"effective_distance": distances, "distance": distances, **columns},
+            index=index,
+        )
+
+    def _ts(self):
+        ts = MagicMock(spec=TimeSeries)
+        ts.freq = "h"
+        return ts
+
+    def test_directions_are_averaged_as_vectors(self):
+        df = self._df([1000.0, 1000.0], wdir=[350.0, 10.0])
+        result = angular_distance_weighting(power=2.0, circular=["wdir"])(
+            df, self._ts(), Point(50, 8, 100)
+        )
+        direction = result["wdir"].iloc[0]
+        assert min(direction, 360 - direction) == pytest.approx(0.0, abs=1e-9)
+
+    def test_weighted_direction(self):
+        # Weights 1 and 1/4: closer to 90° than to 180°
+        df = self._df([1000.0, 2000.0], wdir=[90.0, 180.0])
+        result = angular_distance_weighting(power=2.0, circular=["wdir"])(
+            df, self._ts(), Point(50, 8, 100)
+        )
+        # sin: 1 * 1 + 0.25 * 0, cos: 1 * 0 + 0.25 * -1
+        expected = np.degrees(np.arctan2(1.0, -0.25))
+        assert result["wdir"].iloc[0] == pytest.approx(expected)
+
+    def test_directions_which_cancel_out_are_nan(self):
+        df = self._df([1000.0, 1000.0], wdir=[0.0, 180.0])
+        result = angular_distance_weighting(power=2.0, circular=["wdir"])(
+            df, self._ts(), Point(50, 8, 100)
+        )
+        assert np.isnan(result["wdir"].iloc[0])
+
+    def test_directions_without_circular_are_plain_averages(self):
+        df = self._df([1000.0, 1000.0], wdir=[350.0, 10.0])
+        result = angular_distance_weighting(power=2.0)(
+            df, self._ts(), Point(50, 8, 100)
+        )
+        assert result["wdir"].iloc[0] == pytest.approx(180.0)
+
+    def test_conditional_dry_when_wet_stations_have_less_weight(self):
+        # Wet station has a weight of 1/4 of the dry one: dry
+        df = self._df([1000.0, 2000.0], prcp=[0.0, 4.0])
+        result = angular_distance_weighting(power=2.0, conditional=["prcp"])(
+            df, self._ts(), Point(50, 8, 100)
+        )
+        assert result["prcp"].iloc[0] == 0.0
+
+    def test_conditional_wet_averages_wet_stations_only(self):
+        # Wet stations: weights 1 and 1/4 (of 1 + 1/4 + 1/9): wet
+        df = self._df([1000.0, 2000.0, 3000.0], prcp=[2.0, 7.0, 0.0])
+        result = angular_distance_weighting(power=2.0, conditional=["prcp"])(
+            df, self._ts(), Point(50, 8, 100)
+        )
+        expected = (2.0 * 1 + 7.0 * 0.25) / 1.25
+        assert result["prcp"].iloc[0] == pytest.approx(expected)
+
+    def test_conditional_ignores_missing_values(self):
+        df = self._df([1000.0, 2000.0], prcp=[np.nan, 3.0])
+        result = angular_distance_weighting(power=2.0, conditional=["prcp"])(
+            df, self._ts(), Point(50, 8, 100)
+        )
+        assert result["prcp"].iloc[0] == pytest.approx(3.0)
+
+    def test_conditional_all_missing_is_nan(self):
+        df = self._df([1000.0, 2000.0], prcp=[np.nan, np.nan], temp=[1.0, 2.0])
+        result = angular_distance_weighting(power=2.0, conditional=["prcp"])(
+            df, self._ts(), Point(50, 8, 100)
+        )
+        assert np.isnan(result["prcp"].iloc[0])
+        assert np.isfinite(result["temp"].iloc[0])
+
+
+class TestADWDirections:
+    """Stations in the same direction share their weight"""
+
+    # 10 km east of the point (50, 8)
+    EAST = 8 + 10 / (111.32 * np.cos(np.radians(50)))
+    WEST = 8 - 10 / (111.32 * np.cos(np.radians(50)))
+
+    def _df(self, **columns):
+        time = datetime(2024, 1, 1)
+        index = pd.MultiIndex.from_tuples(
+            [(time, s) for s in "ABC"], names=["time", "station"]
+        )
+        return pd.DataFrame(
+            {
+                "effective_distance": [10.0, 10.0, 10.0],
+                "distance": [10.0, 10.0, 10.0],
+                "latitude": [50.0, 50.0, 50.0],
+                "longitude": [self.EAST, self.EAST, self.WEST],
+                **columns,
+            },
+            index=index,
+        )
+
+    def _ts(self):
+        ts = MagicMock(spec=TimeSeries)
+        ts.freq = "h"
+        return ts
+
+    def test_clustered_stations_share_their_weight(self):
+        # Factors: 2 (east), 2 (east), 3 (west): weights 2/7, 2/7, 3/7
+        df = self._df(temp=[0.0, 0.0, 7.0])
+        result = angular_distance_weighting()(df, self._ts(), Point(50, 8, 100))
+        assert result["temp"].iloc[0] == pytest.approx(3.0)
+
+    def test_conditional_amounts_use_the_weights_of_all_stations(self):
+        # Wet: B (2/7) and C (3/7). The amount uses these weights, not
+        # weights of the wet stations alone (which would be equal)
+        df = self._df(prcp=[0.0, 2.0, 4.0])
+        result = angular_distance_weighting(conditional=["prcp"])(
+            df, self._ts(), Point(50, 8, 100)
+        )
+        assert result["prcp"].iloc[0] == pytest.approx(16 / 5)
+
+    def test_missing_values_change_the_factors(self):
+        # Without A, B and C are opposite each other: equal weights
+        df = self._df(temp=[np.nan, 0.0, 7.0])
+        result = angular_distance_weighting()(df, self._ts(), Point(50, 8, 100))
+        assert result["temp"].iloc[0] == pytest.approx(3.5)

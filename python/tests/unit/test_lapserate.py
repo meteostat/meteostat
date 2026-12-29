@@ -8,8 +8,17 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from unittest.mock import MagicMock
+
 from meteostat.enumerations import Parameter
-from meteostat.interpolation.lapserate import apply_lapse_rate
+from meteostat.interpolation.lapserate import apply_lapse_rate, lapse_rate
+
+
+def test_lapse_rate_is_deprecated():
+    ts = MagicMock()
+    ts.fetch.return_value = None
+    with pytest.deprecated_call(match="ms.lapse_rate"):
+        assert lapse_rate(ts) is None
 
 
 class TestLapseRateNaNHandling:

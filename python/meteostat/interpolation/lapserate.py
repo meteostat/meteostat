@@ -1,3 +1,4 @@
+import warnings
 from itertools import combinations
 from statistics import mean
 
@@ -13,16 +14,32 @@ def lapse_rate(ts: TimeSeries, parameter: Parameter = Parameter.TEMP) -> float |
     Calculate the lapse rate (temperature gradient) in degrees Celsius per kilometer
     based on temperature and elevation data from multiple stations.
 
+    .. deprecated::
+        Will be removed in Meteostat 3. The mean of the pairwise gradients is
+        unreliable: pairs of stations at similar elevations produce extreme
+        gradients. Interpolation with such lapse rates was much less accurate
+        than with the default lapse rate of ``ms.interpolate()`` (see the
+        documentation's interpolation benchmarks).
+
     Parameters
     ----------
-    df : pd.DataFrame
-        DataFrame containing temperature and elevation data for multiple stations.
+    ts : TimeSeries
+        Time series of multiple stations with temperature data.
+    parameter : Parameter, optional
+        The temperature parameter (default: TEMP).
 
     Returns
     -------
     float
         Calculated lapse rate in degrees Celsius per kilometer.
     """
+    warnings.warn(
+        "ms.lapse_rate() is deprecated and will be removed in Meteostat 3. "
+        "Its lapse rates are unreliable: use the default lapse rate of "
+        "ms.interpolate() instead.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     df = ts.fetch(location=True)
 
     if df is None or "elevation" not in df.columns or parameter not in df.columns:

@@ -4,7 +4,8 @@ Interpolation Module
 Provides spatial interpolation functions for meteorological data.
 """
 
-from typing import Optional, Union
+import warnings
+from typing import Any, Optional, Union
 
 import numpy as np
 import pandas as pd
@@ -15,7 +16,7 @@ from meteostat.typing import Station
 from meteostat.enumerations import Parameter
 from meteostat.interpolation.lapserate import apply_lapse_rate
 from meteostat.interpolation.nearest import nearest_neighbor
-from meteostat.interpolation.idw import inverse_distance_weighting
+from meteostat.interpolation.adw import angular_distance_weighting
 from meteostat.utils.data import (
     aggregate_sources_by,
     reshape_by_source,
@@ -27,8 +28,15 @@ from meteostat.core.schema import schema_service
 from meteostat.core.logger import logger
 
 
-# Parameters that are categorical and should not use IDW interpolation
-CATEGORICAL_PARAMETERS = {Parameter.WDIR, Parameter.CLDC, Parameter.COCO}
+# Parameters that are categorical and should not use ADW interpolation
+CATEGORICAL_PARAMETERS = {Parameter.CLDC, Parameter.COCO}
+
+# Directions, which ADW averages as unit vectors
+CIRCULAR_PARAMETERS = [Parameter.WDIR]
+
+# Amounts that are often zero, which ADW interpolates conditionally: first
+# whether there is any, then how much
+CONDITIONAL_PARAMETERS = [Parameter.PRCP]
 
 # Location-related columns added during interpolation that aren't part of
 # the weather data schema and must be excluded from it
@@ -179,7 +187,7 @@ def _interpolate_with_nearest_neighbor(
     return nearest_neighbor(df_filtered, ts, point)
 
 
-def _interpolate_with_idw_and_categorical(
+def _interpolate_with_adw_and_categorical(
     df: pd.DataFrame,
     ts: TimeSeries,
     point: Point,
@@ -187,7 +195,7 @@ def _interpolate_with_idw_and_categorical(
     power: float,
 ) -> Optional[pd.DataFrame]:
     """
-    Perform IDW interpolation for non-categorical parameters and nearest neighbor for categorical
+    Perform ADW interpolation for non-categorical parameters and nearest neighbor for categorical
     """
     # For categorical parameters, always use nearest neighbor
     if categorical_cols:
@@ -204,41 +212,45 @@ def _interpolate_with_idw_and_categorical(
     else:
         df_categorical = pd.DataFrame()
 
-    # Perform IDW interpolation for all parameters
-    idw_func = inverse_distance_weighting(power=power)
-    df_idw = idw_func(df, ts, point)
+    # Perform ADW interpolation for all parameters
+    adw_func = angular_distance_weighting(
+        power=power,
+        circular=CIRCULAR_PARAMETERS,
+        conditional=CONDITIONAL_PARAMETERS,
+    )
+    df_adw = adw_func(df, ts, point)
 
-    # Remove categorical columns from IDW result if they exist
-    if not df_categorical.empty and df_idw is not None:
-        # Drop categorical columns from IDW result
-        idw_cols_to_keep = [c for c in df_idw.columns if c not in categorical_cols]
-        df_idw = df_idw[idw_cols_to_keep] if idw_cols_to_keep else pd.DataFrame()
+    # Remove categorical columns from ADW result if they exist
+    if not df_categorical.empty and df_adw is not None:
+        # Drop categorical columns from ADW result
+        adw_cols_to_keep = [c for c in df_adw.columns if c not in categorical_cols]
+        df_adw = df_adw[adw_cols_to_keep] if adw_cols_to_keep else pd.DataFrame()
 
-    # Combine categorical (nearest) and non-categorical (IDW) results
-    if not df_categorical.empty and not df_idw.empty:
-        return pd.concat([df_idw, df_categorical], axis=1)
+    # Combine categorical (nearest) and non-categorical (ADW) results
+    if not df_categorical.empty and not df_adw.empty:
+        return pd.concat([df_adw, df_categorical], axis=1)
     elif not df_categorical.empty:
         return df_categorical
     else:
-        return df_idw
+        return df_adw
 
 
 def _merge_interpolation_results(
     df_nearest: Optional[pd.DataFrame],
-    df_idw: Optional[pd.DataFrame],
+    df_adw: Optional[pd.DataFrame],
     use_nearest: bool,
 ) -> Optional[pd.DataFrame]:
     """
-    Merge nearest neighbor and IDW results with appropriate priority
+    Merge nearest neighbor and ADW results with appropriate priority
     """
     if use_nearest and df_nearest is not None and len(df_nearest) > 0:
-        if df_idw is not None:
-            # Combine nearest and IDW results, prioritizing nearest values
-            return df_nearest.combine_first(df_idw)
+        if df_adw is not None:
+            # Combine nearest and ADW results, prioritizing nearest values
+            return df_nearest.combine_first(df_adw)
         else:
             return df_nearest
     else:
-        return df_idw
+        return df_adw
 
 
 def _postprocess_result(
@@ -288,18 +300,40 @@ def _postprocess_result(
     return result
 
 
+# Default of the deprecated nearest neighbor thresholds: not set
+_NOT_SET: Any = object()
+
+# Thresholds which apply if only one of them is set
+_PREVIOUS_THRESHOLDS = {"distance_threshold": 0, "elevation_threshold": 50}
+
+
 def interpolate(
     ts: TimeSeries,
     point: Point,
-    distance_threshold: Union[int, None] = 5000,
-    elevation_threshold: Union[int, None] = 50,
-    elevation_weight: float = 10,
-    power: float = 2.0,
+    distance_threshold: Union[int, None] = _NOT_SET,
+    elevation_threshold: Union[int, None] = _NOT_SET,
+    elevation_weight: float = 300,
+    power: float = 1.5,
     lapse_rate: Union[float, None] = 6.5,
-    lapse_rate_threshold: int = 50,
+    lapse_rate_threshold: int = _NOT_SET,
 ) -> TimeSeries:
     """
     Interpolate time series data spatially to a specific point.
+
+    Values are a weighted average of the stations' values (angular distance
+    weighting): weights decrease with distance, and stations in the same
+    direction as other stations, seen from the point, share their weight.
+    If the point has an elevation, the stations' temperatures are
+    adjusted for their elevation difference to the point (lapse rate). Wind directions are averaged as
+    vectors. Precipitation is interpolated conditionally: a time step is wet
+    if the stations with precipitation have at least half of the weight, and
+    its amount is the weighted average of these stations only. Categorical
+    parameters (cloud cover, weather condition code) use the nearest station
+    with data. If a station is at the exact location of the point, its values
+    are used directly (wherever it has data).
+
+    The defaults were chosen by leave-one-out cross-validation at about 200
+    weather stations (see the documentation's interpolation benchmarks).
 
     Parameters
     ----------
@@ -308,31 +342,67 @@ def interpolate(
     point : Point
         The point to interpolate the data for.
     distance_threshold : int, optional
-        Maximum distance (in meters) to use nearest neighbor (default: 5000).
-        Beyond this, IDW is used.
+        Deprecated: interpolation is more accurate than the values of a
+        nearby station. Maximum distance (in meters) of a station to use its
+        values directly instead of interpolating them (nearest neighbor). If None, only the
+        nearest station is used, regardless of its distance. To use a single
+        station's data, pass a time series of that station only.
     elevation_threshold : int, optional
-        Maximum elevation difference (in meters) to use nearest neighbor (default: 50).
-        Beyond this, IDW is used even if distance is within threshold.
+        Deprecated, see distance_threshold. Maximum elevation difference (in
+        meters) of a station to use its values directly. If None, the
+        elevation difference doesn't limit nearest neighbor.
     elevation_weight : float, optional
-        Weight for elevation difference in distance calculation (default: 0.1).
-        The effective distance is calculated as:
-        sqrt(horizontal_distance^2 + (elevation_diff * elevation_weight)^2)
+        Weight of the elevation difference in the distance calculation
+        (default: 300). The effective distance is calculated as:
+        sqrt(horizontal_distance^2 + (elevation_diff * elevation_weight)^2),
+        so by default, 100 m of elevation difference count like 30 km.
     power : float, optional
-        Power parameter for IDW (default: 2.0). Higher values give more
-        weight to closer stations.
+        Power of the distance weights 1 / d^power (default: 1.5). Higher
+        values give more weight to closer stations.
     lapse_rate : float, optional
-        Apply lapse rate correction based on elevation difference (default: 6.5).
+        Lapse rate in °C per 1000 m for the elevation adjustment of
+        temperatures (default: 6.5, the standard atmosphere's). If None, no
+        adjustment is applied.
     lapse_rate_threshold : int, optional
-        Elevation difference threshold (in meters) to apply lapse rate correction
-        (default: 50). If the elevation difference between the point and stations
-        is less than this, no correction is applied.
+        Deprecated: temperatures are adjusted whenever the point has an
+        elevation. If set, no adjustment is applied unless the elevation
+        difference between the point and at least one station is at least
+        this many meters.
 
     Returns
     -------
-    pd.DataFrame or None
-        A DataFrame containing the interpolated data for the specified point,
-        or None if no data is available.
+    TimeSeries
+        A TimeSeries with the interpolated data for the specified point
+        (empty if no data is available).
     """
+    use_thresholds = (
+        distance_threshold is not _NOT_SET or elevation_threshold is not _NOT_SET
+    )
+    if use_thresholds:
+        warnings.warn(
+            "The distance_threshold and elevation_threshold arguments of "
+            "ms.interpolate() are deprecated and will be removed in Meteostat 3: "
+            "interpolation is more accurate than the values of a nearby station. "
+            "To use a single station's data, pass a time series of that station.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        if distance_threshold is _NOT_SET:
+            distance_threshold = _PREVIOUS_THRESHOLDS["distance_threshold"]
+        if elevation_threshold is _NOT_SET:
+            elevation_threshold = _PREVIOUS_THRESHOLDS["elevation_threshold"]
+
+    if lapse_rate_threshold is _NOT_SET:
+        lapse_rate_threshold = 0
+    else:
+        warnings.warn(
+            "The lapse_rate_threshold argument of ms.interpolate() is deprecated "
+            "and will be removed in Meteostat 3: temperatures are adjusted "
+            "whenever the point has an elevation.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+
     # Fetch DataFrame without filling synthetic gaps so interpolation uses
     # observed rows only, while still enriching them with location and source data
     df = ts.fetch(fill=False, location=True, sources=True)
@@ -355,7 +425,7 @@ def interpolate(
         df = apply_lapse_rate(df, point.elevation, lapse_rate)
 
     # Determine if nearest neighbor should be used
-    use_nearest = _should_use_nearest_neighbor(
+    use_nearest = use_thresholds and _should_use_nearest_neighbor(
         df, point, distance_threshold, elevation_threshold
     )
 
@@ -365,7 +435,7 @@ def interpolate(
 
     # Perform interpolation
     df_nearest = None
-    df_idw = None
+    df_adw = None
 
     if use_nearest:
         logger.debug("Using nearest neighbor interpolation.")
@@ -373,20 +443,20 @@ def interpolate(
             df, ts, point, distance_threshold, elevation_threshold
         )
 
-    # Use IDW if nearest neighbor doesn't provide complete data
+    # Use ADW if nearest neighbor doesn't provide complete data
     if (
         not use_nearest
         or df_nearest is None
         or len(df_nearest) == 0
         or df_nearest.isna().any().any()
     ):
-        logger.debug("Using IDW interpolation.")
-        df_idw = _interpolate_with_idw_and_categorical(
+        logger.debug("Using ADW interpolation.")
+        df_adw = _interpolate_with_adw_and_categorical(
             df, ts, point, categorical_cols, power
         )
 
     # Merge results
-    result = _merge_interpolation_results(df_nearest, df_idw, use_nearest)
+    result = _merge_interpolation_results(df_nearest, df_adw, use_nearest)
 
     # If no data is returned, return None
     if result is None or result.empty:
