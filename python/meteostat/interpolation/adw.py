@@ -12,6 +12,7 @@ import pandas as pd
 
 from meteostat.api.point import Point
 from meteostat.api.timeseries import TimeSeries
+from meteostat.core.providers import provider_service
 
 # Share of the (weighted) stations with precipitation from which a time step
 # counts as wet (conditional interpolation)
@@ -22,6 +23,7 @@ def angular_distance_weighting(
     power: float = 1.5,
     circular: Iterable[str] = (),
     conditional: Iterable[str] = (),
+    model_weight: float = 0.5,
 ) -> Callable:
     """
     Interpolate values using Angular Distance Weighting (ADW).
@@ -57,6 +59,12 @@ def angular_distance_weighting(
         stations' amounts only; otherwise it's zero. A plain weighted average
         would spread small amounts of any station to the location, which
         overestimates how often it rains.
+    model_weight : float, optional
+        Factor of the weights of model data (forecasts and reanalyses, e.g.
+        met.no forecasts or DWD MOSMIX) relative to observations (default:
+        0.5). It needs the ``<column>_source`` columns of the data. With 1,
+        model data counts like observations; with 0, it's used only where
+        no station has an observation.
 
     Notes
     -----
@@ -66,6 +74,8 @@ def angular_distance_weighting(
     """
     circular = tuple(circular)
     conditional = tuple(conditional)
+    if not 0 <= model_weight <= 1:
+        raise ValueError("model_weight must be between 0 and 1")
 
     def _get_df(
         df: pd.DataFrame,
@@ -145,6 +155,8 @@ def angular_distance_weighting(
         valid = values.notna() & weights.notna().to_numpy()[:, None]
         valid_weights = valid.astype(float).mul(weights.fillna(0.0), axis=0)
         valid_weights *= _angular_factor(df, point, valid_weights, conditional, grouped)
+        if model_weight != 1:
+            valid_weights *= _model_factor(df, valid_weights.columns, model_weight)
         if at_point.any():
             valid_at_point = (valid & at_point[:, None]).astype(float)
             has_point = grouped(valid_at_point).transform("max") > 0
@@ -234,3 +246,39 @@ def _angular_factor(
     with np.errstate(divide="ignore", invalid="ignore"):
         a = 1 - similarity / others
     return 1 + a.where(others > 0, 0.0).fillna(0.0)
+
+
+# Helper columns of a column (circular and conditional columns)
+_HELPER_PREFIXES = ("__sin_", "__cos_", "__wet_", "__amount_")
+
+# Factor of model data with model_weight 0: so small that observations
+# decide wherever there are any, but model data still counts where there
+# are none
+_MIN_MODEL_WEIGHT = 1e-9
+
+
+def _model_factor(
+    df: pd.DataFrame, columns: pd.Index, model_weight: float
+) -> pd.DataFrame:
+    """
+    The weight factor of each row and column: model_weight for model data
+    (by the column's source), else 1
+    """
+    weight = max(model_weight, _MIN_MODEL_WEIGHT)
+    factors = {}
+    masks: dict[str, np.ndarray] = {}
+    for col in columns:
+        base = col
+        for prefix in _HELPER_PREFIXES:
+            if col.startswith(prefix):
+                base = col[len(prefix) :]
+                break
+        source = f"{base}_source"
+        if source not in df:
+            factors[col] = np.ones(len(df))
+            continue
+        if source not in masks:
+            sources = pd.Index(df[source].astype("string").fillna(""))
+            masks[source] = provider_service.model_mask(sources)
+        factors[col] = np.where(masks[source], weight, 1.0)
+    return pd.DataFrame(factors, index=df.index, columns=columns)

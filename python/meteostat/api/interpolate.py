@@ -193,6 +193,7 @@ def _interpolate_with_adw_and_categorical(
     point: Point,
     categorical_cols: list,
     power: float,
+    model_weight: float,
 ) -> Optional[pd.DataFrame]:
     """
     Perform ADW interpolation for non-categorical parameters and nearest neighbor for categorical
@@ -217,6 +218,7 @@ def _interpolate_with_adw_and_categorical(
         power=power,
         circular=CIRCULAR_PARAMETERS,
         conditional=CONDITIONAL_PARAMETERS,
+        model_weight=model_weight,
     )
     df_adw = adw_func(df, ts, point)
 
@@ -316,6 +318,7 @@ def interpolate(
     power: float = 1.5,
     lapse_rate: Union[float, None] = 6.5,
     lapse_rate_threshold: int = _NOT_SET,
+    model_weight: float = 0.5,
 ) -> TimeSeries:
     """
     Interpolate time series data spatially to a specific point.
@@ -330,7 +333,8 @@ def interpolate(
     its amount is the weighted average of these stations only. Categorical
     parameters (cloud cover, weather condition code) use the nearest station
     with data. If a station is at the exact location of the point, its values
-    are used directly (wherever it has data).
+    are used directly (wherever it has data). Model data (forecasts and
+    reanalyses) has half the weight of observations.
 
     The defaults were chosen by leave-one-out cross-validation at about 200
     weather stations (see the documentation's interpolation benchmarks).
@@ -368,6 +372,13 @@ def interpolate(
         elevation. If set, no adjustment is applied unless the elevation
         difference between the point and at least one station is at least
         this many meters.
+    model_weight : float, optional
+        Factor of the weights of model data (forecasts and reanalyses, e.g.
+        met.no forecasts or DWD MOSMIX) relative to observations, between 0
+        and 1 (default: 0.5). Stations without a sensor for a parameter (e.g.
+        precipitation stations) often have model data for it. With 1, model
+        data counts like observations; with 0, it's used only where no
+        station has an observation.
 
     Returns
     -------
@@ -402,6 +413,9 @@ def interpolate(
             DeprecationWarning,
             stacklevel=2,
         )
+
+    if not 0 <= model_weight <= 1:
+        raise ValueError("model_weight must be between 0 and 1")
 
     # Fetch DataFrame without filling synthetic gaps so interpolation uses
     # observed rows only, while still enriching them with location and source data
@@ -452,7 +466,7 @@ def interpolate(
     ):
         logger.debug("Using ADW interpolation.")
         df_adw = _interpolate_with_adw_and_categorical(
-            df, ts, point, categorical_cols, power
+            df, ts, point, categorical_cols, power, model_weight
         )
 
     # Merge results

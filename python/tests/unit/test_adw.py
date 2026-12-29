@@ -522,3 +522,76 @@ class TestADWDirections:
         df = self._df(temp=[np.nan, 0.0, 7.0])
         result = angular_distance_weighting()(df, self._ts(), Point(50, 8, 100))
         assert result["temp"].iloc[0] == pytest.approx(3.5)
+
+
+class TestADWModelWeight:
+    """Model data has a lower weight than observations"""
+
+    EAST = TestADWDirections.EAST
+    WEST = TestADWDirections.WEST
+
+    def _df(self, sources, **columns):
+        time = datetime(2024, 1, 1)
+        index = pd.MultiIndex.from_tuples(
+            [(time, s) for s in "AB"], names=["time", "station"]
+        )
+        source_columns = {f"{c}_source": sources for c in columns}
+        return pd.DataFrame(
+            {
+                "effective_distance": [10.0, 10.0],
+                "distance": [10.0, 10.0],
+                "latitude": [50.0, 50.0],
+                "longitude": [self.EAST, self.WEST],
+                **columns,
+                **source_columns,
+            },
+            index=index,
+        )
+
+    def _ts(self):
+        ts = MagicMock(spec=TimeSeries)
+        ts.freq = "h"
+        return ts
+
+    def _interpolate(self, df, **kwargs):
+        return angular_distance_weighting(**kwargs)(df, self._ts(), Point(50, 8, 100))
+
+    @pytest.mark.parametrize(
+        "model_weight, expected", [(0.5, 40 / 3), (1.0, 15.0), (0.0, 10.0)]
+    )
+    def test_model_data_has_a_lower_weight(self, model_weight, expected):
+        df = self._df(["dwd_hourly", "metno_forecast"], temp=[10.0, 20.0])
+        result = self._interpolate(df, model_weight=model_weight)
+        assert result["temp"].iloc[0] == pytest.approx(expected)
+
+    def test_default_is_half_the_weight(self):
+        df = self._df(["dwd_hourly", "metno_forecast"], temp=[10.0, 20.0])
+        assert self._interpolate(df)["temp"].iloc[0] == pytest.approx(40 / 3)
+
+    def test_combined_source_with_model_data_counts_as_model_data(self):
+        df = self._df(["dwd_hourly", "dwd_hourly dwd_mosmix"], temp=[10.0, 20.0])
+        result = self._interpolate(df, model_weight=0.5)
+        assert result["temp"].iloc[0] == pytest.approx(40 / 3)
+
+    def test_only_model_data_is_used_with_weight_zero(self):
+        df = self._df(["dwd_hourly", "metno_forecast"], temp=[np.nan, 20.0])
+        result = self._interpolate(df, model_weight=0.0)
+        assert result["temp"].iloc[0] == pytest.approx(20.0)
+
+    def test_without_sources_all_data_counts_alike(self):
+        df = self._df(["dwd_hourly", "metno_forecast"], temp=[10.0, 20.0])
+        df = df.drop(columns="temp_source")
+        assert self._interpolate(df)["temp"].iloc[0] == pytest.approx(15.0)
+
+    def test_conditional_occurrence_uses_the_model_weight(self):
+        # Wet model station B has 1/3 of the weight: dry
+        df = self._df(["dwd_hourly", "metno_forecast"], prcp=[0.0, 4.0])
+        result = self._interpolate(df, conditional=["prcp"], model_weight=0.5)
+        assert result["prcp"].iloc[0] == pytest.approx(0.0)
+        result = self._interpolate(df, conditional=["prcp"], model_weight=1.0)
+        assert result["prcp"].iloc[0] == pytest.approx(4.0)
+
+    @pytest.mark.parametrize("model_weight", [-0.1, 1.5])
+    def test_invalid_model_weight(self, model_weight):
+        with pytest.raises(ValueError):
+            angular_distance_weighting(model_weight=model_weight)

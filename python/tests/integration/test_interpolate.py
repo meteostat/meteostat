@@ -389,3 +389,29 @@ def test_interpolate_lapse_rate_threshold_is_deprecated(
         df = ms.interpolate(ts, point, lapse_rate_threshold=10000).fetch()
     unadjusted = ms.interpolate(ts, point, lapse_rate=None).fetch()
     assert df["temp"].tolist() == unadjusted["temp"].tolist()
+
+
+@pytest.mark.parametrize("model_weight", [-0.5, 2])
+def test_interpolate_invalid_model_weight(
+    mock_stations_database, mock_hourly_fetch, model_weight
+):
+    """
+    model_weight must be between 0 and 1
+    """
+    ts = _three_stations()
+    with pytest.raises(ValueError):
+        ms.interpolate(ts, ms.Point(50.3167, 8.5, 320), model_weight=model_weight)
+
+
+def test_interpolate_model_weight_one_without_model_data(
+    mock_stations_database, mock_hourly_fetch
+):
+    """
+    Without model data, model_weight doesn't change the result
+    """
+    ts = _three_stations()
+    point = ms.Point(50.3167, 8.5, 320)
+    default = ms.interpolate(ts, point).fetch()
+    equal = ms.interpolate(ts, point, model_weight=1).fetch()
+    assert default is not None and equal is not None
+    assert default["temp"].equals(equal["temp"])
