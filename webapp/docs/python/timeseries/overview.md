@@ -131,7 +131,7 @@ With the default providers, `ms.Station(id='10637')` (just the ID) is enough. It
 
 :::warning[Points need point providers]
 Only providers that support geographical points work with a `Point`. For historical observations at a location,
-fetch nearby stations and [interpolate](../interpolation.md) them to the point.
+fetch nearby stations and [interpolate](../interpolation/overview.md) them to the point.
 :::
 
 ## 🛰️ Model Data {#model-data}

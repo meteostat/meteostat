@@ -1,0 +1,10 @@
+{
+  "position": 7,
+  "label": "Interpolation",
+  "collapsible": true,
+  "collapsed": true,
+  "link": {
+    "type": "doc",
+    "id": "python-interpolation-overview"
+  }
+}

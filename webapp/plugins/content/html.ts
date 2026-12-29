@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { DocsCollection } from './collections/docs.ts';
 import type { SidebarItem, WidgetName } from './types.ts';
 import { parameterRows, capitalize, type RawParameter, type RawProvider } from './data.ts';
+import { tableRows } from './chart.ts';
 
 export interface ChangelogEntry {
   anchor: string;
@@ -181,6 +182,16 @@ export function fallbackRenderer(projectRoot: string) {
   const read = <T>(name: string): T => JSON.parse(fs.readFileSync(path.join(projectRoot, 'src/data', name), 'utf8'));
   return (widget: WidgetName, props: Record<string, any>): string => {
     if (widget === 'mermaid') return `<pre class="mermaid-source">${esc(props.code)}</pre>`;
+    if (widget === 'chart') {
+      const { header, rows } = tableRows(props.spec);
+      const cell = (text: string) => esc(text).replace(/`([^`]+)`/g, '<code>$1</code>');
+      const head = header.map((h) => `<th>${cell(h)}</th>`).join('');
+      const body = rows
+        .map((r) => `<tr>${r.map((c, i) => (i ? `<td>${cell(c)}</td>` : `<th>${cell(c)}</th>`)).join('')}</tr>`)
+        .join('');
+      const caption = props.spec.caption ? `<p>${cell(props.spec.caption)}</p>` : '';
+      return `<figure class="chart-fallback"><div class="table-wrapper"><table class="table"><caption>${cell(props.spec.title)}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${caption}</figure>`;
+    }
     if (widget === 'parameters-table') {
       const rows = parameterRows(read<RawParameter[]>('parameters.json'))
         .map(

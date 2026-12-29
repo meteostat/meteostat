@@ -8,6 +8,10 @@ sidebar_position: 11
 
 Calculate the lapse rate for temperature parameters based on weather data from multiple stations.
 
+:::danger[Deprecated]
+`ms.lapse_rate()` is deprecated and will be removed in Meteostat 3. Its lapse rates are unreliable: in our [interpolation benchmarks](../interpolation/benchmarks.md#lapse-rates), they made interpolated temperatures much less accurate. Use the default lapse rate of [`ms.interpolate`](./meteostat.interpolate.md) instead.
+:::
+
 - **Type:** _Function_
 - **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/interpolation/lapserate.py)
 

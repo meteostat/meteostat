@@ -18,6 +18,8 @@ Point data **only returns data if there is at least one nearby weather station**
 
 Point data provides more complete time series, as observations of multiple stations are joined together. The data output is being interpolated based on the geographical distance between the different weather stations and the reference point of the query. Additionally, Meteostat adjusts measurements based on environmental circumstances and differences in altitude.
 
+Meteostat interpolates the data of up to ten of the nearest weather stations within 100 km, using angular distance weighting with an elevation-dependent distance and a lapse rate adjustment for temperatures. Precipitation is interpolated conditionally (wet or dry first, then the amount), and wind directions are averaged as vectors. See [Interpolation](../../python/interpolation/overview.md) for the methods and [Interpolation Benchmarks](../../python/interpolation/benchmarks.md) for their accuracy.
+
 Meteostat projects the existing observations which are provided by weather stations around the world to the location specified in the request. For more precise model output, please provide the elevation of your location using the `alt` parameter.
 
 ## 👀 Learn More {#learn-more}

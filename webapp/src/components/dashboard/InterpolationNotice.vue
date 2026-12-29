@@ -23,7 +23,9 @@
       <i18n-t keypath="text" tag="p" class="mb-0">
         <template #place>{{ place }}</template>
         <template #lapseRate>
-          <router-link to="/docs/python/lapse-rate" class="interp-notice-link">{{ t('lapseRate') }}</router-link>
+          <router-link to="/docs/python/interpolation/lapse-rate-adjustment" class="interp-notice-link">{{
+            t('lapseRate')
+          }}</router-link>
         </template>
         <template #estimated>
           <router-link to="/docs/python/interpolation" class="interp-notice-link">{{ t('estimated') }}</router-link>
