@@ -287,15 +287,12 @@ The Meteostat API is configured through environment variables with the prefix `M
 | `MS_API_HOURLY_MAX_DAYS`   | `30`    | Maximum date range for hourly data       |
 | `MS_API_DAILY_MAX_DAYS`    | `3660`  | Maximum date range for daily data        |
 | `MS_API_NORMALS_MIN_YEARS` | `10`    | Minimum length of normals periods        |
-| `MS_API_POINT_RADIUS`      | `50000` | Radius for the stations of point data in meters |
-| `MS_API_POINT_STATIONS`    | `5`     | Number of stations interpolated for point data: the nearest ones within the radius that have data. At most `10`, unless the library's `MS_BLOCK_LARGE_REQUESTS` is `false` |
-| `MS_API_POINT_CANDIDATES`  | `20`    | Maximum number of stations within the radius checked for data, nearest first |
-| `MS_API_POINT_DISTANCE_THRESHOLD` | `5000` | Interpolation: maximum distance (m) for using the nearest station's values |
-| `MS_API_POINT_ELEVATION_THRESHOLD` | `50` | Interpolation: maximum elevation difference (m) for using the nearest station's values |
-| `MS_API_POINT_ELEVATION_WEIGHT` | `10` | Interpolation: weight of the elevation difference in the effective distance |
-| `MS_API_POINT_POWER`       | `2`     | Interpolation: power of the inverse distance weighting |
+| `MS_API_POINT_RADIUS`      | `100000` | Radius for the stations of point data in meters |
+| `MS_API_POINT_STATIONS`    | `10`    | Number of stations interpolated for point data: the nearest ones within the radius that have data. At most `10`, unless the library's `MS_BLOCK_LARGE_REQUESTS` is `false` |
+| `MS_API_POINT_CANDIDATES`  | `30`    | Maximum number of stations within the radius checked for data, nearest first |
+| `MS_API_POINT_ELEVATION_WEIGHT` | `300` | Interpolation: weight of the elevation difference in the effective distance |
+| `MS_API_POINT_POWER`       | `1.5`   | Interpolation: power of the distance weights |
 | `MS_API_POINT_LAPSE_RATE`  | `6.5`   | Interpolation: temperature lapse rate in °C per 1000 m |
-| `MS_API_POINT_LAPSE_RATE_THRESHOLD` | `50` | Interpolation: minimum elevation difference (m) for the lapse rate adjustment |
 | `MS_API_MCP`               | `true`  | Serve the MCP server at `/mcp`           |
 
 The Meteostat Python library is configured through its own `MS_` variables, e.g. `MS_CACHE_DIRECTORY`. Its requests are identified as `meteostat-api/<version>`, unless `MS_USER_AGENT` is set.

@@ -113,12 +113,9 @@ def _request(
         stations=[s.id for s in stations],
         limit=settings.point_stations,
         interpolation=Interpolation(
-            distance_threshold=settings.point_distance_threshold,
-            elevation_threshold=settings.point_elevation_threshold,
             elevation_weight=settings.point_elevation_weight,
             power=settings.point_power,
             lapse_rate=settings.point_lapse_rate,
-            lapse_rate_threshold=settings.point_lapse_rate_threshold,
         ),
     )
 

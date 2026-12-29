@@ -15,6 +15,8 @@ from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
+import inspect
+
 import meteostat as ms
 import numpy as np
 import pandas as pd
@@ -38,6 +40,19 @@ RELOAD_RETRY_DELAY = 300
 
 # Earlier than any monthly data
 MONTHLY_START = date(1700, 1, 1)
+
+
+# Meteostat before 2.5 has nearest neighbor and lapse rate thresholds as
+# settings, with other defaults: set them to interpolate like later versions
+# (no nearest neighbor, lapse rate whenever the point has an elevation)
+_LEGACY_INTERPOLATION = (
+    {"distance_threshold": 0, "elevation_threshold": 50, "lapse_rate_threshold": 0}
+    if isinstance(
+        inspect.signature(ms.interpolate).parameters["distance_threshold"].default,
+        int,
+    )
+    else {}
+)
 
 
 def configure_user_agent(version: str) -> None:
@@ -543,6 +558,8 @@ class LibraryTimeSeriesSource:
     def point(self, point: PointRequest, request: TimeSeriesRequest) -> TimeSeriesData:
         location = ms.Point(point.latitude, point.longitude, point.elevation)
         settings = asdict(point.interpolation) if point.interpolation else {}
+        if settings:
+            settings.update(_LEGACY_INTERPOLATION)
 
         def interpolate(ts: ms.TimeSeries) -> ms.TimeSeries:
             return ms.interpolate(ts, location, **settings)

@@ -10,7 +10,13 @@ def test_defaults():
     assert settings.hourly_max_days == 30
     assert settings.daily_max_days == 3660
     assert settings.normals_min_years == 10
-    assert settings.point_candidates == 20
+    assert settings.point_radius == 100000
+    assert settings.point_stations == 10
+    assert settings.point_candidates == 30
+    assert settings.point_lapse_rate == 6.5
+    assert not hasattr(settings, "point_distance_threshold")
+    assert settings.point_elevation_weight == 300.0
+    assert settings.point_power == 1.5
     assert settings.mcp is True
 
 
