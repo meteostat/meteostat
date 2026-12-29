@@ -205,3 +205,28 @@ def test_normals_aggregation(mocker, df_monthly, mock_stations_database):
             )
         assert result.loc[month, "txmx"] == pytest.approx(values["txmx"].max())
         assert result.loc[month, "txmn"] == pytest.approx(values["txmn"].min())
+
+
+@pytest.mark.parametrize(
+    "parameters", [[ms.Parameter.TEMP], [ms.Parameter.TEMP, ms.Parameter.PRCP]]
+)
+def test_normals_missing_years(mocker, mock_stations_database, parameters):
+    """Missing years count separately for each calendar month and parameter."""
+    # No rows in 2018. January 2019 only exists when requesting precipitation.
+    times = pd.to_datetime(["2019-01-01", "2019-02-01", "2020-01-01", "2020-02-01"])
+    df = pd.DataFrame(
+        {"temp": [np.nan, 4.0, 2.0, 6.0], "prcp": [10.0, 20.0, 30.0, 40.0]},
+        index=pd.MultiIndex.from_product([times, ["ghcnd"]], names=["time", "source"]),
+    )
+    if ms.Parameter.PRCP not in parameters:
+        df = df[["temp"]].dropna()
+    mocker.patch("meteostat.providers.meteostat.monthly.fetch", return_value=df)
+
+    result = ms.normals(
+        "10637", 2018, 2020, parameters=parameters, max_missing=1
+    ).fetch()
+    assert result is not None
+    assert 1 not in result["temp"].dropna().index
+    assert result.loc[2, "temp"] == 5.0
+    if ms.Parameter.PRCP in parameters:
+        assert result.loc[1, "prcp"] == 20.0
