@@ -60,6 +60,13 @@ COCO_MAP = {
 }
 
 
+# Condition codes of light ("-") and heavy ("+") weather, by moderate code
+INTENSITY_MAP = {
+    "-": {8: 7, 15: 14},
+    "+": {8: 9, 10: 11, 12: 13, 15: 16, 17: 18, 21: 22, 25: 26},
+}
+
+
 def safe_get(
     obj: Optional[Any], units: Optional[str] = None, factor: float = 1
 ) -> Optional[Any]:
@@ -82,12 +89,14 @@ def safe_get(
 def get_cldc(report: Metar.Metar) -> Optional[int]:
     """
     Get cloud cover (octas) from METAR report
+
+    Layers are reported from the lowest to the highest, so the sky is covered
+    at least as much as by the densest of them.
     """
-    try:
-        cloud_cover = report.sky[0][0]
-        return CLDC_MAP.get(cloud_cover)
-    except IndexError:
-        return None
+    return max(
+        (CLDC_MAP[layer[0]] for layer in report.sky if layer[0] in CLDC_MAP),
+        default=None,
+    )
 
 
 def get_coco(report: Metar.Metar) -> Optional[int]:
@@ -95,10 +104,11 @@ def get_coco(report: Metar.Metar) -> Optional[int]:
     Get weather condition code from METAR report
     """
     try:
-        condition_code = "".join(
-            [item for item in report.weather[0] if item is not None]
-        )
-        return COCO_MAP.get(condition_code)
+        intensity, *items = report.weather[0]
+        if intensity == "VC":  # In the vicinity, not at the station
+            return None
+        coco = COCO_MAP.get("".join(item for item in items if item is not None))
+        return INTENSITY_MAP.get(intensity, {}).get(coco, coco)
     except IndexError:
         return None
 
