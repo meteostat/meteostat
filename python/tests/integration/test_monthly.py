@@ -1,6 +1,10 @@
-from datetime import datetime
+from datetime import date, datetime
+
+import pandas as pd
+import pytest
 
 import meteostat as ms
+from meteostat.core.data import data_service
 from meteostat.enumerations import UnitSystem
 
 
@@ -14,6 +18,46 @@ def test_monthly(mock_monthly_fetch, mock_stations_database):
     assert df is not None
     assert len(df) == 48
     assert df.iloc[0]["temp"] == 3.1
+
+
+def test_monthly_open_period(mock_monthly_fetch, mock_stations_database):
+    """
+    It applies the start date without an end date and vice versa
+    """
+    times = ms.monthly("10637", None, None).fetch().index
+    split = datetime(2015, 1, 1)
+    assert times.min() < split < times.max()
+
+    since = ms.monthly("10637", split, None)
+    assert since.fetch().index.equals(times[times >= split])
+    assert since.completeness("temp") <= 1
+
+    until = ms.monthly("10637", None, split)
+    assert until.fetch().index.equals(times[times <= split])
+
+
+@pytest.mark.parametrize("as_date", [False, True])
+@pytest.mark.parametrize(
+    "start, end, expected",
+    [
+        (None, None, [1, 2, 3]),
+        (datetime(2024, 1, 2), None, [2, 3]),
+        (None, datetime(2024, 1, 2), [1, 2]),
+        (datetime(2024, 1, 2), datetime(2024, 1, 2), [2]),
+        (datetime(2024, 1, 4), None, []),
+    ],
+)
+def test_filter_time(start, end, expected, as_date):
+    """
+    It filters timestamps and plain dates, each side being optional
+    """
+    days = [date(2024, 1, day) for day in (1, 2, 3)]
+    index = pd.Index(days, name="time", dtype=object)
+    if not as_date:
+        index = pd.DatetimeIndex(index, name="time")
+    df = pd.DataFrame({"temp": [1, 2, 3]}, index=index)
+
+    assert data_service.filter_time(df, start, end)["temp"].to_list() == expected
 
 
 def test_monthly_none(mocker, empty_dataframe, mock_stations_database):

@@ -5,9 +5,10 @@ The Data Service is responsible for fetching meteorological data from
 different providers and merging it into a single time series.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import List, Optional, Union, cast
 
+import numpy as np
 import pandas as pd
 
 from meteostat.api.config import config
@@ -46,24 +47,29 @@ class DataService:
     ) -> pd.DataFrame:
         """
         Filter time series data based on start and end date
+
+        Both dates are inclusive. A missing date leaves that side open.
         """
 
-        # Return empty DataFrame if input is empty
-        if df.empty:
+        # Return DataFrame as is if there is nothing to filter
+        if df.empty or (start is None and end is None):
             return df
 
         # Get time index
         time = df.index.get_level_values("time")
 
+        def _mask(
+            first: Union[date, None], last: Union[date, None]
+        ) -> Union[np.ndarray, bool]:
+            after = True if first is None else time >= first
+            before = True if last is None else time <= last
+            return after & before
+
         # Filter & return
         try:
-            return df.loc[(time >= start) & (time <= end)] if start and end else df
+            return df.loc[_mask(start, end)]
         except TypeError:
-            return (
-                df.loc[(time >= start.date()) & (time <= end.date())]
-                if start and end
-                else df
-            )
+            return df.loc[_mask(start and start.date(), end and end.date())]
 
     @staticmethod
     def combine_duplicates(df: pd.DataFrame) -> pd.DataFrame:
