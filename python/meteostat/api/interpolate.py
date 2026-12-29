@@ -105,6 +105,46 @@ def _add_source_columns(
     return result
 
 
+# Gusts are interpolated as their excess over the wind speed (gust minus
+# wind speed, from the stations which report both), which is added to the
+# interpolated wind speed: gusts and wind speeds often come from different
+# stations, and their separate averages can contradict each other
+_GUST_EXCESS = "__gust_excess"
+
+
+def _add_gust_excess(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Add the gust excess of the stations which report gusts and wind speeds
+    """
+    if Parameter.WPGT not in df or Parameter.WSPD not in df:
+        return df
+    df[_GUST_EXCESS] = (df[Parameter.WPGT] - df[Parameter.WSPD]).clip(lower=0)
+    sources = [f"{p}_source" for p in (Parameter.WPGT, Parameter.WSPD)]
+    if all(c in df for c in sources):
+        # Model data if either value is model data
+        df[f"{_GUST_EXCESS}_source"] = (
+            df[sources[0]].astype("string").fillna("")
+            + " "
+            + df[sources[1]].astype("string").fillna("")
+        ).str.strip()
+    return df
+
+
+def _apply_gust_excess(result: pd.DataFrame) -> pd.DataFrame:
+    """
+    Gusts from the interpolated wind speed and gust excess, and never below
+    the wind speed
+    """
+    excess = result.pop(_GUST_EXCESS) if _GUST_EXCESS in result else None
+    if Parameter.WPGT not in result or Parameter.WSPD not in result:
+        return result
+    wspd, wpgt = result[Parameter.WSPD], result[Parameter.WPGT]
+    if excess is not None:
+        wpgt = (wspd + excess).where(excess.notna() & wspd.notna(), wpgt)
+    result[Parameter.WPGT] = wpgt.where(~(wpgt < wspd), wspd)
+    return result
+
+
 def _prepare_data_with_distances(
     df: pd.DataFrame, point: Point, elevation_weight: float
 ) -> pd.DataFrame:
@@ -334,7 +374,9 @@ def interpolate(
     parameters (cloud cover, weather condition code) use the nearest station
     with data. If a station is at the exact location of the point, its values
     are used directly (wherever it has data). Model data (forecasts and
-    reanalyses) has half the weight of observations.
+    reanalyses) has half the weight of observations. Peak gusts are the
+    interpolated wind speed plus the interpolated excess of the gusts over
+    the wind speed, so they're never lower than the wind speed.
 
     The defaults were chosen by leave-one-out cross-validation at about 200
     weather stations (see the documentation's interpolation benchmarks).
@@ -438,6 +480,8 @@ def interpolate(
         logger.debug("Applying lapse rate correction.")
         df = apply_lapse_rate(df, point.elevation, lapse_rate)
 
+    df = _add_gust_excess(df)
+
     # Determine if nearest neighbor should be used
     use_nearest = use_thresholds and _should_use_nearest_neighbor(
         df, point, distance_threshold, elevation_threshold
@@ -476,7 +520,10 @@ def interpolate(
     if result is None or result.empty:
         return _create_timeseries(ts, point)
 
+    result = _apply_gust_excess(result)
+
     # Post-process result
+    df = df.drop(columns=[_GUST_EXCESS, f"{_GUST_EXCESS}_source"], errors="ignore")
     result = _postprocess_result(result, df, ts)
 
     return _create_timeseries(ts, point, result)
