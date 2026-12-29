@@ -24,16 +24,20 @@ def test_monthly_open_period(mock_monthly_fetch, mock_stations_database):
     """
     It applies the start date without an end date and vice versa
     """
-    times = ms.monthly("10637", None, None).fetch().index
     split = datetime(2015, 1, 1)
-    assert times.min() < split < times.max()
+    df = ms.monthly("10637", None, None).fetch()
+    ts_since = ms.monthly("10637", split, None)
+    since = ts_since.fetch()
+    until = ms.monthly("10637", None, split).fetch()
+    assert df is not None and since is not None and until is not None
 
-    since = ms.monthly("10637", split, None)
-    assert since.fetch().index.equals(times[times >= split])
-    assert since.completeness("temp") <= 1
+    times = df.index
+    assert 0 < len(since) < len(df) and 0 < len(until) < len(df)
+    assert since.index.equals(times[times >= split])
+    assert until.index.equals(times[times <= split])
 
-    until = ms.monthly("10637", None, split)
-    assert until.fetch().index.equals(times[times <= split])
+    completeness = ts_since.completeness("temp")
+    assert completeness is not None and completeness <= 1
 
 
 @pytest.mark.parametrize("as_date", [False, True])
