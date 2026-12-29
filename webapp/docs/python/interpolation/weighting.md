@@ -23,6 +23,12 @@ The effective distance combines the horizontal distance and the elevation differ
 
 If a station is at the exact location of the point, its values are used as they are, wherever it has data. The other stations fill its gaps. Nearby stations don't need a special rule: the distance weights give them most of the weight anyway. With the defaults, the distance weight of a station 2 km away at the same elevation is about five times that of nine stations 25 km away together. Its values still blend a little with the others', which makes the result more accurate than the station's own values alone (see [benchmarks](./benchmarks.md#method)).
 
+## 🛰️ Model Data {#model-data}
+
+Some stations have model data (forecasts such as met.no or DWD MOSMIX, or reanalyses such as ERA5) instead of observations for some parameters or time steps. Precipitation stations, for example, often have no temperature sensor, so their temperatures are forecasts. Model data has half the weight of observations: the [`model_weight`](../api/meteostat.interpolate.md#parameters) (default: 0.5) multiplies the weight of every model value. Where stations have both, observations dominate. Where there are only model values, they're used as they are.
+
+Where model data is more accurate than distant observations, it still helps. Where dense observations are available, as in Germany, it lowers the errors of temperatures and humidity by 6–11% compared with counting model data like observations (see [benchmarks](./benchmarks.md#model-data)).
+
 ## 📡 Number of Stations {#number-of-stations}
 
 More stations make the interpolation more accurate, as long as they are within a reasonable distance. Up to ten stations within 100 km work well: compared with five stations within 50 km, they lower the errors of daily temperatures by about 10% (see [benchmarks](./benchmarks.md#number-of-stations)). That's also what the [Meteostat API](../../api/point/overview.md) uses.

@@ -15,6 +15,7 @@ We used leave-one-out cross-validation[^hofstra]: a weather station's observatio
 - **Targets:** 199 stations with daily, 164 with hourly and 151 with monthly data, in 12 regions on five continents, covering flat, coastal, mixed, mountainous and tropical terrain.
 - **Neighbors:** up to ten of the nearest stations within 100 km, unless stated otherwise. The median target's nearest neighbor is 24–26 km away.
 - **Data:** observations of 2023 (daily), two weeks each in January and July 2023 (hourly) and 2001–2023 (monthly).
+- **Model data:** the same periods as the API serves them (see [model data](#model-data)), and 60 additional targets in Germany.
 - **Reanalyses:** hourly ERA5 and ERA5-Land data of the same periods, for the daily and hourly targets.
 - **Metric:** the mean absolute error (MAE)[^willmott] per target, compared in pairs on the same targets and time steps.
 
@@ -249,6 +250,47 @@ Wind directions are averaged as vectors[^mardia], with the same weights as the o
 ```
 
 An arithmetic mean of angles is wrong around north (350° and 10° average to 180°), and the nearest station's direction is less accurate for 78% of the targets.
+
+## 🛰️ Model Data {#model-data}
+
+The Meteostat API includes model data by default, e.g. forecasts at precipitation stations without a temperature sensor. We repeated the benchmark with the neighbors' data as the API serves it, including model data, and the targets' observations as the truth. Besides the benchmark's targets, we added 60 random targets across Germany, where about half of the neighbors' values are model data. The charts show temperatures, humidity, wind speed and pressure in 2023.
+
+```chart
+{
+  "type": "bar",
+  "title": "Weight of model data",
+  "caption": "Change of the MAE compared with model data counting like observations (model_weight=1)",
+  "unit": "%",
+  "signed": true,
+  "axis": "Change of the MAE",
+  "categories": ["Germany, daily", "Germany, hourly", "All regions, daily", "All regions, hourly"],
+  "series": [
+    {"name": "model_weight=0.5 (default)", "values": [-6.2, -5.8, -0.8, -1.0]},
+    {"name": "model_weight=0.3", "values": [-9.2, -8.7, -0.5, -1.1]},
+    {"name": "model_weight=0.1", "values": [-10.0, -10.6, 1.5, -0.1]}
+  ]
+}
+```
+
+```chart
+{
+  "type": "bar",
+  "title": "Weight of model data by region",
+  "caption": "Change of the MAE with model_weight=0.5 compared with model_weight=1",
+  "unit": "%",
+  "signed": true,
+  "axis": "Change of the MAE",
+  "categories": ["North German Plain & Benelux", "Alps", "US Rocky Mountains", "Eastern Brazil", "Canadian Prairies", "Southeast Australia", "Iberia", "British Isles", "US West Coast", "US Midwest & Plains", "Japan", "Norway (south)"],
+  "series": [
+    {"name": "Daily", "values": [-8.3, -2.5, -2.1, -1.9, -1.3, -1.6, -1.4, -1.1, -0.3, 0.4, 4.9, 6.8]},
+    {"name": "Hourly", "values": [-5.5, -2.9, -1.1, -2.4, -2.5, 0.0, -0.8, -1.8, -0.7, 0.3, 1.1, 2.9]}
+  ]
+}
+```
+
+- **Half the weight:** more accurate in Germany, on average, and in 9 of 12 regions for daily data. Model data near the point still counts where observations are far away.
+- **Lower weights:** even more accurate in Germany, but up to 28% less accurate in Norway and Japan, where model data is often more accurate than distant observations.
+- **Dropping model data** wherever there are observations is similar to `model_weight=0.1`: up to 57% less accurate in Norway.
 
 ## 🌍 Reanalyses {#reanalyses}
 

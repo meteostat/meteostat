@@ -13,13 +13,14 @@ Estimate weather data at a specific geographical point based on nearby weather s
 
 ## Parameters
 
-| Parameter          | Description                                                                                                                                           | Data Type                                 | Default Value |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------- |
-| `ts`               | A [`TimeSeries`](./meteostat.TimeSeries.md) object containing weather data from nearby stations.                                                      | [`TimeSeries`](./meteostat.TimeSeries.md) | Required      |
-| `point`            | Geographical point specifying latitude, longitude, and elevation.                                                                                     | [`Point`](./meteostat.Point.md)           | Required      |
-| `elevation_weight` | Weight of the elevation difference in the effective distance: `sqrt(distance² + (elevation difference × elevation_weight)²)`.                         | `float`                                   | `300`         |
-| `power`            | Power of the distance weights `1 / d^power` (higher = more weight to closer stations).                                                                | `float`                                   | `1.5`         |
-| `lapse_rate`       | Lapse rate in °C per 1000 meters for the adjustment of temperatures, applied if the point has an elevation. If `None`, no adjustment will be applied. | `float` or `None`                         | `6.5`         |
+| Parameter          | Description                                                                                                                                                                                                            | Data Type                                 | Default Value |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------- |
+| `ts`               | A [`TimeSeries`](./meteostat.TimeSeries.md) object containing weather data from nearby stations.                                                                                                                       | [`TimeSeries`](./meteostat.TimeSeries.md) | Required      |
+| `point`            | Geographical point specifying latitude, longitude, and elevation.                                                                                                                                                      | [`Point`](./meteostat.Point.md)           | Required      |
+| `elevation_weight` | Weight of the elevation difference in the effective distance: `sqrt(distance² + (elevation difference × elevation_weight)²)`.                                                                                          | `float`                                   | `300`         |
+| `power`            | Power of the distance weights `1 / d^power` (higher = more weight to closer stations).                                                                                                                                 | `float`                                   | `1.5`         |
+| `lapse_rate`       | Lapse rate in °C per 1000 meters for the adjustment of temperatures, applied if the point has an elevation. If `None`, no adjustment will be applied.                                                                  | `float` or `None`                         | `6.5`         |
+| `model_weight`     | Factor of the weights of model data (forecasts and reanalyses) relative to observations, between 0 and 1. With `1`, model data counts like observations; with `0`, it's only used where no station has an observation. | `float`                                   | `0.5`         |
 
 Precipitation (`prcp`) is interpolated conditionally and wind direction (`wdir`) as a vector average. A station at the exact location of the point is used as it is, wherever it has data.
 
