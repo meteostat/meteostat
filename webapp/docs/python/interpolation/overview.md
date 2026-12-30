@@ -39,7 +39,7 @@ Provide the elevation of the point whenever you can. Without it, temperatures ar
 
 1. **[Station weighting](./weighting.md):** every value is a weighted average of the nearby stations' values. The weights decrease with distance and elevation difference, and stations in the same direction share their weight (angular distance weighting). Model data has half the weight of observations.
 2. **[Lapse rate adjustment](./lapse-rate-adjustment.md):** before the weighting, temperatures are adjusted to the elevation of the point.
-3. **[Parameters](./parameters.md):** precipitation is interpolated conditionally, wind directions are averaged as wind vectors, and categorical parameters use the nearest station.
+3. **[Parameters](./parameters.md):** precipitation and snow depth are interpolated conditionally, wind directions are averaged as wind vectors, and categorical parameters use the nearest station.
 
 ## 📊 Accuracy {#accuracy}
 
