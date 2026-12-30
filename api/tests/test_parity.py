@@ -50,8 +50,10 @@ CASES = [
             "units": "imperial",
             "sources": True,
         },
-        "/stations/D1424/daily?start=2024-01-01&end=2024-01-31&units=imperial"
-        "&sources=true",
+        (
+            "/stations/D1424/daily?start=2024-01-01&end=2024-01-31&units=imperial"
+            "&sources=true"
+        ),
     ),
     (
         "get_weather",
@@ -68,8 +70,10 @@ CASES = [
             "end": "2024-01-02T06:00+01:00",
             "timezone": "America/New_York",
         },
-        "/point/hourly?lat=50.11&lon=8.68&start=2024-01-02T00:00%2B01:00"
-        "&end=2024-01-02T06:00%2B01:00&timezone=America/New_York",
+        (
+            "/point/hourly?lat=50.11&lon=8.68&start=2024-01-02T00:00%2B01:00"
+            "&end=2024-01-02T06:00%2B01:00&timezone=America/New_York"
+        ),
     ),
     (
         "get_weather",

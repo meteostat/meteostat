@@ -6,7 +6,7 @@ data instead of the library's Parquet files. Time series come from
 fakes with the same behavior as the library-based sources.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pandas as pd
 
@@ -139,4 +139,4 @@ class FakeTimeSeriesSource:
 
 
 def utc(*args: int) -> datetime:
-    return datetime(*args, tzinfo=timezone.utc)
+    return datetime(*args, tzinfo=UTC)

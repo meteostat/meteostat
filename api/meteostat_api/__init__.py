@@ -10,4 +10,4 @@ The code is licensed under the MIT license.
 from meteostat_api.app import create_app
 from meteostat_api.version import VERSION as __version__
 
-__all__ = ["create_app", "__version__"]
+__all__ = ["__version__", "create_app"]

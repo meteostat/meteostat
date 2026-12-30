@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 import pandas as pd
 import pytest
@@ -41,7 +41,7 @@ def test_hourly(client, sources):
     assert body["meta"]["attribution"] == "Meteostat, Deutscher Wetterdienst"
     request = _last_request(sources)
     assert request.model is True
-    assert request.start == datetime(2024, 1, 1, tzinfo=timezone.utc)
+    assert request.start == datetime(2024, 1, 1, tzinfo=UTC)
 
 
 def test_hourly_timezone(client, sources):

@@ -11,8 +11,8 @@ library. Extensions can replace them:
 from dataclasses import dataclass
 
 from meteostat_api.sources.base import (
-    InventoryRecord,
     Interpolation,
+    InventoryRecord,
     Loadable,
     PointRequest,
     StationPage,
@@ -53,8 +53,8 @@ class Sources:
 
 
 __all__ = [
-    "InventoryRecord",
     "Interpolation",
+    "InventoryRecord",
     "Loadable",
     "PointRequest",
     "Sources",

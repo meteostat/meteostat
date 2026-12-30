@@ -162,7 +162,7 @@ def _value_converter(
             if raw is None:
                 return None
         if integer:
-            return int(round(raw))
+            return round(raw)
         return round(float(raw), DECIMALS)
 
     return value

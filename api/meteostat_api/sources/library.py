@@ -5,6 +5,7 @@ Per-request options are passed as per-call arguments (e.g. ``model=``),
 never through the library's global configuration.
 """
 
+import inspect
 import logging
 import os
 import threading
@@ -12,10 +13,8 @@ import time
 import unicodedata
 from collections.abc import Callable
 from dataclasses import asdict
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
-
-import inspect
 
 import meteostat as ms
 import numpy as np
@@ -385,7 +384,7 @@ class LibraryStationSource:
 
 
 def _utc(value: datetime) -> datetime:
-    return value.astimezone(timezone.utc)
+    return value.astimezone(UTC)
 
 
 def _utc_index(df: pd.DataFrame | None) -> pd.DataFrame | None:

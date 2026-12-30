@@ -15,5 +15,5 @@ def context_dependency(context: Context) -> object:
 
     Parameters using it are hidden from the tool's input schema.
     """
-    provide: Callable[[], Context] = lambda: context  # noqa: E731
+    provide: Callable[[], Context] = lambda: context
     return Depends(provide)

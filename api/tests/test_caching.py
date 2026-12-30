@@ -1,11 +1,11 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
 from meteostat_api.core import caching
 from meteostat_api.core.catalog import Granularity
 
-NOW = datetime(2024, 6, 15, 12, tzinfo=timezone.utc)
+NOW = datetime(2024, 6, 15, 12, tzinfo=UTC)
 
 
 @pytest.mark.parametrize(
@@ -64,7 +64,7 @@ def test_cache_control(client, url, expected):
 
 
 def test_recent_data_short_cache(client):
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(UTC).date()
     url = f"/stations/10637/hourly?start={today - timedelta(days=1)}&end={today}"
 
     assert _cache_control(client, url) == "public, max-age=600"

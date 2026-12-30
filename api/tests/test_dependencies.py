@@ -15,8 +15,10 @@ async def test_same_sources_for_http_and_mcp(app: FastAPI):
         seen["http"] = context
         return {}
 
+    mcp_context = context_dependency(app.state.context)
+
     @app.state.mcp.tool
-    def mcp_tool(context: Context = context_dependency(app.state.context)) -> str:
+    def mcp_tool(context: Context = mcp_context) -> str:
         """Test tool"""
         seen["mcp"] = context
         return "ok"
