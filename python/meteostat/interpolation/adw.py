@@ -60,7 +60,8 @@ def angular_distance_weighting(
         length is left out. Without a length column, directions are averaged
         as unit vectors.
     conditional : Iterable[str], optional
-        Columns of amounts that are often zero (e.g. precipitation), which
+        Columns of amounts that are often zero (e.g. precipitation or snow
+        depth), which
         are interpolated in two steps (Thornton et al., 1997): a time step
         is wet if the stations with an amount greater than zero have at least
         half of the weight, and its amount is the weighted average of these
