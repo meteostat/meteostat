@@ -32,7 +32,6 @@ import {
 } from '../src/seo/meta';
 import metaLabels from '../src/components/panels/Meta.i18n.json';
 import { devSiteRedirect, blogRedirect, docsRedirect } from '../src/seo/redirects';
-import { decodePlacemark, isPlacemark } from '../src/utils/placemarks';
 
 interface Env {
   ASSETS: Fetcher;
@@ -245,25 +244,9 @@ async function placePage(locale: string, id: string): Promise<PageMeta> {
   };
 }
 
-/**
- * Old place URLs → 301 to /place/:geonameid
- *
- *  - /place/:country/:slug → its GeoNames place
- *  - /place/:placemark: encoded coordinates → nearest place
- */
-async function legacyPlaceRedirect(
-  locale: string,
-  url: URL,
-  legacy: { country: string; id: string } | { placemark: string }
-): Promise<Response | PageMeta> {
-  let path: string;
-  if ('placemark' in legacy) {
-    if (!isPlacemark(legacy.placemark)) return notFound(locale);
-    const [lat, lon] = decodePlacemark(legacy.placemark);
-    path = `/app/places/nearest?lat=${lat}&lon=${lon}`;
-  } else {
-    path = `/app/places/legacy?country=${encodeURIComponent(legacy.country)}&id=${encodeURIComponent(legacy.id)}`;
-  }
+/** Old place URLs (/place/:country/:slug) → 301 to /place/:geonameid */
+async function legacyPlaceRedirect(locale: string, url: URL, country: string, id: string): Promise<Response | PageMeta> {
+  const path = `/app/places/legacy?country=${encodeURIComponent(country)}&id=${encodeURIComponent(id)}`;
   const result = await api<{ id: string }>(path, PLACES_API);
   // API unavailable: serve the shell (the SPA router resolves it), but never declare the legacy URL canonical
   if (!result.ok) return { ...defaultPage(locale, '', false), canonicalPath: undefined };
@@ -289,10 +272,7 @@ async function resolvePage(locale: string, path: string, url: URL): Promise<Resp
     return redirect(new URL(`/${locale}/station/${encodeURIComponent(a)}${url.search}`, url), 301);
   }
   if (section === 'place' && n === 2 && /^\d+$/.test(a)) return placePage(locale, a);
-  if (section === 'place' && n === 3 && b !== 'climate') return legacyPlaceRedirect(locale, url, { country: a, id: b });
-  if (section === 'place' && (n === 2 || (n === 3 && b === 'climate'))) {
-    return legacyPlaceRedirect(locale, url, { placemark: a });
-  }
+  if (section === 'place' && n === 3 && /^[a-zA-Z]{2}$/.test(a)) return legacyPlaceRedirect(locale, url, a, b);
 
   return notFound(locale);
 }

@@ -4,7 +4,6 @@ import { SUPPORTED_LOCALES } from '~/i18n/locales';
 import { docsRoutes } from '~/docs/routes';
 import { blogRedirect } from '~/seo/redirects';
 import { localePath } from '~/i18n/path';
-import { decodePlacemark, isPlacemark } from '~/utils/placemarks';
 
 /**
  * Routes. Router base is `/`:
@@ -18,23 +17,11 @@ import { decodePlacemark, isPlacemark } from '~/utils/placemarks';
 
 const PLACES_API = import.meta.env.VITE_PLACES_API || 'https://api.meteostat.net';
 
-/**
- * Resolve old place URLs to /place/:geonameid:
- *
- *  - /place/:country/:slug  → its GeoNames place
- *  - /place/:placemark      (encoded coordinates) → nearest place
- */
+/** Resolve old place URLs (/place/:country/:slug) to /place/:geonameid */
 async function resolveLegacyPlace(to: any) {
   try {
     const { country, id } = to.params;
-    let url: string;
-    if (country) {
-      url = `${PLACES_API}/app/places/legacy?country=${encodeURIComponent(country)}&id=${encodeURIComponent(id)}`;
-    } else {
-      if (!isPlacemark(String(id))) throw new Error('Invalid placemark');
-      const [lat, lon] = decodePlacemark(String(id));
-      url = `${PLACES_API}/app/places/nearest?lat=${lat}&lon=${lon}`;
-    }
+    const url = `${PLACES_API}/app/places/legacy?country=${encodeURIComponent(country)}&id=${encodeURIComponent(id)}`;
     const response = await fetch(url);
     const { data } = await response.json();
     if (data?.id) {
@@ -89,20 +76,9 @@ const appRoutes: RouteRecordRaw[] = [
     beforeEnter: resolveLegacyPlace
   },
   {
-    path: 'place/:id',
-    name: 'PlaceLegacy',
-    component: (): Promise<any> => import('~/views/NotFound.vue'),
-    beforeEnter: resolveLegacyPlace
-  },
-  {
     path: 'station/:id/climate',
     name: 'StationClimate',
     redirect: (to) => ({ name: 'Station', params: { id: to.params.id } })
-  },
-  {
-    path: 'place/:id/climate',
-    name: 'PlaceClimate',
-    redirect: (to) => ({ name: 'PlaceLegacy', params: { id: to.params.id } })
   },
   {
     path: 'maps',
