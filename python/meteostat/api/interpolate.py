@@ -134,10 +134,39 @@ def _add_gust_excess(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def _apply_gust_excess(result: pd.DataFrame) -> pd.DataFrame:
+def _point_gusts(df: pd.DataFrame) -> Optional[pd.DataFrame]:
+    """
+    Gusts of a station at the exact location of the point, per time, and
+    whether it has a wind speed of its own
+    """
+    if Parameter.WPGT not in df or "distance" not in df:
+        return None
+    at_point = df.loc[(df["distance"] == 0) & df[Parameter.WPGT].notna()]
+    if at_point.empty:
+        return None
+    own_wspd = (
+        at_point[Parameter.WSPD].notna()
+        if Parameter.WSPD in at_point
+        else pd.Series(False, index=at_point.index)
+    )
+    return (
+        pd.DataFrame({"wpgt": at_point[Parameter.WPGT], "own_wspd": own_wspd})
+        .groupby(level="time")
+        .first()
+    )
+
+
+def _apply_gust_excess(
+    result: pd.DataFrame, point_gusts: Optional[pd.DataFrame] = None
+) -> pd.DataFrame:
     """
     Gusts from the interpolated wind speed and gust excess, and never below
     the wind speed
+
+    A station at the point is used as it is: where it has a gust, the gust
+    is kept, even without a wind speed of its own. The wind speed
+    interpolated from the other stations is then lowered to the gust if it's
+    higher.
     """
     excess = result.pop(_GUST_EXCESS) if _GUST_EXCESS in result else None
     if Parameter.WPGT not in result or Parameter.WSPD not in result:
@@ -145,7 +174,14 @@ def _apply_gust_excess(result: pd.DataFrame) -> pd.DataFrame:
     wspd, wpgt = result[Parameter.WSPD], result[Parameter.WPGT]
     if excess is not None:
         wpgt = (wspd + excess).where(excess.notna() & wspd.notna(), wpgt)
-    result[Parameter.WPGT] = wpgt.where(~(wpgt < wspd), wspd)
+    wpgt = wpgt.where(~(wpgt < wspd), wspd)
+    if point_gusts is not None:
+        point = point_gusts.reindex(result.index)
+        measured = point["wpgt"]
+        wpgt = measured.where(measured.notna(), wpgt)
+        estimated = measured.notna() & ~point["own_wspd"].fillna(False).astype(bool)
+        result[Parameter.WSPD] = wspd.where(~(estimated & (wspd > measured)), measured)
+    result[Parameter.WPGT] = wpgt
     return result
 
 
@@ -486,6 +522,7 @@ def interpolate(
         logger.debug("Applying lapse rate correction.")
         df = apply_lapse_rate(df, point.elevation, lapse_rate)
 
+    point_gusts = _point_gusts(df)
     df = _add_gust_excess(df)
 
     # Determine if nearest neighbor should be used
@@ -526,7 +563,7 @@ def interpolate(
     if result is None or result.empty:
         return _create_timeseries(ts, point)
 
-    result = _apply_gust_excess(result)
+    result = _apply_gust_excess(result, point_gusts)
 
     # Post-process result
     df = df.drop(columns=[_GUST_EXCESS, f"{_GUST_EXCESS}_source"], errors="ignore")
