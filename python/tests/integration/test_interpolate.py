@@ -1,5 +1,6 @@
 from datetime import datetime
 
+import pandas as pd
 import pytest
 
 import meteostat as ms
@@ -328,9 +329,21 @@ def test_interpolate_sea_level_lapse_rate(mock_stations_database, mock_hourly_fe
     )
 
 
+def _station(station_id: str) -> ms.Station:
+    station = ms.station(station_id)
+    assert station is not None
+    return station
+
+
+def _fetch(ts) -> pd.DataFrame:
+    df = ts.fetch()
+    assert df is not None
+    return df
+
+
 def _three_stations():
     return ms.hourly(
-        [ms.station("10637"), ms.station("10635"), ms.station("10532")],
+        [_station("10637"), _station("10635"), _station("10532")],
         datetime(2024, 1, 10, 0, 0),
         datetime(2024, 1, 10, 23, 59),
     )
@@ -342,10 +355,12 @@ def test_interpolate_station_at_point(mock_stations_database, mock_hourly_fetch)
     the point's elevation differs a bit
     """
     ts = _three_stations()
-    station = ms.station("10637")
+    station = _station("10637")
+    assert station.latitude is not None and station.longitude is not None
+    assert station.elevation is not None
     point = ms.Point(station.latitude, station.longitude, station.elevation + 20)
-    df = ms.interpolate(ts, point, lapse_rate=None).fetch()
-    observed = ts.fetch().xs("10637", level="station")
+    df = _fetch(ms.interpolate(ts, point, lapse_rate=None))
+    observed = _fetch(ts).xs("10637", level="station")
     assert df["temp"].tolist() == observed["temp"].reindex(df.index).tolist()
 
 
@@ -358,21 +373,21 @@ def test_interpolate_thresholds_are_deprecated(
     ts = _three_stations()
     point = ms.Point(50.3167, 8.5, 320)
     with pytest.deprecated_call(match="distance_threshold"):
-        df = ms.interpolate(
-            ts, point, distance_threshold=None, elevation_threshold=None
-        ).fetch()
+        df = _fetch(
+            ms.interpolate(ts, point, distance_threshold=None, elevation_threshold=None)
+        )
     # Only the nearest station is used
     distances = {
         s: ms.utils.geo.get_distance(
             point.latitude,
             point.longitude,
-            ms.station(s).latitude,
-            ms.station(s).longitude,
+            _station(s).latitude,
+            _station(s).longitude,
         )
         for s in ("10637", "10635", "10532")
     }
-    nearest = min(distances, key=distances.get)
-    observed = ts.fetch().xs(nearest, level="station")
+    nearest = min(distances, key=lambda s: distances[s])
+    observed = _fetch(ts).xs(nearest, level="station")
     assert df["wspd"].tolist() == observed["wspd"].reindex(df.index).tolist()
 
 
@@ -386,8 +401,8 @@ def test_interpolate_lapse_rate_threshold_is_deprecated(
     ts = _three_stations()
     point = ms.Point(50.3167, 8.5, 0)
     with pytest.deprecated_call(match="lapse_rate_threshold"):
-        df = ms.interpolate(ts, point, lapse_rate_threshold=10000).fetch()
-    unadjusted = ms.interpolate(ts, point, lapse_rate=None).fetch()
+        df = _fetch(ms.interpolate(ts, point, lapse_rate_threshold=10000))
+    unadjusted = _fetch(ms.interpolate(ts, point, lapse_rate=None))
     assert df["temp"].tolist() == unadjusted["temp"].tolist()
 
 

@@ -5,7 +5,8 @@ Provides spatial interpolation functions for meteorological data.
 """
 
 import warnings
-from typing import Any, Optional, Union
+from enum import Enum
+from typing import Optional, Union
 
 import numpy as np
 import pandas as pd
@@ -383,8 +384,15 @@ def _postprocess_result(
     return result
 
 
-# Default of the deprecated nearest neighbor thresholds: not set
-_NOT_SET: Any = object()
+class _NotSet(Enum):
+    """
+    Default of deprecated arguments: not set
+    """
+
+    NOT_SET = "NOT_SET"
+
+
+_NOT_SET = _NotSet.NOT_SET
 
 # Thresholds which apply if only one of them is set
 _PREVIOUS_THRESHOLDS = {"distance_threshold": 0, "elevation_threshold": 50}
@@ -393,12 +401,12 @@ _PREVIOUS_THRESHOLDS = {"distance_threshold": 0, "elevation_threshold": 50}
 def interpolate(
     ts: TimeSeries,
     point: Point,
-    distance_threshold: Union[int, None] = _NOT_SET,
-    elevation_threshold: Union[int, None] = _NOT_SET,
+    distance_threshold: Union[int, None, _NotSet] = _NOT_SET,
+    elevation_threshold: Union[int, None, _NotSet] = _NOT_SET,
     elevation_weight: float = 300,
     power: float = 1.5,
     lapse_rate: Union[float, None] = 6.5,
-    lapse_rate_threshold: int = _NOT_SET,
+    lapse_rate_threshold: Union[int, _NotSet] = _NOT_SET,
     model_weight: float = 0.5,
 ) -> TimeSeries:
     """
@@ -482,10 +490,18 @@ def interpolate(
             DeprecationWarning,
             stacklevel=2,
         )
-        if distance_threshold is _NOT_SET:
-            distance_threshold = _PREVIOUS_THRESHOLDS["distance_threshold"]
-        if elevation_threshold is _NOT_SET:
-            elevation_threshold = _PREVIOUS_THRESHOLDS["elevation_threshold"]
+
+    # Thresholds of the nearest neighbor interpolation (if used)
+    distance: Optional[int] = (
+        _PREVIOUS_THRESHOLDS["distance_threshold"]
+        if isinstance(distance_threshold, _NotSet)
+        else distance_threshold
+    )
+    elevation: Optional[int] = (
+        _PREVIOUS_THRESHOLDS["elevation_threshold"]
+        if isinstance(elevation_threshold, _NotSet)
+        else elevation_threshold
+    )
 
     if lapse_rate_threshold is _NOT_SET:
         lapse_rate_threshold = 0
@@ -527,7 +543,7 @@ def interpolate(
 
     # Determine if nearest neighbor should be used
     use_nearest = use_thresholds and _should_use_nearest_neighbor(
-        df, point, distance_threshold, elevation_threshold
+        df, point, distance, elevation
     )
 
     # Identify categorical columns
@@ -541,7 +557,7 @@ def interpolate(
     if use_nearest:
         logger.debug("Using nearest neighbor interpolation.")
         df_nearest = _interpolate_with_nearest_neighbor(
-            df, ts, point, distance_threshold, elevation_threshold
+            df, ts, point, distance, elevation
         )
 
     # Use ADW if nearest neighbor doesn't provide complete data
