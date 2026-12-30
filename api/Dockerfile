@@ -1,4 +1,4 @@
-FROM python:3.13-slim AS builder
+FROM python:3.13.18-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -20,7 +20,7 @@ COPY README.md LICENSE ./
 COPY meteostat_api/ meteostat_api/
 RUN pip install --no-deps .
 
-FROM python:3.13-slim
+FROM python:3.13.18-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
