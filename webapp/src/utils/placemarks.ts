@@ -26,4 +26,14 @@ const decodePlacemark = (placemark: string): Array<number> => {
   return [lat, lon];
 };
 
-export { encodePlacemark, decodePlacemark };
+/**
+ * Six upper-case base-35 digits (0-9, A-Y) that decode to valid coordinates. Upper case tells them
+ * apart from place slugs (always lower case), e.g. "berlin" would decode to valid coordinates too.
+ */
+const isPlacemark = (value: string): boolean => {
+  if (!/^[0-9A-Y]{6}$/.test(value)) return false;
+  const [lat, lon] = decodePlacemark(value);
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+};
+
+export { encodePlacemark, decodePlacemark, isPlacemark };

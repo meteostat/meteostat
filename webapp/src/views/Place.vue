@@ -47,6 +47,14 @@
         <div class="col-12 col-lg-4">
           <!-- Meta Data -->
           <Meta :data="meta" @loaded="nearbyStations = $event" />
+          <!-- Attribution of the place data, link to correct it at the source -->
+          <SourceNote
+            v-if="meta.source"
+            source="GeoNames"
+            source-url="https://www.geonames.org"
+            :edit-url="meta.source.url"
+            :modified="meta.source.modified"
+          />
           <!-- Ads -->
           <AdStickyTop />
         </div>
@@ -67,6 +75,7 @@ import { placeDescription, localizedUrl } from '~/seo/meta';
 import { format } from 'date-fns';
 import Navbar from '../components/LocationNavbar.vue';
 import Meta from '../components/panels/Meta.vue';
+import SourceNote from '../components/panels/SourceNote.vue';
 import AdStickyTop from '~/components/AdStickyTop.vue';
 import NotFound from '~/views/NotFound.vue';
 import LoadError from '~/components/alerts/LoadError.vue';
@@ -88,6 +97,7 @@ export default defineComponent({
     StationSelector,
     Navbar,
     Meta,
+    SourceNote,
     Dashboard,
     InterpolationNotice,
     AdStickyTop,
@@ -125,7 +135,7 @@ export default defineComponent({
           ? [
               {
                 rel: 'canonical',
-                href: localizedUrl(locale.value, `/place/${meta.value.country.toLowerCase()}/${meta.value.id}`)
+                href: localizedUrl(locale.value, `/place/${meta.value.id}`)
               }
             ]
           : []
@@ -161,7 +171,7 @@ export default defineComponent({
       this.loadError = false;
       this.$loading('meta');
       try {
-        const data = await fetchJson(`${this.$api}/app/place?country=${this.$route.params.country}&id=${this.$route.params.id}&lang=${this.$locale}`);
+        const data = await fetchJson(`${this.$placesApi}/app/places/${this.$route.params.id}?lang=${this.$locale}`);
         if (data?.data?.id) {
           this.meta = data.data;
         } else {

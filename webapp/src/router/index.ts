@@ -4,6 +4,7 @@ import { SUPPORTED_LOCALES } from '~/i18n/locales';
 import { docsRoutes } from '~/docs/routes';
 import { blogRedirect } from '~/seo/redirects';
 import { localePath } from '~/i18n/path';
+import { decodePlacemark, isPlacemark } from '~/utils/placemarks';
 
 /**
  * Routes. Router base is `/`:
@@ -15,15 +16,29 @@ import { localePath } from '~/i18n/path';
  * Keep in sync with worker/index.ts.
  */
 
+const PLACES_API = import.meta.env.VITE_PLACES_API || 'https://api.meteostat.net';
+
 /**
- * Resolve legacy placemark URLs (/place/:placemark) to /place/:country/:id
+ * Resolve old place URLs to /place/:geonameid:
+ *
+ *  - /place/:country/:slug  → its GeoNames place
+ *  - /place/:placemark      (encoded coordinates) → nearest place
  */
 async function resolveLegacyPlace(to: any) {
   try {
-    const response = await fetch(`https://d.meteostat.net/app/place?placemark=${to.params.id}`);
+    const { country, id } = to.params;
+    let url: string;
+    if (country) {
+      url = `${PLACES_API}/app/places/legacy?country=${encodeURIComponent(country)}&id=${encodeURIComponent(id)}`;
+    } else {
+      if (!isPlacemark(String(id))) throw new Error('Invalid placemark');
+      const [lat, lon] = decodePlacemark(String(id));
+      url = `${PLACES_API}/app/places/nearest?lat=${lat}&lon=${lon}`;
+    }
+    const response = await fetch(url);
     const { data } = await response.json();
     if (data?.id) {
-      return { name: 'Place', params: { country: data.country.toLowerCase(), id: data.id }, replace: true };
+      return { name: 'Place', params: { locale: to.params.locale, id: data.id }, query: to.query, replace: true };
     }
   } catch {
     // Fall through to 404
@@ -61,9 +76,17 @@ const appRoutes: RouteRecordRaw[] = [
     component: (): Promise<any> => import('~/views/Station.vue')
   },
   {
-    path: 'place/:country/:id',
+    // GeoNames ID
+    path: 'place/:id(\\d+)',
     name: 'Place',
     component: (): Promise<any> => import('~/views/Place.vue')
+  },
+  {
+    // Old index: /place/de/friedberg
+    path: 'place/:country([a-zA-Z]{2})/:id',
+    name: 'PlaceLegacyCountry',
+    component: (): Promise<any> => import('~/views/NotFound.vue'),
+    beforeEnter: resolveLegacyPlace
   },
   {
     path: 'place/:id',
