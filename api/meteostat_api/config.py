@@ -56,25 +56,20 @@ class Settings:
     # Minimum length of climate normals periods in years
     normals_min_years: int = 10
     # Search radius for the stations of point data in meters
-    point_radius: int = 50000
+    point_radius: int = 100000
     # Number of stations used for point data: the nearest ones within the
     # radius that have data for the request
-    point_stations: int = 5
+    point_stations: int = 10
     # Maximum number of stations within the radius, nearest first, checked
     # for data (limits the work for areas with many stations without data)
-    point_candidates: int = 20
-    # Interpolation: maximum distance (m) and elevation difference (m) for
-    # using the nearest station's values directly
-    point_distance_threshold: int = 5000
-    point_elevation_threshold: int = 50
+    point_candidates: int = 30
     # Interpolation: weight of the elevation difference in the effective
-    # distance, and power of the inverse distance weighting
-    point_elevation_weight: float = 10.0
-    point_power: float = 2.0
-    # Interpolation: lapse rate (°C per 1000 m) and the minimum elevation
-    # difference (m) at which temperatures are adjusted
+    # distance, and power of the distance weights
+    point_elevation_weight: float = 300.0
+    point_power: float = 1.5
+    # Interpolation: lapse rate (°C per 1000 m) of the elevation adjustment
+    # of temperatures
     point_lapse_rate: float = 6.5
-    point_lapse_rate_threshold: int = 50
     # Serve the MCP server at /mcp
     mcp: bool = True
 

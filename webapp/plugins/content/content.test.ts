@@ -7,6 +7,7 @@ import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildContent, type Content } from './index.ts';
 import { renderMarkdown, type RenderContext } from './markdown.ts';
+import { formatValue, parseChart, tableRows } from './chart.ts';
 import { AssetRegistry } from './assets.ts';
 import {
   devSiteRedirect,
@@ -226,6 +227,57 @@ describe('markdown pipeline', () => {
       { label: 'B', value: 'b', default: false }
     ]);
     expect(tabs && 'children' in tabs && tabs.children?.length).toBe(2);
+  });
+
+  it('turns chart blocks into chart widgets and rejects invalid ones', async () => {
+    const spec = {
+      type: 'bar',
+      title: 'Errors',
+      unit: '%',
+      signed: true,
+      categories: ['`temp`', '`prcp`'],
+      series: [{ name: 'Change', values: [-1.25, 0] }]
+    };
+    const { segments } = await renderMarkdown('```chart\n' + JSON.stringify(spec) + '\n```', ctx());
+    const chart = segments.find((s) => 'widget' in s);
+    expect(chart && 'widget' in chart && chart.widget).toBe('chart');
+    expect(chart && 'props' in chart && chart.props.spec.title).toBe('Errors');
+
+    const errors: string[] = [];
+    await renderMarkdown(
+      '```chart\n{"type": "pie", "title": "x", "categories": ["a"]}\n```',
+      ctx({ error: (m) => errors.push(m) })
+    );
+    await renderMarkdown('```chart\nnot json\n```', ctx({ error: (m) => errors.push(m) }));
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toContain('unknown type');
+  });
+
+  it('formats chart values and builds the table view', () => {
+    const spec = parseChart(
+      JSON.stringify({
+        type: 'heatmap',
+        title: 'Options',
+        unit: '%',
+        signed: true,
+        categories: ['Daily `temp`'],
+        columns: ['1', '2'],
+        columnGroups: [{ name: '`power`', span: 2 }],
+        values: [[-0.04, 2.25]],
+        notes: [[null, 'n=5']]
+      })
+    );
+    expect(formatValue(spec, 1.25)).toBe('+1.3%');
+    expect(formatValue(spec, -0.04)).toBe('0.0%');
+    expect(formatValue(spec, -2)).toBe('−2.0%');
+    expect(formatValue(spec, null)).toBe('–');
+    expect(tableRows(spec)).toEqual({
+      header: ['', '`power`: 1', '`power`: 2'],
+      rows: [['Daily `temp`', '0.0%', '+2.3% (n=5)']]
+    });
+    expect(() => parseChart(JSON.stringify({ ...spec, columnGroups: [{ name: 'x', span: 1 }] }))).toThrow(
+      'columnGroups'
+    );
   });
 
   it('highlights lines marked with Docusaurus magic comments', async () => {

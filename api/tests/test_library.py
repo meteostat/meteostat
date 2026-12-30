@@ -139,7 +139,7 @@ def test_point(calls):
         None,
         ["EMPTY1", "10637", "EMPTY2", "D1424", "10640"],
         limit=2,
-        interpolation=Interpolation(5000, 50, 10.0, 2.0, 6.5, 50),
+        interpolation=Interpolation(10.0, 2.0, 6.5),
     )
     result = LibraryTimeSeriesSource().point(point, request)
 
@@ -151,7 +151,11 @@ def test_point(calls):
     name, args, kwargs = calls[4]
     assert name == "interpolate"
     assert args[0].elevation is None
-    assert kwargs["distance_threshold"] == 5000
+    assert kwargs["elevation_weight"] == 10.0
+    assert kwargs["power"] == 2.0
+    # Meteostat before 2.5 gets the thresholds of later versions' behavior
+    assert kwargs.get("distance_threshold", 0) == 0
+    assert kwargs.get("lapse_rate_threshold", 0) == 0
     assert kwargs["lapse_rate"] == 6.5
 
 

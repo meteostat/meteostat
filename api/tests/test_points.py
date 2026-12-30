@@ -34,12 +34,14 @@ def test_point_daily(client, sources):
     assert [row["time"] for row in body["data"]] == ["2024-01-01", "2024-01-02"]
     point, request = _point_request(sources)
     assert point.latitude == 50.11
-    # All stations within the radius are candidates, the nearest five with
+    # All stations within the radius are candidates, the nearest ten with
     # data are used
     assert point.stations[:5] == NEARBY
     assert len(point.stations) == 8
-    assert point.limit == 5
-    assert point.interpolation.distance_threshold == 5000
+    assert point.limit == 10
+    assert point.interpolation.lapse_rate == 6.5
+    assert point.interpolation.elevation_weight == 300.0
+    assert point.interpolation.power == 1.5
     assert request.parameters == ["temp", "prcp"]
 
 

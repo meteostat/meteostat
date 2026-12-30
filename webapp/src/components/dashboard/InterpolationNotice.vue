@@ -23,7 +23,9 @@
       <i18n-t keypath="text" tag="p" class="mb-0">
         <template #place>{{ place }}</template>
         <template #lapseRate>
-          <router-link to="/docs/python/lapse-rate" class="interp-notice-link">{{ t('lapseRate') }}</router-link>
+          <router-link to="/docs/python/interpolation/lapse-rate-adjustment" class="interp-notice-link">{{
+            t('lapseRate')
+          }}</router-link>
         </template>
         <template #estimated>
           <router-link to="/docs/python/interpolation" class="interp-notice-link">{{ t('estimated') }}</router-link>
@@ -224,7 +226,7 @@ const sourceStations = computed(() =>
     "more": "Details",
     "less": "Less",
     "title": "Interpolated data",
-    "text": "There are no measurements for {place} itself. The data on this page is {estimated} from nearby weather stations: if a station is close enough, its values are used directly; otherwise, the values of several stations are weighted by distance. Temperatures are corrected for differences in elevation using a {lapseRate} (the rate at which temperature changes with altitude). Estimates can differ from actual conditions, especially in complex terrain or where stations are far away.",
+    "text": "There are no measurements for {place} itself. The data on this page is {estimated} from nearby weather stations: the values of up to ten stations are weighted by distance and elevation, so the closest stations count most. Temperatures are corrected for differences in elevation using a {lapseRate} (the rate at which temperature changes with altitude). Estimates can differ from actual conditions, especially in complex terrain or where stations are far away.",
     "basedOn": "Based on:",
     "hint": "To see the actual measurements of a single station, change the data source.",
     "estimated": "estimated",
@@ -235,7 +237,7 @@ const sourceStations = computed(() =>
     "more": "Details",
     "less": "Weniger",
     "title": "Interpolierte Daten",
-    "text": "Für {place} selbst gibt es keine Messungen. Die Daten auf dieser Seite werden aus Wetterstationen in der Nähe {estimated}: Ist eine Station nah genug, werden ihre Werte direkt verwendet; andernfalls werden die Werte mehrerer Stationen nach Entfernung gewichtet. Temperaturen werden mithilfe eines {lapseRate} (der Temperaturänderung mit der Höhe) an Höhenunterschiede angepasst. Die Schätzungen können von den tatsächlichen Bedingungen abweichen, besonders in komplexem Gelände oder wenn die Stationen weit entfernt sind.",
+    "text": "Für {place} selbst gibt es keine Messungen. Die Daten auf dieser Seite werden aus Wetterstationen in der Nähe {estimated}: Die Werte von bis zu zehn Stationen werden nach Entfernung und Höhe gewichtet, sodass die nächstgelegenen Stationen am meisten zählen. Temperaturen werden mithilfe eines {lapseRate} (der Temperaturänderung mit der Höhe) an Höhenunterschiede angepasst. Die Schätzungen können von den tatsächlichen Bedingungen abweichen, besonders in komplexem Gelände oder wenn die Stationen weit entfernt sind.",
     "basedOn": "Basierend auf:",
     "hint": "Um die tatsächlichen Messungen einer einzelnen Station zu sehen, ändern Sie die Datenquelle.",
     "estimated": "geschätzt",
@@ -246,7 +248,7 @@ const sourceStations = computed(() =>
     "more": "Dettagli",
     "less": "Meno",
     "title": "Dati interpolati",
-    "text": "Non ci sono misurazioni per {place} stessa. I dati di questa pagina sono {estimated} dalle stazioni meteo vicine: se una stazione è abbastanza vicina, i suoi valori vengono usati direttamente; altrimenti, i valori di più stazioni vengono ponderati in base alla distanza. Le temperature sono corrette per le differenze di altitudine tramite il {lapseRate} (la variazione della temperatura con la quota). Le stime possono differire dalle condizioni reali, soprattutto in terreni complessi o dove le stazioni sono lontane.",
+    "text": "Non ci sono misurazioni per {place} stessa. I dati di questa pagina sono {estimated} dalle stazioni meteo vicine: i valori di un massimo di dieci stazioni vengono ponderati in base alla distanza e all'altitudine, così le stazioni più vicine contano di più. Le temperature sono corrette per le differenze di altitudine tramite il {lapseRate} (la variazione della temperatura con la quota). Le stime possono differire dalle condizioni reali, soprattutto in terreni complessi o dove le stazioni sono lontane.",
     "basedOn": "Basati su:",
     "hint": "Per vedere le misurazioni effettive di una singola stazione, cambia la fonte dei dati.",
     "estimated": "stimati",
@@ -257,7 +259,7 @@ const sourceStations = computed(() =>
     "more": "Detalles",
     "less": "Menos",
     "title": "Datos interpolados",
-    "text": "No hay mediciones para {place} en sí. Los datos de esta página se {estimated} a partir de estaciones meteorológicas cercanas: si una estación está lo bastante cerca, se usan sus valores directamente; si no, los valores de varias estaciones se ponderan según la distancia. Las temperaturas se corrigen según las diferencias de altitud mediante el {lapseRate} (la variación de la temperatura con la altura). Las estimaciones pueden diferir de las condiciones reales, sobre todo en terrenos complejos o donde las estaciones están lejos.",
+    "text": "No hay mediciones para {place} en sí. Los datos de esta página se {estimated} a partir de estaciones meteorológicas cercanas: los valores de hasta diez estaciones se ponderan según la distancia y la altitud, de modo que las estaciones más cercanas cuentan más. Las temperaturas se corrigen según las diferencias de altitud mediante el {lapseRate} (la variación de la temperatura con la altura). Las estimaciones pueden diferir de las condiciones reales, sobre todo en terrenos complejos o donde las estaciones están lejos.",
     "basedOn": "Basados en:",
     "hint": "Para ver las mediciones reales de una sola estación, cambia la fuente de datos.",
     "estimated": "estiman",
@@ -268,7 +270,7 @@ const sourceStations = computed(() =>
     "more": "Details",
     "less": "Minder",
     "title": "Geïnterpoleerde gegevens",
-    "text": "Voor {place} zelf zijn er geen metingen. De gegevens op deze pagina worden {estimated} op basis van weerstations in de buurt: ligt een station dichtbij genoeg, dan worden de waarden ervan direct gebruikt; anders worden de waarden van meerdere stations gewogen naar afstand. Temperaturen worden voor hoogteverschillen gecorrigeerd met een {lapseRate} (de verandering van de temperatuur met de hoogte). Schattingen kunnen afwijken van de werkelijke omstandigheden, vooral in complex terrein of waar stations ver weg liggen.",
+    "text": "Voor {place} zelf zijn er geen metingen. De gegevens op deze pagina worden {estimated} op basis van weerstations in de buurt: de waarden van maximaal tien stations worden gewogen naar afstand en hoogte, zodat de dichtstbijzijnde stations het zwaarst meetellen. Temperaturen worden voor hoogteverschillen gecorrigeerd met een {lapseRate} (de verandering van de temperatuur met de hoogte). Schattingen kunnen afwijken van de werkelijke omstandigheden, vooral in complex terrein of waar stations ver weg liggen.",
     "basedOn": "Gebaseerd op:",
     "hint": "Wijzig de gegevensbron om de werkelijke metingen van één station te zien.",
     "estimated": "geschat",
@@ -279,7 +281,7 @@ const sourceStations = computed(() =>
     "more": "Détails",
     "less": "Moins",
     "title": "Données interpolées",
-    "text": "Il n'y a pas de mesures pour {place} même. Les données de cette page sont {estimated} à partir des stations météo proches : si une station est assez proche, ses valeurs sont utilisées directement ; sinon, les valeurs de plusieurs stations sont pondérées selon la distance. Les températures sont corrigées des différences d'altitude à l'aide du {lapseRate} (la variation de la température avec l'altitude). Les estimations peuvent différer des conditions réelles, surtout en terrain complexe ou lorsque les stations sont éloignées.",
+    "text": "Il n'y a pas de mesures pour {place} même. Les données de cette page sont {estimated} à partir des stations météo proches : les valeurs de jusqu'à dix stations sont pondérées selon la distance et l'altitude, de sorte que les stations les plus proches comptent le plus. Les températures sont corrigées des différences d'altitude à l'aide du {lapseRate} (la variation de la température avec l'altitude). Les estimations peuvent différer des conditions réelles, surtout en terrain complexe ou lorsque les stations sont éloignées.",
     "basedOn": "Basées sur :",
     "hint": "Pour voir les mesures réelles d'une seule station, changez la source des données.",
     "estimated": "estimées",
@@ -290,7 +292,7 @@ const sourceStations = computed(() =>
     "more": "Detalhes",
     "less": "Menos",
     "title": "Dados interpolados",
-    "text": "Não existem medições para {place} propriamente dita. Os dados desta página são {estimated} a partir de estações meteorológicas próximas: se uma estação estiver suficientemente perto, os seus valores são usados diretamente; caso contrário, os valores de várias estações são ponderados pela distância. As temperaturas são corrigidas para as diferenças de altitude através do {lapseRate} (a variação da temperatura com a altitude). As estimativas podem diferir das condições reais, sobretudo em terreno complexo ou onde as estações estão longe.",
+    "text": "Não existem medições para {place} propriamente dita. Os dados desta página são {estimated} a partir de estações meteorológicas próximas: os valores de até dez estações são ponderados pela distância e pela altitude, de modo que as estações mais próximas contam mais. As temperaturas são corrigidas para as diferenças de altitude através do {lapseRate} (a variação da temperatura com a altitude). As estimativas podem diferir das condições reais, sobretudo em terreno complexo ou onde as estações estão longe.",
     "basedOn": "Com base em:",
     "hint": "Para ver as medições reais de uma única estação, altere a fonte dos dados.",
     "estimated": "estimados",
@@ -301,7 +303,7 @@ const sourceStations = computed(() =>
     "more": "Подробнее",
     "less": "Свернуть",
     "title": "Интерполированные данные",
-    "text": "Для {place} нет собственных измерений. Данные на этой странице {estimated} по ближайшим метеостанциям: если станция находится достаточно близко, используются её значения; иначе значения нескольких станций взвешиваются по расстоянию. Температура корректируется с учётом разницы высот с помощью {lapseRate} (изменения температуры с высотой). Оценки могут отличаться от фактических условий, особенно в сложном рельефе или при большом удалении станций.",
+    "text": "Для {place} нет собственных измерений. Данные на этой странице {estimated} по ближайшим метеостанциям: значения до десяти станций взвешиваются по расстоянию и высоте, поэтому ближайшие станции учитываются сильнее всего. Температура корректируется с учётом разницы высот с помощью {lapseRate} (изменения температуры с высотой). Оценки могут отличаться от фактических условий, особенно в сложном рельефе или при большом удалении станций.",
     "basedOn": "На основе:",
     "hint": "Чтобы увидеть фактические измерения одной станции, измените источник данных.",
     "estimated": "рассчитаны",

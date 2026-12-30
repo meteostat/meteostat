@@ -1,5 +1,8 @@
 from datetime import datetime
 
+import pandas as pd
+import pytest
+
 import meteostat as ms
 
 
@@ -191,7 +194,8 @@ def test_interpolate_rounding(mock_stations_database, mock_hourly_fetch):
 
 def test_interpolate_categorical(mock_stations_database, mock_hourly_fetch):
     """
-    It uses nearest neighbor for categorical parameters (WDIR, COCO)
+    It returns whole numbers for wind direction (vector-averaged, then
+    rounded) and categorical parameters (COCO, nearest neighbor)
     """
     start = datetime(2024, 1, 10, 0, 0)
     end = datetime(2024, 1, 11, 23, 59)
@@ -216,7 +220,7 @@ def test_interpolate_categorical(mock_stations_database, mock_hourly_fetch):
 
     assert df_interpolated is not None
 
-    # Check that categorical parameters (WDIR, COCO) are integers (not interpolated)
+    # Check that wind direction and categorical parameters are integers
     if "wdir" in df_interpolated.columns:
         for wdir_val in df_interpolated["wdir"].dropna():
             # WDIR should be an integer (UInt16) - check it's a whole number
@@ -274,7 +278,6 @@ def test_interpolate_sea_level_lapse_rate(mock_stations_database, mock_hourly_fe
         ts,
         point_sea_level,
         lapse_rate=6.5,
-        lapse_rate_threshold=50,  # Apply if elevation diff >= 50m
     )
     df_with_lapse = ts_with_lapse.fetch()
 
@@ -324,3 +327,106 @@ def test_interpolate_sea_level_lapse_rate(mock_stations_database, mock_hourly_fe
         f"Temperature difference {temp_diff:.2f}°C is too small. "
         f"Expected at least 0.3°C with lapse-rate correction."
     )
+
+
+def _station(station_id: str) -> ms.Station:
+    station = ms.station(station_id)
+    assert station is not None
+    return station
+
+
+def _fetch(ts) -> pd.DataFrame:
+    df = ts.fetch()
+    assert df is not None
+    return df
+
+
+def _three_stations():
+    return ms.hourly(
+        [_station("10637"), _station("10635"), _station("10532")],
+        datetime(2024, 1, 10, 0, 0),
+        datetime(2024, 1, 10, 23, 59),
+    )
+
+
+def test_interpolate_station_at_point(mock_stations_database, mock_hourly_fetch):
+    """
+    A station at the exact location of the point is used as it is, even if
+    the point's elevation differs a bit
+    """
+    ts = _three_stations()
+    station = _station("10637")
+    assert station.latitude is not None and station.longitude is not None
+    assert station.elevation is not None
+    point = ms.Point(station.latitude, station.longitude, station.elevation + 20)
+    df = _fetch(ms.interpolate(ts, point, lapse_rate=None))
+    observed = _fetch(ts).xs("10637", level="station")
+    assert df["temp"].tolist() == observed["temp"].reindex(df.index).tolist()
+
+
+def test_interpolate_thresholds_are_deprecated(
+    mock_stations_database, mock_hourly_fetch
+):
+    """
+    The nearest neighbor thresholds are deprecated, but still work
+    """
+    ts = _three_stations()
+    point = ms.Point(50.3167, 8.5, 320)
+    with pytest.deprecated_call(match="distance_threshold"):
+        df = _fetch(
+            ms.interpolate(ts, point, distance_threshold=None, elevation_threshold=None)
+        )
+    # Only the nearest station is used
+    distances = {
+        s: ms.utils.geo.get_distance(
+            point.latitude,
+            point.longitude,
+            _station(s).latitude,
+            _station(s).longitude,
+        )
+        for s in ("10637", "10635", "10532")
+    }
+    nearest = min(distances, key=lambda s: distances[s])
+    observed = _fetch(ts).xs(nearest, level="station")
+    assert df["wspd"].tolist() == observed["wspd"].reindex(df.index).tolist()
+
+
+def test_interpolate_lapse_rate_threshold_is_deprecated(
+    mock_stations_database, mock_hourly_fetch
+):
+    """
+    The lapse rate threshold is deprecated, but still works: with a large
+    threshold, temperatures aren't adjusted
+    """
+    ts = _three_stations()
+    point = ms.Point(50.3167, 8.5, 0)
+    with pytest.deprecated_call(match="lapse_rate_threshold"):
+        df = _fetch(ms.interpolate(ts, point, lapse_rate_threshold=10000))
+    unadjusted = _fetch(ms.interpolate(ts, point, lapse_rate=None))
+    assert df["temp"].tolist() == unadjusted["temp"].tolist()
+
+
+@pytest.mark.parametrize("model_weight", [-0.5, 2])
+def test_interpolate_invalid_model_weight(
+    mock_stations_database, mock_hourly_fetch, model_weight
+):
+    """
+    model_weight must be between 0 and 1
+    """
+    ts = _three_stations()
+    with pytest.raises(ValueError):
+        ms.interpolate(ts, ms.Point(50.3167, 8.5, 320), model_weight=model_weight)
+
+
+def test_interpolate_model_weight_one_without_model_data(
+    mock_stations_database, mock_hourly_fetch
+):
+    """
+    Without model data, model_weight doesn't change the result
+    """
+    ts = _three_stations()
+    point = ms.Point(50.3167, 8.5, 320)
+    default = ms.interpolate(ts, point).fetch()
+    equal = ms.interpolate(ts, point, model_weight=1).fetch()
+    assert default is not None and equal is not None
+    assert default["temp"].equals(equal["temp"])

@@ -6,6 +6,10 @@ sidebar_position: 8
 
 # Lapse Rate
 
+:::danger[Deprecated]
+`ms.lapse_rate()` is deprecated and will be removed in Meteostat 3. Its lapse rates are unreliable for interpolation. [`ms.interpolate`](./api/meteostat.interpolate.md) uses a constant lapse rate of 6.5 °C per 1000 meters by default, which was more accurate in our [benchmarks](./interpolation/benchmarks.md#lapse-rates).
+:::
+
 Meteostat provides a function to calculate the lapse rate for temperature parameters based on weather data from multiple stations. The lapse rate is defined as the rate of temperature change with elevation and expressed in °C per 1000 meters. The standard lapse rate in the troposphere is approximately 6.5 °C per 1000 meters, but actual values can vary based on local atmospheric conditions.
 
 :::tip
@@ -14,7 +18,11 @@ A negative lapse rate value indicates an increase in temperature with elevation,
 
 ## 🧪 Usage {#usage}
 
-Calculating the actual lapse rate based on weather station data can help improve the accuracy of temperature estimates during interpolation, especially in areas with significant elevation differences. You can pass the calculated lapse rate to the [`meteostat.interpolate`](./api/meteostat.interpolate.md) function to apply elevation-based temperature adjustments.
+The lapse rate tells you how temperatures change with elevation in an area and period.
+
+:::warning[Interpolation]
+In our [interpolation benchmarks](./interpolation/benchmarks.md#lapse-rates), lapse rates calculated with `ms.lapse_rate()` from the nearby stations made interpolated temperatures much less accurate than the default of 6.5 °C per 1000 meters, even with ten stations within 100 km. The function averages the gradients of all pairs of stations, and pairs at similar elevations can produce extreme gradients. Don't pass its result to `ms.interpolate`.
+:::
 
 ## 🚀 Example {#example}
 

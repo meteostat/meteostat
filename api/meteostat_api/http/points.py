@@ -61,8 +61,8 @@ def point_hourly(
 
     Times are returned as ISO 8601 datetimes with offset in `timezone`.
 
-    Interpolated from the nearest `MS_API_POINT_STATIONS` (default 5)
-    weather stations within `MS_API_POINT_RADIUS` (default 50 km) that have
+    Interpolated from the nearest `MS_API_POINT_STATIONS` (default 10)
+    weather stations within `MS_API_POINT_RADIUS` (default 100 km) that have
     data for the request, using the library's interpolation. Coordinates are rounded to 3 decimals:
     `meta.location` has the rounded coordinates and `meta.stations` the
     stations used, with their distance in meters.
@@ -105,8 +105,8 @@ def point_daily(
     """
     Get daily data for a point
 
-    Interpolated from the nearest `MS_API_POINT_STATIONS` (default 5)
-    weather stations within `MS_API_POINT_RADIUS` (default 50 km) that have
+    Interpolated from the nearest `MS_API_POINT_STATIONS` (default 10)
+    weather stations within `MS_API_POINT_RADIUS` (default 100 km) that have
     data for the request, using the library's interpolation. Coordinates are rounded to 3 decimals:
     `meta.location` has the rounded coordinates and `meta.stations` the
     stations used, with their distance in meters.
@@ -149,8 +149,8 @@ def point_monthly(
     """
     Get monthly data for a point
 
-    Interpolated from the nearest `MS_API_POINT_STATIONS` (default 5)
-    weather stations within `MS_API_POINT_RADIUS` (default 50 km) that have
+    Interpolated from the nearest `MS_API_POINT_STATIONS` (default 10)
+    weather stations within `MS_API_POINT_RADIUS` (default 100 km) that have
     data for the request, using the library's interpolation. Coordinates are rounded to 3 decimals:
     `meta.location` has the rounded coordinates and `meta.stations` the
     stations used, with their distance in meters.
@@ -194,8 +194,8 @@ def point_normals(
     One row per month (`time` 1-12), with `meta.period` and
     `meta.completeness` like the station endpoint.
 
-    Interpolated from the nearest `MS_API_POINT_STATIONS` (default 5)
-    weather stations within `MS_API_POINT_RADIUS` (default 50 km) that have
+    Interpolated from the nearest `MS_API_POINT_STATIONS` (default 10)
+    weather stations within `MS_API_POINT_RADIUS` (default 100 km) that have
     data for the request, using the library's interpolation. Coordinates are rounded to 3 decimals:
     `meta.location` has the rounded coordinates and `meta.stations` the
     stations used, with their distance in meters.

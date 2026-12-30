@@ -21,7 +21,8 @@ defineProps<{ segments: Segment[] }>();
 const widgets: Record<Exclude<WidgetName, 'tabs'>, any> = {
   'parameters-table': defineAsyncComponent(() => import('../widgets/ParametersTable.vue')),
   'providers-table': defineAsyncComponent(() => import('../widgets/ProvidersTable.vue')),
-  mermaid: defineAsyncComponent(() => import('../widgets/MermaidDiagram.vue'))
+  mermaid: defineAsyncComponent(() => import('../widgets/MermaidDiagram.vue')),
+  chart: defineAsyncComponent(() => import('../widgets/ChartWidget.vue'))
 };
 </script>
 

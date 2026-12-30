@@ -33,7 +33,42 @@ export interface TocItem {
 }
 
 /** Interactive widgets rendered as Vue components (everything else is static HTML) */
-export type WidgetName = 'tabs' | 'parameters-table' | 'providers-table' | 'mermaid';
+export type WidgetName = 'tabs' | 'parameters-table' | 'providers-table' | 'mermaid' | 'chart';
+
+/** A data series of a ```chart block (bar and line charts) */
+export interface ChartSeries {
+  name: string;
+  values: (number | null)[];
+  /** Lower and upper bounds of an interval per value (e.g. a 95% CI), drawn as whiskers */
+  low?: (number | null)[];
+  high?: (number | null)[];
+}
+
+/** The JSON of a ```chart block */
+export interface ChartSpec {
+  /** Horizontal bars, lines over categories, or a grid of colored cells */
+  type: 'bar' | 'line' | 'heatmap';
+  title: string;
+  caption?: string;
+  /** Suffix of values, e.g. "%" or " °C" */
+  unit?: string;
+  /** Show a plus sign for positive values */
+  signed?: boolean;
+  decimals?: number;
+  /** Title of the value axis (bar and line charts) */
+  axis?: string;
+  /** Bar charts: rows; line charts: x values; heatmaps: rows */
+  categories: string[];
+  series?: ChartSeries[];
+  /** Heatmaps: columns, values per row and column, and an optional note per cell */
+  columns?: string[];
+  /** Heatmaps: a header row above the columns, e.g. a setting above its values */
+  columnGroups?: { name: string; span: number }[];
+  values?: (number | null)[][];
+  notes?: (string | null)[][];
+  /** Heatmaps: values from -max to +max span the diverging color scale (negative: better) */
+  max?: number;
+}
 
 export type Segment =
   | { html: string }

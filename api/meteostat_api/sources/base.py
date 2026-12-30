@@ -136,12 +136,9 @@ class Interpolation:
     Interpolation settings of point data (see ``ms.interpolate()``)
     """
 
-    distance_threshold: int
-    elevation_threshold: int
     elevation_weight: float
     power: float
     lapse_rate: float
-    lapse_rate_threshold: int
 
 
 @dataclass(frozen=True)

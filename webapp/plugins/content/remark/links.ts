@@ -4,12 +4,14 @@
  *  - internal links are resolved at build time to /docs/… (unknown targets fail the build)
  *  - images become hashed assets with width/height
  *  - ```mermaid blocks become widgets (click links resolved too)
+ *  - ```chart blocks (JSON, see ChartSpec) become chart widgets
  *  - code meta strings survive rehype-raw (stored as a property)
  */
 import path from 'node:path';
 import type { Root } from 'mdast';
 import { visit } from 'unist-util-visit';
 import type { RenderContext } from '../markdown.ts';
+import { parseChart } from '../chart.ts';
 
 export default function remarkLinks(ctx: RenderContext) {
   return (tree: Root) => {
@@ -39,6 +41,21 @@ export default function remarkLinks(ctx: RenderContext) {
       }
 
       if (node.type === 'code') {
+        if (node.lang === 'chart') {
+          let spec;
+          try {
+            spec = parseChart(node.value);
+          } catch (e) {
+            ctx.error((e as Error).message);
+            return;
+          }
+          Object.assign(node, {
+            type: 'paragraph',
+            data: { hName: 'x-widget', hProperties: { dataWidget: 'chart', dataProps: JSON.stringify({ spec }) } },
+            children: []
+          });
+          return;
+        }
         if (node.lang === 'mermaid') {
           const code = node.value.replace(
             /(click\s+\S+\s+")([^"]+)(")/g,
