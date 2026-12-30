@@ -5,7 +5,7 @@ How long responses may be cached, by granularity and by how recent the
 requested data is. The HTTP API sends them as ``Cache-Control`` headers.
 """
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 from meteostat_api.core.catalog import Granularity
 
@@ -40,8 +40,8 @@ def _as_datetime(value: datetime | date | None) -> datetime | None:
     if value is None:
         return None
     if isinstance(value, datetime):
-        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
-    return datetime.combine(value, datetime.max.time(), tzinfo=timezone.utc)
+        return value if value.tzinfo else value.replace(tzinfo=UTC)
+    return datetime.combine(value, datetime.max.time(), tzinfo=UTC)
 
 
 def timeseries(
@@ -54,7 +54,7 @@ def timeseries(
 
     Open-ended periods (monthly data without ``end``) count as recent.
     """
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     recent, last_weeks, older = TIMESERIES[granularity]
     end_time = _as_datetime(end)
     if end_time is None or end_time >= now - RECENT:

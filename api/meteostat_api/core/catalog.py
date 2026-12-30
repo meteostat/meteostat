@@ -20,7 +20,6 @@ from meteostat.enumerations import Grade
 from meteostat.typing import ParameterSpec, ProviderSpec
 from meteostat.utils.conversions import CONVERSION_MAPPINGS, to_condition
 
-
 # Parameters per granularity: the library's default parameters. They define
 # the allowed values (and the default) of ``parameters``.
 PARAMETERS: dict[Granularity, list[str]] = {

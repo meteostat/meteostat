@@ -3,7 +3,7 @@ The library-based time series source passes per-request
 options as per-call arguments
 """
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 
 import meteostat as ms
 import pandas as pd
@@ -88,7 +88,7 @@ def test_hourly(calls):
     name, args, kwargs = calls[0]
     assert name == "hourly"
     assert args[0] == "10637"
-    assert args[1] == datetime(2024, 1, 1, 0, tzinfo=timezone.utc)
+    assert args[1] == datetime(2024, 1, 1, 0, tzinfo=UTC)
     assert kwargs["timezone"] == "UTC"
     assert kwargs["model"] is False
     assert kwargs["parameters"] == [ms.Parameter.TEMP]
@@ -130,8 +130,8 @@ def test_point(calls):
     request = TimeSeriesRequest(
         "hourly",
         ["temp"],
-        datetime(2024, 1, 1, tzinfo=timezone.utc),
-        datetime(2024, 1, 1, 1, tzinfo=timezone.utc),
+        datetime(2024, 1, 1, tzinfo=UTC),
+        datetime(2024, 1, 1, 1, tzinfo=UTC),
     )
     point = PointRequest(
         50.1,
@@ -164,8 +164,8 @@ def test_point_reuses_first_batch(calls):
     request = TimeSeriesRequest(
         "hourly",
         ["temp"],
-        datetime(2024, 1, 1, tzinfo=timezone.utc),
-        datetime(2024, 1, 1, 1, tzinfo=timezone.utc),
+        datetime(2024, 1, 1, tzinfo=UTC),
+        datetime(2024, 1, 1, 1, tzinfo=UTC),
     )
     point = PointRequest(50.1, 8.7, None, ["10637", "D1424", "10640"], limit=2)
     result = LibraryTimeSeriesSource().point(point, request)

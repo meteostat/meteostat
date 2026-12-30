@@ -20,10 +20,10 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from meteostat_api.config import Settings
 from meteostat_api.core.context import Context
 from meteostat_api.http import meta as meta_routes
+from meteostat_api.http import openapi
 from meteostat_api.http import points as point_routes
 from meteostat_api.http import stations as station_routes
 from meteostat_api.http import timeseries as timeseries_routes
-from meteostat_api.http import openapi
 from meteostat_api.http.errors import install_error_handlers
 from meteostat_api.http.middleware import HeadMiddleware
 from meteostat_api.mcp import create_mcp
