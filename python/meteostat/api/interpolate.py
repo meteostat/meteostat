@@ -31,12 +31,16 @@ from meteostat.core.logger import logger
 # Parameters that are categorical and should not use ADW interpolation
 CATEGORICAL_PARAMETERS = {Parameter.CLDC, Parameter.COCO}
 
-# Directions, which ADW averages as unit vectors
+# Directions, which ADW averages as vectors
 CIRCULAR_PARAMETERS = [Parameter.WDIR]
 
 # Amounts that are often zero, which ADW interpolates conditionally: first
 # whether there is any, then how much
 CONDITIONAL_PARAMETERS = [Parameter.PRCP]
+
+# Wind directions are averaged as wind vectors, with the wind speed as their
+# length: calm is often reported as 0°, which would pull them to north
+VECTOR_LENGTHS = {Parameter.WDIR: Parameter.WSPD}
 
 # Location-related columns added during interpolation that aren't part of
 # the weather data schema and must be excluded from it
@@ -259,6 +263,7 @@ def _interpolate_with_adw_and_categorical(
         circular=CIRCULAR_PARAMETERS,
         conditional=CONDITIONAL_PARAMETERS,
         model_weight=model_weight,
+        vector_lengths=VECTOR_LENGTHS,
     )
     df_adw = adw_func(df, ts, point)
 
@@ -368,7 +373,8 @@ def interpolate(
     direction as other stations, seen from the point, share their weight.
     If the point has an elevation, the stations' temperatures are
     adjusted for their elevation difference to the point (lapse rate). Wind directions are averaged as
-    vectors. Precipitation is interpolated conditionally: a time step is wet
+    wind vectors, with the wind speed as their length, so calm doesn't pull
+    them to north. Precipitation is interpolated conditionally: a time step is wet
     if the stations with precipitation have at least half of the weight, and
     its amount is the weighted average of these stations only. Categorical
     parameters (cloud cover, weather condition code) use the nearest station

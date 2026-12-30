@@ -434,6 +434,41 @@ class TestADWCircularAndConditional:
         )
         assert np.isnan(result["wdir"].iloc[0])
 
+    def test_directions_are_weighted_by_vector_lengths(self):
+        df = self._df([1000.0, 1000.0], wdir=[90.0, 0.0], wspd=[10.0, 0.0])
+        result = angular_distance_weighting(
+            power=2.0, circular=["wdir"], vector_lengths={"wdir": "wspd"}
+        )(df, self._ts(), Point(50, 8, 100))
+        # Calm (reported as 0°) doesn't pull the direction to north
+        assert result["wdir"].iloc[0] == pytest.approx(90.0)
+        # Without lengths, calm counts as a north vector
+        unit = angular_distance_weighting(power=2.0, circular=["wdir"])(
+            df, self._ts(), Point(50, 8, 100)
+        )
+        assert unit["wdir"].iloc[0] == pytest.approx(45.0)
+
+    def test_stronger_winds_weigh_more(self):
+        df = self._df([1000.0, 1000.0], wdir=[90.0, 180.0], wspd=[30.0, 10.0])
+        result = angular_distance_weighting(
+            power=2.0, circular=["wdir"], vector_lengths={"wdir": "wspd"}
+        )(df, self._ts(), Point(50, 8, 100))
+        expected = np.degrees(np.arctan2(30.0, -10.0))
+        assert result["wdir"].iloc[0] == pytest.approx(expected)
+
+    def test_calm_everywhere_has_no_direction(self):
+        df = self._df([1000.0, 2000.0], wdir=[0.0, 0.0], wspd=[0.0, 0.0])
+        result = angular_distance_weighting(
+            power=2.0, circular=["wdir"], vector_lengths={"wdir": "wspd"}
+        )(df, self._ts(), Point(50, 8, 100))
+        assert np.isnan(result["wdir"].iloc[0])
+
+    def test_directions_without_length_are_left_out(self):
+        df = self._df([1000.0, 1000.0], wdir=[90.0, 0.0], wspd=[10.0, np.nan])
+        result = angular_distance_weighting(
+            power=2.0, circular=["wdir"], vector_lengths={"wdir": "wspd"}
+        )(df, self._ts(), Point(50, 8, 100))
+        assert result["wdir"].iloc[0] == pytest.approx(90.0)
+
     def test_directions_without_circular_are_plain_averages(self):
         df = self._df([1000.0, 1000.0], wdir=[350.0, 10.0])
         result = angular_distance_weighting(power=2.0)(

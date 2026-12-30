@@ -5,7 +5,7 @@ Implements ADW interpolation for spatial weather data with support for
 elevation-weighted distance calculations.
 """
 
-from typing import Callable, Iterable
+from typing import Callable, Iterable, Mapping, Optional
 
 import numpy as np
 import pandas as pd
@@ -24,6 +24,7 @@ def angular_distance_weighting(
     circular: Iterable[str] = (),
     conditional: Iterable[str] = (),
     model_weight: float = 0.5,
+    vector_lengths: Optional[Mapping[str, str]] = None,
 ) -> Callable:
     """
     Interpolate values using Angular Distance Weighting (ADW).
@@ -51,6 +52,13 @@ def angular_distance_weighting(
         Columns of directions in degrees (e.g. wind direction), which are
         averaged as unit vectors (the circular mean, see Mardia & Jupp, 2000)
         instead of as numbers: the mean of 350° and 10° is 0°, not 180°.
+    vector_lengths : Mapping[str, str], optional
+        For circular columns, the column of their vectors' lengths, e.g.
+        ``{"wdir": "wspd"}``: wind directions are then averaged as wind
+        vectors (the resultant wind), so calm (often reported as 0°) and
+        light winds don't pull the mean direction. A direction without a
+        length is left out. Without a length column, directions are averaged
+        as unit vectors.
     conditional : Iterable[str], optional
         Columns of amounts that are often zero (e.g. precipitation), which
         are interpolated in two steps (Thornton et al., 1997): a time step
@@ -73,6 +81,7 @@ def angular_distance_weighting(
     - All numeric columns except location-related ones are interpolated.
     """
     circular = tuple(circular)
+    vector_lengths = dict(vector_lengths or {})
     conditional = tuple(conditional)
     if not 0 <= model_weight <= 1:
         raise ValueError("model_weight must be between 0 and 1")
@@ -141,8 +150,14 @@ def angular_distance_weighting(
         for col in circular:
             if col in values.columns:
                 rad = np.radians(values.pop(col))
-                helpers[f"__sin_{col}"] = np.sin(rad)
-                helpers[f"__cos_{col}"] = np.cos(rad)
+                length = vector_lengths.get(col)
+                scale = (
+                    df[length].astype(float).clip(lower=0)
+                    if length is not None and length in df.columns
+                    else 1.0
+                )
+                helpers[f"__sin_{col}"] = np.sin(rad) * scale
+                helpers[f"__cos_{col}"] = np.cos(rad) * scale
         for col in conditional:
             if col in values.columns:
                 amount = values.pop(col)
@@ -173,7 +188,8 @@ def angular_distance_weighting(
                 sin = result.pop(f"__sin_{col}")
                 cos = result.pop(f"__cos_{col}")
                 direction = np.degrees(np.arctan2(sin, cos)) % 360
-                # Opposite directions which cancel out have no mean direction
+                # Opposite directions which cancel out, and calm, have no mean
+                # direction
                 result[col] = direction.where(np.hypot(sin, cos) > 1e-9)
         for col in conditional:
             if f"__wet_{col}" in result.columns:
