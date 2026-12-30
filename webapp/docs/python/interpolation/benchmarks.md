@@ -16,6 +16,7 @@ We used leave-one-out cross-validation[^hofstra]: a weather station's observatio
 - **Neighbors:** up to ten of the nearest stations within 100 km, unless stated otherwise. The median target's nearest neighbor is 24–26 km away.
 - **Data:** observations of 2023 (daily), two weeks each in January and July 2023 (hourly) and 2001–2023 (monthly).
 - **Model data:** the same periods as the API serves them (see [model data](#model-data)), and 60 additional targets in Germany.
+- **Snow depth:** daily data of 80 targets in the Alps, the North German Plain and the Canadian Prairies, November to April of the winters 2018/19 to 2023/24 (see [snow depth](#snow-depth)).
 - **Reanalyses:** hourly ERA5 and ERA5-Land data of the same periods, for the daily and hourly targets.
 - **Metric:** the mean absolute error (MAE)[^willmott] per target, compared in pairs on the same targets and time steps.
 
@@ -229,6 +230,43 @@ A time step is wet if the stations with precipitation have at least half of the 
 ```
 
 A plain weighted average reports precipitation whenever any station has some, so it overestimates the number of wet days. Conditional interpolation gets the share of wet days and the classification as wet or dry right more often. The price is slightly larger errors of the amounts, mainly for hourly data: a wet time step that is classified as dry counts fully as an error. For monthly data, almost every month is wet, so both give the same results.
+
+## ❄️ Snow Depth {#snow-depth}
+
+Snow depth is interpolated like precipitation: a day is snow-covered if the stations with snow have at least half of the total weight, and its depth is the weighted average of these stations[^thornton].
+
+```chart
+{
+  "type": "bar",
+  "title": "How often there's snow",
+  "caption": "Share of days with snow",
+  "unit": "%",
+  "axis": "Share of days with snow",
+  "categories": ["Observed", "Conditional", "Weighted average"],
+  "series": [
+    {"name": "Days with snow", "values": [35.4, 33.6, 56.4]}
+  ]
+}
+```
+
+```chart
+{
+  "type": "bar",
+  "title": "Snow depth",
+  "caption": "Change of the MAE of snow depths with conditional interpolation, compared with the weighted average",
+  "unit": "%",
+  "signed": true,
+  "axis": "Change of the MAE",
+  "categories": ["All targets", "Alps", "North German Plain", "Canadian Prairies"],
+  "series": [
+    {"name": "Conditional", "values": [-3.9, 0.0, -10.4, 2.7]}
+  ]
+}
+```
+
+- **Snow cover:** a weighted average spreads the snow of any station to the point, so it reports snow on 56% of the days, while there was snow on 35%. Conditional interpolation reports 34%, and classifies days as snow-covered or bare wrongly half as often (11% of the days instead of 25%).
+- **Depth:** the MAE is 4% lower, and lower for 69% of the targets, most of all where snow is patchy (North German Plain). The RMSE is 5% higher: a day classified wrongly counts fully as an error.
+- **Share:** a share of 0.3 is less accurate. A share of 0.7 has a slightly lower MAE, but reports snow on too few days (29%).
 
 ## 🧭 Wind Direction {#wind-direction}
 

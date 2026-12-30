@@ -37,7 +37,7 @@ CIRCULAR_PARAMETERS = [Parameter.WDIR]
 
 # Amounts that are often zero, which ADW interpolates conditionally: first
 # whether there is any, then how much
-CONDITIONAL_PARAMETERS = [Parameter.PRCP]
+CONDITIONAL_PARAMETERS = [Parameter.PRCP, Parameter.SNWD]
 
 # Wind directions are averaged as wind vectors, with the wind speed as their
 # length: calm is often reported as 0°, which would pull them to north
@@ -418,9 +418,10 @@ def interpolate(
     If the point has an elevation, the stations' temperatures are
     adjusted for their elevation difference to the point (lapse rate). Wind directions are averaged as
     wind vectors, with the wind speed as their length, so calm doesn't pull
-    them to north. Precipitation is interpolated conditionally: a time step is wet
-    if the stations with precipitation have at least half of the weight, and
-    its amount is the weighted average of these stations only. Categorical
+    them to north. Precipitation and snow depth are interpolated
+    conditionally: a time step is wet (or snow-covered) if the stations with
+    precipitation (or snow) have at least half of the weight, and its amount
+    is the weighted average of these stations only. Categorical
     parameters (cloud cover, weather condition code) use the nearest station
     with data. If a station is at the exact location of the point, its values
     are used directly (wherever it has data). Model data (forecasts and

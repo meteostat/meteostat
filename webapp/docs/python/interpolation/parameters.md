@@ -14,6 +14,12 @@ Precipitation is interpolated conditionally, as in Daymet[^thornton] and in the 
 
 A plain weighted average would spread small amounts from any station to the point, so it would report precipitation on too many days. With conditional interpolation, the share of wet time steps is much closer to the actual one, while the errors of the amounts stay about the same (see [benchmarks](./benchmarks.md#precipitation)).
 
+## ❄️ Snow Depth {#snow-depth}
+
+Snow depth is interpolated conditionally, like precipitation: if the stations with snow have at least half of the total weight, the point is snow-covered, and its snow depth is the weighted average of the stations with snow only. Otherwise, there's no snow (0 cm).
+
+A plain weighted average would spread a thin layer of snow from any snow-covered station to the point, so it would report snow on far too many days. The values aren't adjusted for elevation: stations at a different elevation only count less (see [station weighting](./weighting.md)). See [benchmarks](./benchmarks.md#snow-depth).
+
 ## 🧭 Wind Direction {#wind-direction}
 
 Wind directions are averaged as wind vectors (the resultant wind[^mardia]): each station's wind is a vector in its direction with the wind speed as its length, and the direction of the weighted sum of these vectors is the interpolated direction. The average of 350° and 10° is 0°, not 180° as a plain average of the numbers would be. Calm, which many stations report as 0°, doesn't pull the direction to north, and light, shifting winds count less than strong ones (see [benchmarks](./benchmarks.md#wind-direction)). A direction without a wind speed is left out. If there's no wind at any station, or the winds cancel each other out completely, there's no direction (`NaN`).
