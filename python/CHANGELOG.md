@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.5.0](https://github.com/meteostat/meteostat/compare/v2.4.2...v2.5.0) (2026-12-30)
+
+
+### Features
+
+* **python:** interpolate with angular distance weighting ([#421](https://github.com/meteostat/meteostat/issues/421)) ([1a98e4b](https://github.com/meteostat/meteostat/commit/1a98e4ba029d71bac743ff48eb7b40bc3b0b5143))
+
+
+### Bug Fixes
+
+* count absent years toward max_missing in normals ([#419](https://github.com/meteostat/meteostat/issues/419)) ([1cd0919](https://github.com/meteostat/meteostat/commit/1cd0919519a59ac2188c62d839ab78a97d68b23b))
+* **python:** apply start or end if only one of them is given ([#417](https://github.com/meteostat/meteostat/issues/417)) ([02dc438](https://github.com/meteostat/meteostat/commit/02dc4381e9efe6e343fe244ac1981508fc186e27))
+* **python:** check the age of DWD MOSMIX forecasts in UTC ([#413](https://github.com/meteostat/meteostat/issues/413)) ([cd7e6b8](https://github.com/meteostat/meteostat/commit/cd7e6b8a50fcec67438d1be204f384425e306bed))
+* **python:** read weather intensity and all cloud layers from METAR reports ([#420](https://github.com/meteostat/meteostat/issues/420)) ([eb29b58](https://github.com/meteostat/meteostat/commit/eb29b58df8ffb1de1d1dcc9dd970438393961480))
+
 ## [2.4.2](https://github.com/meteostat/meteostat/compare/v2.4.1...v2.4.2) (2026-12-27)
 
 
