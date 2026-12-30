@@ -45,7 +45,8 @@ def normals(
     providers : List[Provider], optional
         List of data providers to use for the query. Defaults to the monthly provider.
     max_missing : int, optional
-        Maximum number of missing values allowed in a month to calculate the mean. Defaults to 3.
+        Maximum number of years without a value for a calendar month and parameter
+        allowed when calculating the mean. Defaults to 3.
     model : bool, optional
         Include model, forecast and reanalysis data (e.g. DWD MOSMIX, ERA5),
         whether it comes from a provider directly or from Meteostat's
@@ -90,7 +91,7 @@ def normals(
         # with vectorized groupby reductions (and a single pass for the
         # sources)
         grouped = df.groupby(["station", "month"])
-        size = grouped.size()
+        years = end - start + 1
         columns = [col for col in df.columns if col != "month"]
         source_cols = [col for col in columns if col.endswith("_source")]
         sources = (
@@ -111,9 +112,9 @@ def normals(
             else:
                 # For data columns, use the mean of the monthly values, unless
                 # more than max_missing of them are missing
-                missing = size - grouped[col].count()
+                missing = years - grouped[col].count()
                 aggregated[col] = grouped[col].mean().where(missing <= max_missing)
-        df = pd.DataFrame(aggregated, index=size.index, columns=pd.Index(columns))
+        df = pd.DataFrame(aggregated, columns=pd.Index(columns))
         df = df.rename_axis(index={"month": "time"})
 
         # Separate parameter columns from source columns for formatting
