@@ -16,7 +16,7 @@ A plain weighted average would spread small amounts from any station to the poin
 
 ## 🧭 Wind Direction {#wind-direction}
 
-Wind directions are averaged as vectors (the circular mean[^mardia]): each station's direction is a unit vector, and the direction of the weighted sum of these vectors is the interpolated direction. The average of 350° and 10° is 0°, not 180° as a plain average of the numbers would be. If the directions cancel each other out completely, there's no direction (`NaN`).
+Wind directions are averaged as wind vectors (the resultant wind[^mardia]): each station's wind is a vector in its direction with the wind speed as its length, and the direction of the weighted sum of these vectors is the interpolated direction. The average of 350° and 10° is 0°, not 180° as a plain average of the numbers would be. Calm, which many stations report as 0°, doesn't pull the direction to north, and light, shifting winds count less than strong ones (see [benchmarks](./benchmarks.md#wind-direction)). A direction without a wind speed is left out. If there's no wind at any station, or the winds cancel each other out completely, there's no direction (`NaN`).
 
 ## ☁️ Categorical Parameters {#categorical-parameters}
 

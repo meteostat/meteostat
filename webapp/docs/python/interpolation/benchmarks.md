@@ -6,7 +6,7 @@ sidebar_position: 5
 
 # Benchmarks
 
-[`ms.interpolate`](../api/meteostat.interpolate.md) uses angular distance weighting with an elevation-dependent distance, a constant lapse rate for temperatures, conditional interpolation of precipitation and vector-averaged wind directions. This page shows why: for each part, we compared the alternatives from the scientific literature on real weather stations.
+[`ms.interpolate`](../api/meteostat.interpolate.md) uses angular distance weighting with an elevation-dependent distance, a constant lapse rate for temperatures, conditional interpolation of precipitation and wind directions averaged as wind vectors. This page shows why: for each part, we compared the alternatives from the scientific literature on real weather stations.
 
 ## 🧪 Methodology {#methodology}
 
@@ -232,7 +232,7 @@ A plain weighted average reports precipitation whenever any station has some, so
 
 ## 🧭 Wind Direction {#wind-direction}
 
-Wind directions are averaged as vectors[^mardia], with the same weights as the other parameters.
+Wind directions are averaged as wind vectors[^mardia], with the wind speed as their length and the same weights as the other parameters.
 
 ```chart
 {
@@ -241,15 +241,18 @@ Wind directions are averaged as vectors[^mardia], with the same weights as the o
   "caption": "Mean absolute angular error of hourly wind directions, at wind speeds of at least 5 km/h",
   "unit": "°",
   "axis": "Mean absolute error",
-  "categories": ["10 within 100 km", "5 within 50 km"],
+  "categories": ["All hours", "Hours with a calm neighbor"],
   "series": [
-    {"name": "Vector average", "values": [41.0, 40.9]},
-    {"name": "Nearest station", "values": [45.1, 43.2]}
+    {"name": "Wind vectors", "values": [38.2, 46.3]},
+    {"name": "Unit vectors", "values": [40.9, 53.1]},
+    {"name": "Nearest station", "values": [45.1, 59.0]}
   ]
 }
 ```
 
-An arithmetic mean of angles is wrong around north (350° and 10° average to 180°), and the nearest station's direction is less accurate for 78% of the targets.
+- **Wind vectors:** many stations report calm as 0°, which a plain vector average counts as wind from the north. Weighting directions by wind speed leaves calm out and gives light, shifting winds less weight: the error is 7% lower than with unit vectors, and 13% lower in hours with a calm neighbor. It's lower for 77% of the targets.
+- **Nearest station:** its direction is less accurate for 83% of the targets.
+- **Arithmetic mean:** wrong around north (350° and 10° average to 180°).
 
 ## 🛰️ Model Data {#model-data}
 
