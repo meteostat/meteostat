@@ -1,0 +1,40 @@
+version: 2
+updates:
+  # Base image of the Meteostat API (api/Dockerfile), pinned to a version and
+  # digest. A new digest brings the image's security updates, so the commits
+  # are fixes: release-please then releases a new API image.
+  - package-ecosystem: "docker"
+    directory: "/api"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "fix(api)"
+    ignore:
+      # Moving to a new Python minor version is a deliberate change
+      - dependency-name: "python"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+
+  # Python dependencies of the Meteostat API, locked in api/poetry.lock.
+  # Runtime updates change the image, so they are fixes and lead to a new
+  # release; updates of development dependencies don't.
+  - package-ecosystem: "pip"
+    directory: "/api"
+    schedule:
+      interval: "weekly"
+    # Update the lock file, and the requirement in pyproject.toml only when
+    # it doesn't allow the new version
+    versioning-strategy: "increase-if-necessary"
+    commit-message:
+      prefix: "fix(api)"
+      prefix-development: "chore(api)"
+    groups:
+      # The Meteostat library is left out: each of its releases gets its own
+      # pull request
+      runtime:
+        dependency-type: "production"
+        exclude-patterns:
+          - "meteostat"
+      development:
+        dependency-type: "development"
