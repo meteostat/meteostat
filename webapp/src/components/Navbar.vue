@@ -33,7 +33,7 @@
               v-for="place in results.places"
               :key="place.id"
               class="search-result list-group-item list-group-item-action"
-              :to="$lp(`/place/${place.country.toLowerCase()}/${place.id}`)"
+              :to="$lp(`/place/${place.id}`)"
             >
               <img
                 :src="flagUrl(place.country)"
@@ -41,9 +41,10 @@
               />
               <span class="text-truncate">
                 <span>{{ place.name }}</span>
-                <small v-if="place.region && (place.country == 'US' || place.country == 'CA')" class="text-muted"
-                  >, {{ place.region }}</small
-                >
+                <small v-if="place.region" class="text-muted">, {{ place.region }}</small>
+              </span>
+              <span v-if="place.type === 'terrain' && place.elevation != null" class="ms-auto text-nowrap">
+                <code class="result-badge result-id"><Icon icon="mountain" class="me-1" />{{ place.elevation }} m</code>
               </span>
             </router-link>
             <div v-if="results.stations" class="search-category list-group-item fw-bold">
@@ -245,10 +246,15 @@ export default defineComponent({
       if (this.term.length > 2) {
         this.loadingResults = true;
         try {
-          const data = await fetchJson(`${this.$api}/app/autocomplete?q=${this.term}&lang=${this.$locale}`, {
+          const data = await fetchJson(`${this.$placesApi}/app/search?q=${encodeURIComponent(this.term)}&lang=${this.$locale}`, {
             timeout: 10_000
           });
-          this.results = data.data;
+          // Empty lists: hide the category headers
+          const { places, stations } = data.data;
+          this.results = {
+            places: places?.length ? places : undefined,
+            stations: stations?.length ? stations : undefined
+          };
         } catch {
           // Keep the search usable: no results, the user can type again
           this.results = {};

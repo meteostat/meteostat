@@ -15,15 +15,17 @@ import { localePath } from '~/i18n/path';
  * Keep in sync with worker/index.ts.
  */
 
-/**
- * Resolve legacy placemark URLs (/place/:placemark) to /place/:country/:id
- */
+const PLACES_API = import.meta.env.VITE_PLACES_API || 'https://api.meteostat.net';
+
+/** Resolve old place URLs (/place/:country/:slug) to /place/:geonameid */
 async function resolveLegacyPlace(to: any) {
   try {
-    const response = await fetch(`https://d.meteostat.net/app/place?placemark=${to.params.id}`);
+    const { country, id } = to.params;
+    const url = `${PLACES_API}/app/places/legacy?country=${encodeURIComponent(country)}&id=${encodeURIComponent(id)}`;
+    const response = await fetch(url);
     const { data } = await response.json();
     if (data?.id) {
-      return { name: 'Place', params: { country: data.country.toLowerCase(), id: data.id }, replace: true };
+      return { name: 'Place', params: { locale: to.params.locale, id: data.id }, query: to.query, replace: true };
     }
   } catch {
     // Fall through to 404
@@ -61,13 +63,15 @@ const appRoutes: RouteRecordRaw[] = [
     component: (): Promise<any> => import('~/views/Station.vue')
   },
   {
-    path: 'place/:country/:id',
+    // GeoNames ID
+    path: 'place/:id(\\d+)',
     name: 'Place',
     component: (): Promise<any> => import('~/views/Place.vue')
   },
   {
-    path: 'place/:id',
-    name: 'PlaceLegacy',
+    // Old index: /place/de/friedberg
+    path: 'place/:country([a-zA-Z]{2})/:id',
+    name: 'PlaceLegacyCountry',
     component: (): Promise<any> => import('~/views/NotFound.vue'),
     beforeEnter: resolveLegacyPlace
   },
@@ -75,11 +79,6 @@ const appRoutes: RouteRecordRaw[] = [
     path: 'station/:id/climate',
     name: 'StationClimate',
     redirect: (to) => ({ name: 'Station', params: { id: to.params.id } })
-  },
-  {
-    path: 'place/:id/climate',
-    name: 'PlaceClimate',
-    redirect: (to) => ({ name: 'PlaceLegacy', params: { id: to.params.id } })
   },
   {
     path: 'maps',

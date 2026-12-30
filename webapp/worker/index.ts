@@ -37,10 +37,14 @@ interface Env {
   ASSETS: Fetcher;
   /** Meteostat API base URL (wrangler.jsonc vars; overridable for testing) */
   API_BASE?: string;
+  /** Search and places API base URL (GeoNames places) */
+  PLACES_API_BASE?: string;
 }
 
 const DEFAULT_API = 'https://d.meteostat.net';
 let API = DEFAULT_API;
+const DEFAULT_PLACES_API = 'https://api.meteostat.net';
+let PLACES_API = DEFAULT_PLACES_API;
 const API_TIMEOUT_MS = 4000;
 const API_CACHE_TTL = 60 * 60 * 24; // 1 day at the edge
 
@@ -95,9 +99,10 @@ type ApiResult<T> = { ok: true; data: T | null } | { ok: false };
  * Fetch from the Meteostat API. Distinguishes "does not exist" (ok + null) from
  * "API unavailable" (not ok) so an API outage never turns pages into 404s.
  */
-async function api<T>(path: string): Promise<ApiResult<T>> {
+async function api<T>(path: string, base: string = API): Promise<ApiResult<T>> {
   try {
-    const response = await fetch(`${API}${path}`, {
+    const response = await fetch(`${base}${path}`, {
+      headers: { origin: SITE_URL },
       cf: { cacheTtl: API_CACHE_TTL, cacheEverything: true },
       signal: AbortSignal.timeout(API_TIMEOUT_MS)
     });
@@ -210,11 +215,9 @@ interface Place {
   timezone: string;
 }
 
-async function placePage(locale: string, country: string, id: string): Promise<PageMeta> {
-  const path = `/place/${country}/${id}`;
-  const result = await api<Place>(
-    `/app/place?country=${encodeURIComponent(country)}&id=${encodeURIComponent(id)}&lang=${locale}`
-  );
+async function placePage(locale: string, id: string): Promise<PageMeta> {
+  const path = `/place/${id}`;
+  const result = await api<Place>(`/app/places/${encodeURIComponent(id)}?lang=${locale}`, PLACES_API);
   if (!result.ok) return defaultPage(locale, path, true);
   const place = result.data;
   if (!place?.id) return notFound(locale);
@@ -227,7 +230,7 @@ async function placePage(locale: string, country: string, id: string): Promise<P
     locale,
     title: dashboardTitle(place.name, locale),
     description,
-    canonicalPath: `/place/${place.country.toLowerCase()}/${place.id}`,
+    canonicalPath: `/place/${place.id}`,
     translated: true,
     body:
       `<h1>${esc(place.name)}</h1><p>${esc(description)}</p>` +
@@ -241,16 +244,14 @@ async function placePage(locale: string, country: string, id: string): Promise<P
   };
 }
 
-/** Legacy /place/:placemark URLs → 301 to /place/:country/:id */
-async function legacyPlaceRedirect(locale: string, placemark: string, url: URL): Promise<Response | PageMeta> {
-  const result = await api<{ id: string; country: string }>(`/app/place?placemark=${encodeURIComponent(placemark)}`);
+/** Old place URLs (/place/:country/:slug) → 301 to /place/:geonameid */
+async function legacyPlaceRedirect(locale: string, url: URL, country: string, id: string): Promise<Response | PageMeta> {
+  const path = `/app/places/legacy?country=${encodeURIComponent(country)}&id=${encodeURIComponent(id)}`;
+  const result = await api<{ id: string }>(path, PLACES_API);
   // API unavailable: serve the shell (the SPA router resolves it), but never declare the legacy URL canonical
   if (!result.ok) return { ...defaultPage(locale, '', false), canonicalPath: undefined };
   if (!result.data?.id) return notFound(locale);
-  return redirect(
-    new URL(`/${locale}/place/${result.data.country.toLowerCase()}/${result.data.id}${url.search}`, url),
-    301
-  );
+  return redirect(new URL(`/${locale}/place/${result.data.id}${url.search}`, url), 301);
 }
 
 async function resolvePage(locale: string, path: string, url: URL): Promise<Response | PageMeta> {
@@ -270,8 +271,8 @@ async function resolvePage(locale: string, path: string, url: URL): Promise<Resp
   if (section === 'station' && n === 3 && b === 'climate') {
     return redirect(new URL(`/${locale}/station/${encodeURIComponent(a)}${url.search}`, url), 301);
   }
-  if (section === 'place' && n === 3 && b !== 'climate') return placePage(locale, a, b);
-  if (section === 'place' && (n === 2 || (n === 3 && b === 'climate'))) return legacyPlaceRedirect(locale, a, url);
+  if (section === 'place' && n === 2 && /^\d+$/.test(a)) return placePage(locale, a);
+  if (section === 'place' && n === 3 && /^[a-zA-Z]{2}$/.test(a)) return legacyPlaceRedirect(locale, url, a, b);
 
   return notFound(locale);
 }
@@ -409,6 +410,7 @@ async function renderShell(env: Env, url: URL, meta: PageMeta, isHead: boolean):
 export default {
   async fetch(request, env): Promise<Response> {
     API = env.API_BASE || DEFAULT_API;
+    PLACES_API = env.PLACES_API_BASE || DEFAULT_PLACES_API;
     const url = new URL(request.url);
 
     if (request.method !== 'GET' && request.method !== 'HEAD') {

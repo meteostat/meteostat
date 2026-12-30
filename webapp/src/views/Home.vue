@@ -146,7 +146,6 @@
 <script lang="ts">
 import { defineComponent } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { encodePlacemark } from '~/utils/placemarks';
 import { fetchJson } from '~/utils/api';
 import CopyInput from '~/components/CopyInput.vue';
 import HeroStripes from '~/components/home/HeroStripes.vue';
@@ -243,10 +242,11 @@ export default defineComponent({
         this.$loading('myLocation');
         navigator.geolocation.getCurrentPosition(
           async (position) => {
-            const placemark = encodePlacemark(position.coords.latitude, position.coords.longitude);
+            const { latitude, longitude } = position.coords;
             try {
-              const place = (await fetchJson(`${this.$api}/app/place?placemark=${placemark}`)).data;
-              this.$router.push(this.$lp(`/place/${place.country.toLowerCase()}/${place.id}`));
+              const url = `${this.$placesApi}/app/places/nearest?lat=${latitude.toFixed(4)}&lon=${longitude.toFixed(4)}`;
+              const place = (await fetchJson(url)).data;
+              this.$router.push(this.$lp(`/place/${place.id}`));
             } catch {
               // Lookup failed: fall back to the search
               this.findStations();

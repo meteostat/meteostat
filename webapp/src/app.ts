@@ -68,7 +68,8 @@ import {
   faCloudBolt,
   faSun,
   faSliders,
-  faList
+  faList,
+  faMountain
 } from '@fortawesome/free-solid-svg-icons';
 import {
   faPatreon,
@@ -89,6 +90,7 @@ fontAwesomeConfig.autoAddCss = false;
 
 library.add(
   faSearch,
+  faMountain,
   faEllipsisV,
   faCog,
   faCalendarAlt,
@@ -207,6 +209,8 @@ export async function createMeteostatApp({ locale, history, head, hydrate = fals
   app.config.globalProperties.$locale = locale;
   app.config.globalProperties.$lp = localePath;
   app.config.globalProperties.$api = 'https://d.meteostat.net';
+  // Search and places (GeoNames), served by the Meteostat API
+  app.config.globalProperties.$placesApi = import.meta.env.VITE_PLACES_API || 'https://api.meteostat.net';
   // Loading state: a non-blocking progress bar (App.vue) while any task is pending.
   // A task that never finishes is dropped after LOADING_LIMIT, so the bar can't stick.
   const LOADING_LIMIT = 30_000;
