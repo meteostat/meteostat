@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/meteostat/meteostat/compare/api-v0.2.2...api-v0.3.0) (2026-12-30)
+
+
+### Features
+
+* add station requirements to provider metadata ([#394](https://github.com/meteostat/meteostat/issues/394)) ([4ead734](https://github.com/meteostat/meteostat/commit/4ead7346e7f8c9099b90fb4a448b1a11abdb877b))
+* **python:** interpolate with angular distance weighting ([#421](https://github.com/meteostat/meteostat/issues/421)) ([1a98e4b](https://github.com/meteostat/meteostat/commit/1a98e4ba029d71bac743ff48eb7b40bc3b0b5143))
+
+
+### Bug Fixes
+
+* **api:** bump meteostat from 2.3.2 to 2.4.1 in /api ([#425](https://github.com/meteostat/meteostat/issues/425)) ([34135df](https://github.com/meteostat/meteostat/commit/34135df92d8bd361245ba49e724701c8b99f6acb))
+* **api:** bump meteostat from 2.4.1 to 2.5.0 ([#426](https://github.com/meteostat/meteostat/issues/426)) ([ebdb571](https://github.com/meteostat/meteostat/commit/ebdb571d128f19eb2dd7ad890d42bbf8e5db3e0e))
+* **api:** bump the runtime group in /api with 3 updates ([#423](https://github.com/meteostat/meteostat/issues/423)) ([a84aaf0](https://github.com/meteostat/meteostat/commit/a84aaf036e28db648c5fd3d09d7b615f09ceae86))
+* **api:** compare hourly ranges in UTC across daylight saving changes ([#393](https://github.com/meteostat/meteostat/issues/393)) ([f9bd698](https://github.com/meteostat/meteostat/commit/f9bd698baa25ed989adc4b2d7c9bb3b76f3a3aaf))
+* **api:** leave out periods without any data ([#400](https://github.com/meteostat/meteostat/issues/400)) ([fbf3521](https://github.com/meteostat/meteostat/commit/fbf35210b9b4885fe942c81cdaa22cc9486ce532))
+
 ## [0.2.2](https://github.com/meteostat/meteostat/compare/api-v0.2.1...api-v0.2.2) (2026-12-17)
 
 
