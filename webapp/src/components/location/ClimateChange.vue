@@ -69,7 +69,7 @@
           :height="340"
           :label="parameterLabel"
         />
-        <p class="chart-note">{{ trendText }}</p>
+        <p v-if="trendText" class="chart-note">{{ trendText }}</p>
       </template>
     </Section>
 
@@ -163,7 +163,6 @@ import {
   covers,
   decades,
   known,
-  linearTrend,
   monthlyMeans,
   movingAverage,
   rankOf,
@@ -173,7 +172,7 @@ import {
   yearValues,
   type Period
 } from '~/utils/climate';
-import { fetchSeries, type Parameter } from '~/utils/meteostat';
+import { fetchSeries, fetchTrends, type Parameter, type Trend } from '~/utils/meteostat';
 import Attribution from './Attribution.vue';
 import ChartDownload from './ChartDownload.vue';
 import { COLORS, INTERACTION, monthAxis, temperatureIcon, tooltip, valueAxis, withAlpha, yearAxis } from './chart';
@@ -192,13 +191,18 @@ const format = useFormat();
 const { settings } = format;
 const { name, comparison, reference } = useLocation();
 
+/** Of the key figure: most of the warming happened since then */
+const TREND_START = 1970;
 const { data, error, retry } = useAsync(() => {
   const from = comparison.value;
   if (!from) return null;
   const options = climateOptions(from, settings);
-  return Promise.all([fetchSeries('annual', from, options), fetchSeries('monthly', from, options)]).then(
-    ([annual, monthly]) => ({ annual, monthly })
-  );
+  return Promise.all([
+    fetchSeries('annual', from, options),
+    fetchSeries('monthly', from, options),
+    fetchTrends(from, options),
+    fetchTrends(from, { ...options, start: TREND_START, parameters: ['temp'] })
+  ]).then(([annual, monthly, trends, [recentTrend]]) => ({ annual, monthly, trends, recentTrend }));
 });
 
 /** Whose data is shown: the location or a place's reference station */
@@ -217,12 +221,11 @@ const alternative = useAlternative(() => data.value !== null && !stripes.value.l
 
 /* Key figures ---------------------------------------------------------------- */
 
-const TREND_START = 1970;
 const kpis = computed<Kpi[]>(() => {
   const values = known(temp.value);
   if (!values.length) return [];
   const last = values[values.length - 1].year;
-  const trend = linearTrend(temp.value, [TREND_START, last]);
+  const trend = data.value?.recentTrend;
   const sorted = [...values].sort((a, b) => b.value - a.value);
   const latest = values[values.length - 1];
   const top = sorted.slice(0, 10).filter((v) => v.year >= last - 19).length;
@@ -246,13 +249,13 @@ const kpis = computed<Kpi[]>(() => {
           {
             // Closed stations: it doesn't go on until today
             label:
-              trend.period[1] < new Date().getFullYear() - 1
-                ? `${t('change.linearTrend')} ${periodLabel(trend.period)}`
-                : t('change.trendSince', { year: trend.period[0] }),
-            value: format.tempDiff(trend.perDecade, 2),
+              trend.end < new Date().getFullYear() - 1
+                ? `${t('change.linearTrend')} ${periodLabel([trend.start, trend.end])}`
+                : t('change.trendSince', { year: trend.start }),
+            value: format.tempDiff(trend.slope, 2),
             icon: {
               name: 'chart-line',
-              color: !trend.significant ? COLORS.normal : trend.perDecade >= 0 ? COLORS.warm : COLORS.cold
+              color: !trend.significant ? COLORS.normal : trend.slope >= 0 ? COLORS.warm : COLORS.cold
             },
             note: trend.significant ? t('change.perDecade') : t('change.notSignificant')
           }
@@ -319,7 +322,9 @@ const series = computed(() => {
     ? values.map((v) => ({ ...v, value: v.value === null ? null : v.value / 60 }))
     : values;
 });
-const trend = computed(() => linearTrend(series.value));
+const trend = computed(() => data.value?.trends.find((line) => line.parameter === parameter.value));
+/** Sunshine is given in minutes, but shown in hours */
+const factor = computed(() => (parameter.value === 'tsun' ? 1 / 60 : 1));
 const LINE_COLORS: Record<Choice, string> = {
   temp: COLORS.warm,
   tmax: COLORS.tmax,
@@ -339,6 +344,9 @@ const valueText = (value: number) =>
     : parameter.value === 'prcp'
       ? format.prcp(value)
       : `${format.number(value, 0)} h`;
+
+const trendAt = ({ start, end, start_value, end_value }: Trend, year: number) =>
+  start_value + ((end_value - start_value) * (year - start)) / (end - start);
 
 const annualChart = computed(() => {
   const values = series.value;
@@ -363,7 +371,9 @@ const annualChart = computed(() => {
           ? [
               {
                 label: t('change.linearTrend'),
-                data: values.map((v) => (v.year >= line.period[0] ? line.at(v.year) : null)),
+                data: values.map((v) =>
+                  v.year >= line.start && v.year <= line.end ? trendAt(line, v.year) * factor.value : null
+                ),
                 borderColor: 'rgb(43,52,66)',
                 backgroundColor: 'rgb(43,52,66)',
                 borderWidth: 1.5,
@@ -403,14 +413,16 @@ const annualChart = computed(() => {
 
 const trendText = computed(() => {
   const line = trend.value;
-  if (!line) return t('change.noTrend');
-  const period = periodLabel(line.period);
+  // Places without a reference station have none, which is explained at the top
+  if (!line) return comparison.value?.station ? t('change.noTrend') : '';
+  const period = periodLabel([line.start, line.end]);
+  const slope = line.slope * factor.value;
   if (!line.significant) return t('change.noClearTrend', { period });
   const value = isTemperature.value
-    ? format.tempDiff(line.perDecade, 2)
+    ? format.tempDiff(slope, 2)
     : parameter.value === 'prcp'
-      ? format.prcpDiff(line.perDecade)
-      : `${format.signed(line.perDecade, 0)} h`;
+      ? format.prcpDiff(slope)
+      : `${format.signed(slope, 0)} h`;
   return t('change.trendText', { period, value });
 });
 
