@@ -97,11 +97,16 @@ def test_limit_must_be_positive():
         ms.nearest(Source({}), ["1"], limit=0)
 
 
-def test_absolute_extremes_are_no_normals():
+@pytest.mark.parametrize("months", [0, 11])
+def test_normals_need_all_months(months):
+    # The absolute extremes have values in any case
     index = pd.MultiIndex.from_product(
         [["1", "2"], range(1, 13), ["dwd_monthly"]], names=["station", "time", "source"]
     )
-    df = pd.DataFrame({"temp": [None] * 12 + [1.0] * 12, "txmx": 30.0}, index=index)
+    df = pd.DataFrame(
+        {"temp": [1.0] * months + [None] * (12 - months) + [1.0] * 12, "txmx": 30.0},
+        index=index,
+    )
     df["temp"] = df["temp"].astype("Float64")
     stations = pd.DataFrame(
         {"latitude": 50.0, "longitude": 8.0, "elevation": 100},

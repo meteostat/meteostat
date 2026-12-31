@@ -24,7 +24,8 @@ def nearest(
 
     Many stations lack data for a certain period or parameter. This function
     goes through the stations in the given order until ``limit`` of them have
-    at least one value. It only loads as many stations as are still missing.
+    at least one value, or for climate normals, a parameter with normals for
+    all months. It only loads as many stations as are still missing.
     The result can be interpolated using ``ms.interpolate()``.
 
     Parameters
@@ -82,8 +83,7 @@ def _with_data(ts: Optional[TimeSeries]) -> Optional[TimeSeries]:
         return None
 
     if ts.granularity is Granularity.NORMALS:
-        # Absolute extremes have values even if there are too few years
-        df = df.drop(columns=[Parameter.TXMN, Parameter.TXMX], errors="ignore")
+        df = _complete_normals(df)
         if df.columns.empty:
             return None
 
@@ -104,3 +104,17 @@ def _with_data(ts: Optional[TimeSeries]) -> Optional[TimeSeries]:
         timezone=ts.timezone,
         multi_station=ts._multi_station,
     )
+
+
+def _complete_normals(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Only the climate normals which cover all months of a station
+
+    Stations with normals for some months only would distort interpolated
+    normals: the months would come from different stations.
+    """
+    # Absolute extremes have values even if there are too few years
+    df = df.drop(columns=[Parameter.TXMN, Parameter.TXMX], errors="ignore")
+    if "station" not in df.index.names:
+        return df.where(df.notna().sum() == 12)
+    return df.where(df.notna().groupby(level="station").transform("sum") == 12)
