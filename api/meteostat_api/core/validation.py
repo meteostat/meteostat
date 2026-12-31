@@ -14,7 +14,12 @@ from datetime import UTC, date, datetime, time, timedelta
 from functools import cache
 from zoneinfo import ZoneInfo, available_timezones
 
-from meteostat_api.core.catalog import PARAMETERS, Granularity, Units
+from meteostat_api.core.catalog import (
+    PARAMETERS,
+    Granularity,
+    Units,
+    allowed_parameters,
+)
 from meteostat_api.core.errors import ValidationError
 
 ListValue = str | Sequence[str] | None
@@ -63,12 +68,13 @@ def parameters(value: ListValue, granularity: Granularity) -> list[str]:
     """
     Validate the requested meteorological parameters
 
-    Defaults to all parameters of the granularity, in their canonical order.
+    Defaults to the parameters of the granularity, in their canonical order,
+    without the calculated ones.
     """
-    allowed = PARAMETERS[granularity]
+    allowed = allowed_parameters(granularity)
     requested = as_list(value, "parameters", len(allowed))
     if requested is None:
-        return list(allowed)
+        return list(PARAMETERS[granularity])
     if not requested:
         raise ValidationError.param("parameters", "'parameters' must not be empty")
     for parameter in requested:

@@ -133,6 +133,7 @@ def point_timeseries(
     model: bool | None = None,
     timezone: str | None = None,
     sources: bool | None = None,
+    normals: bool | None = None,
 ) -> PointTimeSeriesResponse:
     """
     Get hourly, daily, monthly or annual data for a point, interpolated from
@@ -141,7 +142,16 @@ def point_timeseries(
     granularity = timeseries.parse_granularity(granularity)
     location = point(lat, lon, elevation)
     opts = timeseries.options(
-        context, granularity, start, end, parameters, units, model, timezone, sources
+        context,
+        granularity,
+        start,
+        end,
+        parameters,
+        units,
+        model,
+        timezone,
+        sources,
+        normals,
     )
     stations = _nearby(context, location)
     data = TimeSeriesData(df=None)
@@ -152,7 +162,7 @@ def point_timeseries(
     base = timeseries.response(opts, data)
     return PointTimeSeriesResponse(
         meta=PointMeta(
-            **base.meta.model_dump(),
+            **base.meta.model_dump(exclude_unset=True),
             location=location.location,
             stations=_refs(stations, data),
         ),
@@ -170,12 +180,13 @@ def point_normals(
     parameters: ListValue = None,
     units: str | None = None,
     model: bool | None = None,
+    latest: bool | None = None,
 ) -> PointNormalsResponse:
     """
     Get climate normals for a point, interpolated from nearby stations
     """
     location = point(lat, lon, elevation)
-    opts = timeseries.normals_options(start, end, parameters, units, model)
+    opts = timeseries.normals_options(start, end, parameters, units, model, latest)
     stations = _nearby(context, location)
     data = None
     if stations and not timeseries.too_short(context, opts.period):
@@ -185,7 +196,7 @@ def point_normals(
     base = timeseries.normals_response(opts, data)
     return PointNormalsResponse(
         meta=PointNormalsMeta(
-            **base.meta.model_dump(),
+            **base.meta.model_dump(exclude_unset=True),
             location=location.location,
             stations=_refs(stations, data),
         ),

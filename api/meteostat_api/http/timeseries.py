@@ -18,10 +18,12 @@ from meteostat_api.http.params import (
     HiddenTimezoneQuery,
     HourlyEnd,
     HourlyStart,
+    LatestQuery,
     ModelQuery,
     MonthlyEnd,
     MonthlyStart,
     NormalsEnd,
+    NormalsQuery,
     NormalsStart,
     ParametersQuery,
     SourcesQuery,
@@ -51,6 +53,7 @@ def station_hourly(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    normals: NormalsQuery = None,
 ) -> Response:
     """
     Get a weather station's hourly data
@@ -71,6 +74,7 @@ def station_hourly(
             model,
             timezone,
             sources,
+            normals,
         ),
     )
 
@@ -88,6 +92,7 @@ def station_daily(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    normals: NormalsQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -105,6 +110,7 @@ def station_daily(
             model,
             timezone,
             sources,
+            normals,
         ),
     )
 
@@ -122,6 +128,7 @@ def station_monthly(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    normals: NormalsQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -139,6 +146,7 @@ def station_monthly(
             model,
             timezone,
             sources,
+            normals,
         ),
     )
 
@@ -156,6 +164,7 @@ def station_annual(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    normals: NormalsQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -178,6 +187,7 @@ def station_annual(
             model,
             timezone,
             sources,
+            normals,
         ),
     )
 
@@ -194,17 +204,18 @@ def station_normals(
     parameters: ParametersQuery = None,
     units: UnitsQuery = None,
     model: ModelQuery = None,
+    latest: LatestQuery = None,
 ) -> Response:
     """
     Get a weather station's climate normals
 
     One row per month (`time` 1-12). `meta.period` is the reference period
     used and `meta.completeness` the share of available monthly values in
-    percent. Periods shorter than `MS_API_NORMALS_MIN_YEARS` (default 10)
+    percent. `meta.climate` is the Köppen-Geiger climate class. Periods shorter than `MS_API_NORMALS_MIN_YEARS` (default 10)
     return no data.
     """
     return respond(
         timeseries.station_normals(
-            context, station, start, end, parameters, units, model
+            context, station, start, end, parameters, units, model, latest
         ),
     )

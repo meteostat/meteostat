@@ -38,11 +38,14 @@ def test_all_endpoints(schema):
         "/stations/{station}/monthly",
         "/stations/{station}/annual",
         "/stations/{station}/normals",
+        "/stations/{station}/trends",
+        "/stations/{station}/reference",
         "/point/hourly",
         "/point/daily",
         "/point/monthly",
         "/point/annual",
         "/point/normals",
+        "/point/reference",
     }
 
 

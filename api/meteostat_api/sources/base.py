@@ -13,6 +13,7 @@ from datetime import date, datetime
 from typing import Protocol, runtime_checkable
 
 import pandas as pd
+from meteostat import Trend
 
 
 @dataclass(frozen=True)
@@ -121,7 +122,13 @@ class TimeSeriesRequest:
     ``start`` and ``end`` are inclusive. Hourly: aware datetimes. Daily,
     monthly and annual: dates (monthly and annual: first and last day of the
     months or years), which may be None for monthly and annual data (no
-    limit). Normals: years.
+    limit). Normals: years, or None for the latest reference period with
+    enough data.
+
+    With ``normals``, time series are compared with the latest climate
+    normals: the DataFrame has the additional columns ``<parameter>_normal``,
+    ``<parameter>_anomaly`` (difference from the normal) and
+    ``<parameter>_normal_source`` for parameters which have normals.
     """
 
     granularity: str  # hourly, daily, monthly, annual or normals
@@ -129,6 +136,7 @@ class TimeSeriesRequest:
     start: datetime | date | int | None = None
     end: datetime | date | int | None = None
     model: bool = True  # Include model data
+    normals: bool = False  # Compare with climate normals
 
 
 @dataclass(frozen=True)
@@ -172,11 +180,16 @@ class TimeSeriesData:
     For normals, ``completeness`` is the share of available monthly values
     in the requested period, in percent.
     For point data, ``stations`` are the IDs of the stations used.
+    ``normals_period`` is the reference period (years) of climate normals and
+    of comparisons with them, None if there are none. ``climate`` is the
+    Köppen-Geiger climate class of climate normals.
     """
 
     df: pd.DataFrame | None
     completeness: int | None = None
     stations: list[str] | None = None
+    normals_period: tuple[int, int] | None = None
+    climate: str | None = None
 
 
 @runtime_checkable
@@ -194,6 +207,33 @@ class TimeSeriesSource(Protocol):
     def point(self, point: PointRequest, request: TimeSeriesRequest) -> TimeSeriesData:
         """
         Get a time series for a location, interpolated from nearby stations
+        """
+        ...
+
+
+@runtime_checkable
+class ClimateSource(Protocol):
+    """
+    Climate analysis: trends and stations with long records
+    """
+
+    def trends(self, station_id: str, request: TimeSeriesRequest) -> dict[str, Trend]:
+        """
+        Get the linear trends of a station's annual data in metric units, by
+        parameter (only those with enough data)
+        """
+        ...
+
+    def reference_station(
+        self,
+        latitude: float,
+        longitude: float,
+        elevation: int | None,
+        radius: int,
+        exclude: str | None = None,
+    ) -> str | None:
+        """
+        Get the ID of a station with a long record near a location, if any
         """
         ...
 

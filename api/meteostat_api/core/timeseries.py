@@ -18,11 +18,11 @@ from meteostat_api.core.context import Context
 from meteostat_api.core.errors import ValidationError
 from meteostat_api.core.meta import data_meta, providers_of
 from meteostat_api.core.models import (
-    DataMeta,
     DataRow,
     NormalsMeta,
     NormalsResponse,
     Period,
+    TimeSeriesMeta,
     TimeSeriesResponse,
 )
 from meteostat_api.core.stations import require_station
@@ -69,6 +69,7 @@ class Options:
     model: bool
     timezone: str
     sources: bool
+    normals: bool
     request: TimeSeriesRequest
 
 
@@ -82,6 +83,7 @@ def options(
     model: bool | None = None,
     timezone: str | None = None,
     sources: bool | None = None,
+    normals: bool | None = None,
 ) -> Options:
     """
     Validate the arguments of a time series request
@@ -113,12 +115,14 @@ def options(
         model=include_model,
         timezone=tz,
         sources=include_sources,
+        normals=bool(normals),
         request=TimeSeriesRequest(
             granularity=str(granularity),
             parameters=selected,
             start=period.start,
             end=period.end,
             model=include_model,
+            normals=bool(normals),
         ),
     )
 
@@ -184,6 +188,7 @@ def rows(
     units: Units,
     tz: str = "UTC",
     sources: bool = False,
+    normals: bool = False,
 ) -> list[DataRow]:
     """
     Convert a metric DataFrame (with source columns) to data rows in a unit
@@ -199,6 +204,16 @@ def rows(
         p: df[f"{p}_source"].tolist() if f"{p}_source" in df.columns else None
         for p in parameters
     }
+    compared = {}
+    if normals:
+        for p in parameters:
+            if f"{p}_normal" in df.columns:
+                factor = catalog.scale(p, granularity, units)
+                compared[p] = (
+                    df[f"{p}_normal"].tolist(),
+                    # Differences have no offset, e.g. between °C and °F
+                    (df[f"{p}_anomaly"] * factor).round(DECIMALS).tolist(),
+                )
     result = []
     for i, index in enumerate(df.index):
         values: dict[str, Any] = {"time": time(index)}
@@ -212,6 +227,13 @@ def rows(
                 source = _clean(source_column[i])
                 if source:
                     origin[parameter] = str(source)
+        if normals:
+            values["normals"] = {
+                p: converters[p](normal[i]) for p, (normal, _) in compared.items()
+            }
+            values["anomalies"] = {
+                p: _clean(anomaly[i]) for p, (_, anomaly) in compared.items()
+            }
         if sources:
             values["sources"] = origin
         result.append(DataRow(**values))
@@ -220,11 +242,13 @@ def rows(
 
 def _selected(df: pd.DataFrame | None, parameters: list[str]) -> pd.DataFrame | None:
     """
-    Only the requested parameters and their sources
+    Only the requested parameters with their sources and normals
     """
     if df is None or df.empty:
         return None
-    columns = [c for p in parameters for c in (p, f"{p}_source") if c in df.columns]
+    suffixes = ("", "_source", "_normal", "_anomaly", "_normal_source")
+    columns = [f"{p}{suffix}" for p in parameters for suffix in suffixes]
+    columns = [c for c in columns if c in df.columns]
     return df[columns]
 
 
@@ -233,11 +257,16 @@ def meta(
     granularity: Granularity,
     parameters: list[str],
     units: Units,
-) -> DataMeta:
+) -> TimeSeriesMeta:
     """
     Meta data of a time series: units and the contributing providers
     """
-    return data_meta(parameters, granularity, units, providers_of(df))
+    base = data_meta(parameters, granularity, units, providers_of(df))
+    return TimeSeriesMeta(**base.model_dump())
+
+
+def _years(period: tuple[int, int] | None) -> Period | None:
+    return Period(start=period[0], end=period[1]) if period else None
 
 
 def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
@@ -253,8 +282,11 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
     # Years are for climate normals only
     assert not isinstance(end, int)
     max_age = caching.timeseries(opts.granularity, end)
+    details = meta(df, opts.granularity, opts.parameters, opts.units)
+    if opts.normals:
+        details.normals_period = _years(data.normals_period)
     return TimeSeriesResponse(
-        meta=meta(df, opts.granularity, opts.parameters, opts.units),
+        meta=details,
         data=rows(
             df,
             opts.granularity,
@@ -262,6 +294,7 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
             opts.units,
             opts.timezone,
             opts.sources,
+            opts.normals,
         ),
     ).cache(max_age)
 
@@ -277,6 +310,7 @@ def station_timeseries(
     model: bool | None = None,
     timezone: str | None = None,
     sources: bool | None = None,
+    normals: bool | None = None,
 ) -> TimeSeriesResponse:
     """
     Get a weather station's hourly, daily, monthly or annual data
@@ -284,7 +318,16 @@ def station_timeseries(
     granularity = parse_granularity(granularity)
     record = require_station(context, station)
     opts = options(
-        context, granularity, start, end, parameters, units, model, timezone, sources
+        context,
+        granularity,
+        start,
+        end,
+        parameters,
+        units,
+        model,
+        timezone,
+        sources,
+        normals,
     )
     data = context.sources.timeseries.station(record.id, opts.request)
     return response(opts, data)
@@ -299,7 +342,7 @@ class NormalsOptions:
     parameters: list[str]
     units: Units
     request: TimeSeriesRequest
-    # The requested period, None for the library's default
+    # The requested period, None for the default or the latest one
     period: tuple[int, int] | None
 
 
@@ -309,6 +352,7 @@ def normals_options(
     parameters: ListValue = None,
     units: str | None = None,
     model: bool | None = None,
+    latest: bool | None = None,
 ) -> NormalsOptions:
     """
     Validate the arguments of a climate normals request
@@ -321,7 +365,11 @@ def normals_options(
         if period.start is not None
         else None
     )
-    used = requested or catalog.DEFAULT_NORMALS_PERIOD
+    if latest and requested:
+        raise ValidationError.param(
+            "latest", "'latest' can't be combined with 'start' and 'end'"
+        )
+    used = requested or ((None, None) if latest else catalog.DEFAULT_NORMALS_PERIOD)
     return NormalsOptions(
         parameters=selected,
         units=system,
@@ -354,10 +402,16 @@ def normals_response(
     """
     df = _selected(data.df, opts.parameters) if data else None
     base = meta(df, Granularity.NORMALS, opts.parameters, opts.units)
+    period = (
+        opts.period
+        or (data.normals_period if data else None)
+        or catalog.DEFAULT_NORMALS_PERIOD
+    )
     return NormalsResponse(
         meta=NormalsMeta(
-            **base.model_dump(),
-            period=Period(start=opts.request.start, end=opts.request.end),
+            **base.model_dump(exclude_unset=True),
+            period=Period(start=period[0], end=period[1]),
+            climate=data.climate if data else None,
             completeness=(data.completeness or 0) if data else 0,
         ),
         data=rows(df, Granularity.NORMALS, opts.parameters, opts.units),
@@ -372,16 +426,18 @@ def station_normals(
     parameters: ListValue = None,
     units: str | None = None,
     model: bool | None = None,
+    latest: bool | None = None,
 ) -> NormalsResponse:
     """
     Get a weather station's climate normals
 
     Without ``start`` and ``end``, the library's default reference period
-    applies. Periods shorter than ``MS_API_NORMALS_MIN_YEARS`` return no
+    applies, or with ``latest`` the latest one with enough data. Periods
+    shorter than ``MS_API_NORMALS_MIN_YEARS`` return no
     data.
     """
     record = require_station(context, station)
-    opts = normals_options(start, end, parameters, units, model)
+    opts = normals_options(start, end, parameters, units, model, latest)
     if too_short(context, opts.period):
         return normals_response(opts, None)
     data = context.sources.timeseries.station(record.id, opts.request)

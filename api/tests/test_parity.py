@@ -7,6 +7,21 @@ import pytest
 from fastmcp.exceptions import ToolError
 
 CASES = [
+    (
+        "get_weather",
+        {
+            "station": "10637",
+            "granularity": "monthly",
+            "start": "2020-01",
+            "normals": True,
+        },
+        "/stations/10637/monthly?start=2020-01&normals=true",
+    ),
+    (
+        "get_climate_normals",
+        {"station": "10637", "start": 1991, "end": 2010},
+        "/stations/10637/normals?start=1991&end=2010",
+    ),
     ("list_parameters", {}, "/parameters"),
     ("list_parameters", {"units": "si"}, "/parameters?units=si"),
     ("list_providers", {}, "/providers"),
@@ -110,6 +125,11 @@ CASES = [
 ]
 
 ERRORS = [
+    (
+        "get_climate_normals",
+        {"station": "10637", "start": 1991, "end": 2010, "latest": True},
+        "/stations/10637/normals?start=1991&end=2010&latest=true",
+    ),
     ("list_parameters", {"units": "kelvin"}, "/parameters?units=kelvin"),
     ("find_stations", {"radius": 100}, "/stations?radius=100"),
     (

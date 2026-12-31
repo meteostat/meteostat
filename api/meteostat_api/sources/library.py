@@ -5,20 +5,20 @@ Per-request options are passed as per-call arguments (e.g. ``model=``),
 never through the library's global configuration.
 """
 
-import inspect
 import logging
 import os
 import threading
 import time
 import unicodedata
 from collections.abc import Callable
-from dataclasses import asdict
-from datetime import UTC, date, datetime, timedelta
+from dataclasses import asdict, replace
+from datetime import UTC, date, datetime
 from typing import Any
 
 import meteostat as ms
 import numpy as np
 import pandas as pd
+from meteostat.api.monthly import DEFAULT_PARAMETERS as NORMALS_DEFAULTS
 
 from meteostat_api.sources.base import (
     InventoryRecord,
@@ -37,21 +37,19 @@ EARTH_RADIUS = 6371000  # Mean earth radius in meters
 # Wait after a failed reload before trying again (seconds)
 RELOAD_RETRY_DELAY = 300
 
-# Earlier than any monthly data
-MONTHLY_START = date(1700, 1, 1)
+# The dew point isn't part of the library's data, but calculated
+DEW_POINT = "dwpt"
+DEW_POINT_PARAMETERS = ("temp", "rhum")
 
+# Parameters which can be compared with climate normals
+NORMALS_PARAMETERS = [
+    p for p in NORMALS_DEFAULTS if p not in (ms.Parameter.TXMN, ms.Parameter.TXMX)
+]
 
-# Meteostat before 2.5 has nearest neighbor and lapse rate thresholds as
-# settings, with other defaults: set them to interpolate like later versions
-# (no nearest neighbor, lapse rate whenever the point has an elevation)
-_LEGACY_INTERPOLATION = (
-    {"distance_threshold": 0, "elevation_threshold": 50, "lapse_rate_threshold": 0}
-    if isinstance(
-        inspect.signature(ms.interpolate).parameters["distance_threshold"].default,
-        int,
-    )
-    else {}
-)
+# Returns the time series of one or more stations
+Fetch = Callable[[Any], ms.TimeSeries]
+# Applies it to a station, or to the stations near a point
+Load = Callable[[Fetch], ms.TimeSeries | None]
 
 
 def configure_user_agent(version: str) -> None:
@@ -400,204 +398,206 @@ def _utc_index(df: pd.DataFrame | None) -> pd.DataFrame | None:
     return df
 
 
-def _months(start: int, end: int) -> int:
-    return (end - start + 1) * 12
+def _parameters(request: TimeSeriesRequest) -> list[ms.Parameter]:
+    """
+    The parameters to load: the dew point is calculated from temperature and
+    relative humidity
+    """
+    names = [p for p in request.parameters if p != DEW_POINT]
+    if DEW_POINT in request.parameters:
+        names += [p for p in DEW_POINT_PARAMETERS if p not in names]
+    return [ms.Parameter(p) for p in names]
 
 
-def _completeness(df: pd.DataFrame | None, parameters: list[str], months: int) -> int:
-    """
-    Share of available monthly values in percent
-    """
-    if df is None or df.empty or months <= 0:
-        return 0
-    shares = [
-        min(df[p].notna().sum() / months, 1.0) if p in df.columns else 0.0
-        for p in parameters
+def _add_dew_point(df: pd.DataFrame | None) -> None:
+    if df is None or not set(DEW_POINT_PARAMETERS) <= set(df.columns):
+        return
+    df[DEW_POINT] = ms.dew_point(df["temp"], df["rhum"]).round(1)
+    df[f"{DEW_POINT}_source"] = [
+        # Each provider once
+        " ".join(dict.fromkeys(f"{temp} {rhum}".split())) if known else None
+        for temp, rhum, known in zip(
+            df["temp_source"], df["rhum_source"], df[DEW_POINT].notna()
+        )
     ]
-    return round(100 * sum(shares) / len(shares)) if shares else 0
 
 
-def _stations_with_data(ts: ms.TimeSeries) -> set[str]:
+def _period(ts: ms.TimeSeries) -> tuple[int, int]:
     """
-    IDs of the stations which have at least one value in a time series
+    The reference period of climate normals
     """
-    if ts.empty:
-        return set()
-    df = ts.fetch()
-    if df is None or df.empty:
-        return set()
-    rows = df.notna().any(axis=1)
-    if "station" not in (df.index.names or []):
-        return set(ts.stations.index) if bool(rows.any()) else set()
-    return set(rows[rows].index.get_level_values("station"))
-
-
-def _nearest_with_data(
-    point: PointRequest, series: Callable[[list[str]], ms.TimeSeries]
-) -> tuple[list[str], ms.TimeSeries | None]:
-    """
-    The nearest ``point.limit`` candidate stations whose time series isn't
-    empty, checked in order of distance. Each library call loads as many
-    stations as are still missing, so no more stations are loaded than needed.
-
-    Also returns the time series of these stations if the first call
-    provided all of them (the usual case), so it can be interpolated without
-    loading the data again.
-    """
-    used: list[str] = []
-    reusable: ms.TimeSeries | None = None
-    offset = 0
-    while len(used) < point.limit and offset < len(point.stations):
-        batch = point.stations[offset : offset + point.limit - len(used)]
-        ts = series(batch)
-        with_data = _stations_with_data(ts)
-        found = [s for s in batch if s in with_data]
-        if offset == 0 and found == batch:
-            reusable = ts
-        used += found
-        offset += len(batch)
-    return used, reusable
+    assert ts.start is not None and ts.end is not None
+    return ts.start.year, ts.end.year
 
 
 class LibraryTimeSeriesSource:
     """
     Time series through ``ms.hourly()``, ``ms.daily()``, ``ms.monthly()``,
-    ``ms.annual()``, ``ms.normals()`` and ``ms.interpolate()``
+    ``ms.annual()`` and ``ms.normals()``, for points interpolated from the
+    nearest stations with data (``ms.nearest()``, ``ms.interpolate()``)
     """
 
-    def _timeseries(self, target: Any, request: TimeSeriesRequest) -> ms.TimeSeries:
-        parameters = [ms.Parameter(p) for p in request.parameters]
-        granularity = request.granularity
-        if granularity == "hourly":
-            assert isinstance(request.start, datetime)
-            assert isinstance(request.end, datetime)
-            return ms.hourly(
-                target,
-                _utc(request.start),
-                _utc(request.end),
-                timezone="UTC",
-                parameters=parameters,
-                model=request.model,
-            )
-        if granularity == "daily":
-            return ms.daily(
-                target,
-                request.start,  # type: ignore[arg-type]
-                request.end,  # type: ignore[arg-type]
-                parameters=parameters,
-                model=request.model,
-            )
-        if granularity == "monthly":
-            start, end = request.start, request.end
-            # The library only limits the period if both start and end are
-            # given, so an open end is the end of the current month and an
-            # open start the beginning of the data
-            if start is not None and end is None:
-                end = date.today().replace(day=28) + timedelta(days=4)
-            if end is not None and start is None:
-                start = MONTHLY_START
-            return ms.monthly(
-                target,
-                start,  # type: ignore[arg-type]
-                end,  # type: ignore[arg-type]
-                parameters=parameters,
-                model=request.model,
-            )
-        if granularity == "annual":
-            start, end = request.start, request.end
-            return ms.annual(
-                target,
-                start.year if isinstance(start, date) else None,
-                end.year if isinstance(end, date) else None,
-                parameters=parameters,
-                model=request.model,
-            )
-        raise ValueError(f"Unsupported granularity '{granularity}'")
-
-    @staticmethod
-    def _period(request: TimeSeriesRequest) -> tuple[int, int]:
-        start, end = request.start, request.end
-        assert isinstance(start, int) and isinstance(end, int)
-        return start, end
-
-    def _normals_series(self, target: Any, request: TimeSeriesRequest) -> ms.TimeSeries:
-        start, end = self._period(request)
-        parameters = [ms.Parameter(p) for p in request.parameters]
-        return ms.normals(
-            target, start, end, parameters=parameters, model=request.model
-        )
-
-    def _normals_monthly(
-        self, target: Any, request: TimeSeriesRequest
-    ) -> ms.TimeSeries:
-        """
-        The monthly data of the normals period (for the completeness)
-        """
-        start, end = self._period(request)
-        return ms.monthly(
-            target,
-            date(start, 1, 1),
-            date(end, 12, 31),
-            parameters=[ms.Parameter(p) for p in request.parameters],
-            model=request.model,
-        )
-
-    def _normals(self, target: Any, request: TimeSeriesRequest) -> tuple:
-        return (
-            self._normals_series(target, request),
-            self._normals_monthly(target, request),
-            self._period(request),
-        )
-
     def station(self, station_id: str, request: TimeSeriesRequest) -> TimeSeriesData:
-        if request.granularity == "normals":
-            normals, monthly, period = self._normals(station_id, request)
-            return TimeSeriesData(
-                df=normals.fetch(sources=True),
-                completeness=_completeness(
-                    monthly.fetch(), request.parameters, _months(*period)
-                ),
-            )
-        df = self._timeseries(station_id, request).fetch(sources=True)
-        if request.granularity == "hourly":
-            df = _utc_index(df)
-        return TimeSeriesData(df=df)
+        return self._data(lambda fetch: fetch(station_id), request)
 
     def point(self, point: PointRequest, request: TimeSeriesRequest) -> TimeSeriesData:
         location = ms.Point(point.latitude, point.longitude, point.elevation)
         settings = asdict(point.interpolation) if point.interpolation else {}
-        if settings:
-            settings.update(_LEGACY_INTERPOLATION)
+        used: list[str] = []
 
-        def interpolate(ts: ms.TimeSeries) -> ms.TimeSeries:
+        def interpolated(fetch: Fetch) -> ms.TimeSeries | None:
+            ts = ms.nearest(fetch, point.stations, limit=point.limit)
+            if ts is None:
+                return None
+            # The first time series is the requested one
+            if not used:
+                used.extend(str(s) for s in ts.stations.index)
             return ms.interpolate(ts, location, **settings)
 
+        data = self._data(interpolated, request)
+        return replace(data, stations=used)
+
+    def _data(self, load: Load, request: TimeSeriesRequest) -> TimeSeriesData:
         if request.granularity == "normals":
-            stations, normals = _nearest_with_data(
-                point, lambda batch: self._normals_series(batch, request)
-            )
-            if not stations:
-                return TimeSeriesData(df=None, completeness=0, stations=[])
-            if normals is None:
-                normals = self._normals_series(stations, request)
-            monthly = self._normals_monthly(stations, request)
-            return TimeSeriesData(
-                df=interpolate(normals).fetch(sources=True),
-                completeness=_completeness(
-                    interpolate(monthly).fetch(),
-                    request.parameters,
-                    _months(*self._period(request)),
-                ),
-                stations=stations,
-            )
-        stations, ts = _nearest_with_data(
-            point, lambda batch: self._timeseries(batch, request)
-        )
-        if not stations:
-            return TimeSeriesData(df=None, stations=[])
+            return self._normals_data(load, request)
+
+        ts = load(lambda target: self._series(target, request))
         if ts is None:
-            ts = self._timeseries(stations, request)
-        df = interpolate(ts).fetch(sources=True)
+            return TimeSeriesData(df=None)
+        df = ts.fetch(sources=True)
+        period = None
+        if df is not None and request.normals:
+            df, period = self._compare(df, ts, load, request)
         if request.granularity == "hourly":
+            _add_dew_point(df)
             df = _utc_index(df)
-        return TimeSeriesData(df=df, stations=stations)
+        return TimeSeriesData(df=df, normals_period=period)
+
+    @staticmethod
+    def _series(target: Any, request: TimeSeriesRequest) -> ms.TimeSeries:
+        start: Any = request.start
+        end: Any = request.end
+        options: dict[str, Any] = {
+            "parameters": _parameters(request),
+            "model": request.model,
+        }
+        if request.granularity == "hourly":
+            return ms.hourly(target, _utc(start), _utc(end), timezone="UTC", **options)
+        if request.granularity == "daily":
+            return ms.daily(target, start, end, **options)
+        if request.granularity == "monthly":
+            return ms.monthly(target, start, end, **options)
+        if request.granularity == "annual":
+            return ms.annual(
+                target,
+                start.year if start else None,
+                end.year if end else None,
+                **options,
+            )
+        raise ValueError(f"Unsupported granularity '{request.granularity}'")
+
+    @staticmethod
+    def _normals(
+        load: Load,
+        parameters: list[ms.Parameter],
+        model: bool,
+        period: tuple[int, int] | None = None,
+    ) -> ms.TimeSeries | None:
+        """
+        Climate normals of a period, or of the latest one with enough data
+        """
+
+        def fetch(start: int, end: int) -> ms.TimeSeries | None:
+            return load(
+                lambda target: ms.normals(
+                    target, start, end, parameters=parameters, model=model
+                )
+            )
+
+        return fetch(*period) if period else ms.latest_normals(fetch)
+
+    def _normals_data(self, load: Load, request: TimeSeriesRequest) -> TimeSeriesData:
+        parameters = _parameters(request)
+        requested = None
+        if isinstance(request.start, int) and isinstance(request.end, int):
+            requested = (request.start, request.end)
+        normals = self._normals(load, parameters, request.model, requested)
+        if normals is None:
+            return TimeSeriesData(df=None, completeness=0)
+
+        start, end = period = requested or _period(normals)
+        monthly = load(
+            lambda target: ms.monthly(
+                target,
+                date(start, 1, 1),
+                date(end, 12, 31),
+                parameters=parameters,
+                model=request.model,
+            )
+        )
+        completeness = monthly.completeness() if monthly is not None else None
+        return TimeSeriesData(
+            df=normals.fetch(sources=True),
+            completeness=round(100 * min(completeness or 0, 1)),
+            normals_period=period,
+            climate=ms.koppen(normals),
+        )
+
+    def _compare(
+        self,
+        df: pd.DataFrame,
+        ts: ms.TimeSeries,
+        load: Load,
+        request: TimeSeriesRequest,
+    ) -> tuple[pd.DataFrame, tuple[int, int] | None]:
+        """
+        Add the latest climate normals and the differences from them
+        """
+        parameters: list[ms.Parameter] = [
+            p for p in _parameters(request) if p in NORMALS_PARAMETERS
+        ]
+        if not parameters:
+            return df, None
+        normals = self._normals(load, parameters, request.model)
+        if normals is None:
+            return df, None
+        compared = ms.anomalies(ts, normals)
+        reference = normals.fetch(sources=True)
+        assert compared is not None and reference is not None
+        for parameter in parameters:
+            if f"{parameter}_normal" not in compared.columns:
+                continue
+            for column in (f"{parameter}_normal", f"{parameter}_anomaly"):
+                df[column] = compared[column]
+            sources = reference[f"{parameter}_source"].dropna()
+            df[f"{parameter}_normal_source"] = " ".join(
+                dict.fromkeys(" ".join(sources).split())
+            )
+        return df, _period(normals)
+
+
+class LibraryClimateSource:
+    """
+    Trends through ``ms.trend()``, stations with long records through
+    ``ms.reference_station()``
+    """
+
+    def trends(
+        self, station_id: str, request: TimeSeriesRequest
+    ) -> dict[str, ms.Trend]:
+        ts = LibraryTimeSeriesSource._series(station_id, request)
+        trends = {p: ms.trend(ts, p) for p in request.parameters}
+        return {p: trend for p, trend in trends.items() if trend is not None}
+
+    def reference_station(
+        self,
+        latitude: float,
+        longitude: float,
+        elevation: int | None,
+        radius: int,
+        exclude: str | None = None,
+    ) -> str | None:
+        station = ms.reference_station(
+            ms.Point(latitude, longitude, elevation), radius=radius, exclude=exclude
+        )
+        return station.id if station is not None else None

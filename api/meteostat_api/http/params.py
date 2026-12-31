@@ -60,6 +60,24 @@ SourcesQuery = Annotated[
     ),
 ]
 
+NormalsQuery = Annotated[
+    bool | None,
+    Query(
+        description="If `true`, each row includes the objects `normals` and "
+        "`anomalies`, which compare the values with the climate normals of the "
+        "latest reference period with enough data (`meta.normals_period`)"
+    ),
+]
+
+LatestQuery = Annotated[
+    bool | None,
+    Query(
+        description="If `true`, use the latest reference period with enough data, "
+        "e.g. for closed stations, instead of the current one; can't be combined "
+        "with `start` and `end`"
+    ),
+]
+
 # Hourly only, but accepted (and rejected) by the other granularities, so
 # that HTTP and MCP report the same error
 HiddenTimezoneQuery = Annotated[str | None, Query(include_in_schema=False)]

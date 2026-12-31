@@ -21,6 +21,7 @@ from meteostat_api.mcp.params import (
     Lat,
     Lon,
     Model,
+    Normals,
     OptionalStationId,
     Sources,
     Units,
@@ -96,6 +97,7 @@ def register(mcp: FastMCP, context: Context) -> None:
         timezone: HourlyTimezone = None,
         model: Model = True,
         sources: Sources = False,
+        normals: Normals = False,
         context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
         if points.is_point(station, lat, lon, elevation):
@@ -113,6 +115,7 @@ def register(mcp: FastMCP, context: Context) -> None:
                     model,
                     timezone,
                     sources,
+                    normals,
                 )
             )
         return result(
@@ -127,6 +130,7 @@ def register(mcp: FastMCP, context: Context) -> None:
                 model,
                 timezone,
                 sources,
+                normals,
             )
         )
 
@@ -142,7 +146,7 @@ def register(mcp: FastMCP, context: Context) -> None:
         years and must span at least {settings.normals_min_years} years,
         otherwise no data is returned. `meta.period` is the period
         used, `meta.completeness` the share of available monthly values in
-        percent.
+        percent, `meta.climate` the Köppen-Geiger climate class.
         """),
     )
     @map_errors
@@ -160,16 +164,32 @@ def register(mcp: FastMCP, context: Context) -> None:
         parameters: NormalsParameters = None,  # type: ignore[valid-type]
         units: Units = "metric",
         model: Model = True,
+        latest: Annotated[
+            bool,
+            Field(
+                description="Use the latest reference period with enough data, "
+                "e.g. for closed stations (without start/end)"
+            ),
+        ] = False,
         context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
         if points.is_point(station, lat, lon, elevation):
             return result(
                 points.point_normals(
-                    context, lat, lon, elevation, start, end, parameters, units, model
+                    context,
+                    lat,
+                    lon,
+                    elevation,
+                    start,
+                    end,
+                    parameters,
+                    units,
+                    model,
+                    latest,
                 )
             )
         return result(
             timeseries.station_normals(
-                context, station or "", start, end, parameters, units, model
+                context, station or "", start, end, parameters, units, model, latest
             )
         )
