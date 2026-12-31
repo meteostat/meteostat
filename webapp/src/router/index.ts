@@ -4,6 +4,8 @@ import { SUPPORTED_LOCALES } from '~/i18n/locales';
 import { docsRoutes } from '~/docs/routes';
 import { blogRedirect } from '~/seo/redirects';
 import { localePath } from '~/i18n/path';
+import { isHistoryQuery, LOCATION_TABS, tabOf } from '~/seo/tabs';
+import { API } from '~/utils/meteostat';
 
 /**
  * Routes. Router base is `/`:
@@ -15,13 +17,11 @@ import { localePath } from '~/i18n/path';
  * Keep in sync with worker/index.ts.
  */
 
-const PLACES_API = import.meta.env.VITE_PLACES_API || 'https://api.meteostat.net';
-
 /** Resolve old place URLs (/place/:country/:slug) to /place/:geonameid */
 async function resolveLegacyPlace(to: any) {
   try {
     const { country, id } = to.params;
-    const url = `${PLACES_API}/app/places/legacy?country=${encodeURIComponent(country)}&id=${encodeURIComponent(id)}`;
+    const url = `${API}/app/places/legacy?country=${encodeURIComponent(country)}&id=${encodeURIComponent(id)}`;
     const response = await fetch(url);
     const { data } = await response.json();
     if (data?.id) {
@@ -45,6 +45,17 @@ function formerBlog(rest: string | string[] | undefined) {
   return target === '/' ? localePath('/') : target;
 }
 
+/** Tabs of station and place pages except for the overview, which has no path of its own */
+const TAB_PATHS = LOCATION_TABS.filter((tab) => tab !== 'overview').join('|');
+
+/** Links to a date range or the table from before there were tabs (/station/10637?t=…) open the history */
+function openHistory(to: any) {
+  if (tabOf(to.params.tab) === 'overview' && isHistoryQuery(to.query)) {
+    const { name, params, query, hash } = to;
+    return { name, params: { ...params, tab: 'history' }, query, hash, replace: true };
+  }
+}
+
 const appRoutes: RouteRecordRaw[] = [
   {
     path: '',
@@ -58,15 +69,17 @@ const appRoutes: RouteRecordRaw[] = [
     redirect: (to) => formerBlog(to.params.rest)
   },
   {
-    path: 'station/:id',
+    path: `station/:id/:tab(${TAB_PATHS})?`,
     name: 'Station',
-    component: (): Promise<any> => import('~/views/Station.vue')
+    component: (): Promise<any> => import('~/views/Station.vue'),
+    beforeEnter: openHistory
   },
   {
     // GeoNames ID
-    path: 'place/:id(\\d+)',
+    path: `place/:id(\\d+)/:tab(${TAB_PATHS})?`,
     name: 'Place',
-    component: (): Promise<any> => import('~/views/Place.vue')
+    component: (): Promise<any> => import('~/views/Place.vue'),
+    beforeEnter: openHistory
   },
   {
     // Old index: /place/de/friedberg

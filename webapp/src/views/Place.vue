@@ -1,206 +1,142 @@
 <template>
-  <div v-if="meta?.id">
-    <!-- Navbar -->
-    <Navbar :id="meta.id" ref="subnav" type="place" :name="meta.name" :country="meta.country" />
-    <!-- Content -->
-    <div class="container my-4">
-      <div class="row gy-4">
-        <div class="col-12 col-lg-8">
-          <!-- Dashboard: interpolated point data for the place, or a nearby station's data (?s=) -->
-          <Dashboard
-            :key="station ?? 'point'"
-            :name="meta.name"
-            :station="station"
-            :lat="meta.location.latitude"
-            :lon="meta.location.longitude"
-            :alt="meta.location.elevation"
-            :tz="meta.timezone"
-            @loaded="updateNavbarItems()"
-          >
-            <!-- Phones: the sub-navbar is full, so the picker stays in the toolbar -->
-            <template v-slot:toolbarButtons>
-              <StationSelector
-                class="d-md-none"
-                :place="meta.name"
-                :stations="nearbyStations"
-                :selected="station"
-                @change="changeStation"
-              />
-            </template>
-            <!-- Be transparent about interpolated data -->
-            <template v-if="!station" v-slot:notice="{ sources }">
-              <InterpolationNotice :place="meta.name" :sources="sources" :stations="nearbyStations" />
-            </template>
-          </Dashboard>
-          <!-- Source picker in the sub-navbar (md and up), left of the date range -->
-          <Teleport defer to="#location-bar-actions">
-            <StationSelector
-              class="location-bar-station d-none d-md-block"
-              :place="meta.name"
-              :stations="nearbyStations"
-              :selected="station"
-              align-end
-              @change="changeStation"
-            />
-          </Teleport>
-        </div>
-        <div class="col-12 col-lg-4">
-          <!-- Meta Data -->
-          <Meta :data="meta" @loaded="nearbyStations = $event" />
+  <template v-if="place">
+    <LocationPage
+      :id="place.id"
+      type="place"
+      :name="place.name"
+      :country="place.country"
+      :region="place.region"
+      :latitude="place.location.latitude"
+      :longitude="place.location.longitude"
+      :elevation="place.location.elevation"
+      :timezone="place.timezone"
+      :station="station"
+    >
+      <!-- Be transparent about interpolated data -->
+      <template #notice="{ sources }">
+        <InterpolationNotice v-if="!station" :place="place.name" :sources="sources" />
+      </template>
+      <template #about>
+        <About
+          :country="place.country"
+          :region="place.region"
+          :latitude="place.location.latitude"
+          :longitude="place.location.longitude"
+          :elevation="place.location.elevation"
+          :timezone="place.timezone"
+        >
           <!-- Attribution of the place data, link to correct it at the source -->
           <SourceNote
-            v-if="meta.source"
+            v-if="place.source"
             source="GeoNames"
             source-url="https://www.geonames.org"
-            :edit-url="meta.source.url"
-            :modified="meta.source.modified"
+            :edit-url="place!.source!.url"
+            :modified="place!.source!.modified"
           />
-          <!-- Ads -->
-          <AdStickyTop />
-        </div>
-      </div>
-    </div>
-  </div>
+        </About>
+      </template>
+    </LocationPage>
+    <!-- Source of the data: the place itself or a nearby station -->
+    <Teleport v-if="tabOf(route.params.tab) !== 'about'" defer to="#location-bar-actions">
+      <StationSelector
+        class="location-bar-station"
+        :place="place!.name"
+        :stations="nearby"
+        :selected="station"
+        align-end
+        @change="changeStation"
+      />
+    </Teleport>
+  </template>
   <NotFound v-else-if="notFound" />
-  <div v-else-if="loadError" class="container my-5">
-    <LoadError @retry="fetchMetaData" />
+  <div v-else-if="error" class="container my-5">
+    <LoadError @retry="load" />
   </div>
 </template>
 
-<script lang="ts">
-import { defineComponent, defineAsyncComponent, ref, computed } from 'vue';
+<script setup lang="ts">
+import { computed, defineAsyncComponent, getCurrentInstance, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
 import { useHead } from '@unhead/vue';
-import { placeDescription, localizedUrl } from '~/seo/meta';
-import { format } from 'date-fns';
-import Navbar from '../components/LocationNavbar.vue';
-import Meta from '../components/panels/Meta.vue';
-import SourceNote from '../components/panels/SourceNote.vue';
-import AdStickyTop from '~/components/AdStickyTop.vue';
+import LocationPage from '~/components/location/LocationPage.vue';
+import InterpolationNotice from '~/components/location/InterpolationNotice.vue';
+import SourceNote from '~/components/panels/SourceNote.vue';
 import NotFound from '~/views/NotFound.vue';
 import LoadError from '~/components/alerts/LoadError.vue';
 import StationSelector from '~/components/StationSelector.vue';
-import { fetchJson, ApiError } from '~/utils/api';
-import { isStationId } from '~/utils/source';
+import { ApiError, fetchJson } from '~/utils/api';
+import { API, fetchNearby, isStationId, stationLabel } from '~/utils/meteostat';
+import { tabOf } from '~/seo/tabs';
 
-/**
- * Async Components
- */
-const Dashboard = defineAsyncComponent(() => import('~/components/dashboard/Dashboard.vue'));
-const InterpolationNotice = defineAsyncComponent(() => import('~/components/dashboard/InterpolationNotice.vue'));
+const About = defineAsyncComponent(() => import('~/components/location/About.vue'));
 
-export default defineComponent({
-  name: 'Place',
+interface Place {
+  id: string;
+  name: string;
+  country: string;
+  region: string | null;
+  location: { latitude: number; longitude: number; elevation: number | null };
+  timezone: string | null;
+  source: { url: string; modified?: string } | null;
+}
 
-  components: {
-    LoadError,
-    StationSelector,
-    Navbar,
-    Meta,
-    SourceNote,
-    Dashboard,
-    InterpolationNotice,
-    AdStickyTop,
-    NotFound
-  },
+const { locale } = useI18n();
+const route = useRoute();
+const router = useRouter();
+const { $loading, $loaded } = getCurrentInstance()!.appContext.config.globalProperties;
 
-  setup(): Record<string, any> {
-    const { t, locale } = useI18n();
+const place = ref<Place | null>(null);
+/** The API does not know this place */
+const notFound = ref(false);
+const error = ref(false);
+/** Number of stations to choose from */
+const NEARBY = 7;
+/** Nearby weather stations */
+const nearby = ref<Array<{ id: string; name: string; distance: number }>>([]);
+/** Selected weather station (?s=); null: interpolated data for the place */
+const station = computed(() => (isStationId(route.query.s) ? route.query.s : null));
 
-    // Place meta data (fetched on mount)
-    const meta = ref<Record<string, any> | null>(null);
-
-    // Set to true if the API does not know this place
-    const notFound = ref(false);
-    const loadError = ref(false);
-
-    // Meta tags
-    useHead({
-      meta: computed(() => {
-        if (notFound.value) {
-          return [{ name: 'robots', content: 'noindex' }];
-        }
-        if (!meta.value?.id) {
-          return [];
-        }
-        return [
-          {
-            name: 'description',
-            content: placeDescription(meta.value.name, meta.value.country, locale.value)
-          }
-        ];
-      }),
-      link: computed(() =>
-        meta.value?.id
-          ? [
-              {
-                rel: 'canonical',
-                href: localizedUrl(locale.value, `/place/${meta.value.id}`)
-              }
-            ]
-          : []
-      )
-    });
-
-    return { t, format, meta, notFound, loadError };
-  },
-
-  data(): Record<string, any> {
-    return {
-      nearbyStations: []
-    };
-  },
-
-  computed: {
-    /** Selected weather station (?s=); null: interpolated point data for the place */
-    station(): string | null {
-      const id = this.$route.query.s;
-      return isStationId(id) ? id : null;
-    }
-  },
-
-  async mounted(): Promise<void> {
-    await this.fetchMetaData();
-  },
-
-  methods: {
-    /**
-     * Fetch place meta data
-     */
-    async fetchMetaData(): Promise<void> {
-      this.loadError = false;
-      this.$loading('meta');
-      try {
-        const data = await fetchJson(`${this.$placesApi}/app/places/${this.$route.params.id}?lang=${this.$locale}`);
-        if (data?.data?.id) {
-          this.meta = data.data;
-        } else {
-          this.notFound = true;
-        }
-      } catch (error) {
-        // Unknown place: 404 page; offline, timeout or server error: retry
-        if (error instanceof ApiError && error.status === 404) {
-          this.notFound = true;
-        } else {
-          this.loadError = true;
-        }
-      } finally {
-        this.$loaded('meta');
-      }
-    },
-
-    updateNavbarItems(): void {
-      (this.$refs as any).subnav.updateItems();
-    },
-
-    /** Switch the data source (null: interpolated point data); kept in the URL (?s=) */
-    changeStation(station: string | null): void {
-      if (station === this.station) return;
-      // Sorted keys, like the dashboard's own query update (its push is then a duplicate, not a second entry)
-      const raw: Record<string, any> = { ...this.$route.query, s: station ?? undefined };
-      const query = Object.fromEntries(Object.keys(raw).sort().map((key) => [key, raw[key]]));
-      this.$router.push({ query });
-    }
-  }
+useHead({
+  meta: computed(() => (notFound.value ? [{ name: 'robots', content: 'noindex' }] : []))
 });
+
+async function load() {
+  error.value = false;
+  $loading('meta');
+  try {
+    const { data } = await fetchJson(`${API}/app/places/${route.params.id}?lang=${locale.value}`);
+    if (data?.id) {
+      place.value = data;
+      loadNearby(data);
+    } else notFound.value = true;
+  } catch (e) {
+    // Unknown place: 404 page; offline, timeout or server error: retry
+    if (e instanceof ApiError && e.status === 404) notFound.value = true;
+    else error.value = true;
+  } finally {
+    $loaded('meta');
+  }
+}
+
+/** Without them there are still the interpolated data */
+async function loadNearby({ location }: Place) {
+  try {
+    const stations = await fetchNearby(location.latitude, location.longitude);
+    nearby.value = stations.slice(0, NEARBY).map((other) => ({
+      id: other.id,
+      name: stationLabel(other, locale.value),
+      distance: other.distance ?? 0
+    }));
+  } catch {
+    nearby.value = [];
+  }
+}
+
+/** Switch the source of the data; kept in the URL (?s=) */
+function changeStation(id: string | null) {
+  if (id !== station.value) router.push({ query: { ...route.query, s: id ?? undefined } });
+}
+
+load();
 </script>

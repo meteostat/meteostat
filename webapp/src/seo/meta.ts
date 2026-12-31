@@ -5,6 +5,7 @@
  * which cannot import .vue files or vue-i18n.
  */
 import { SUPPORTED_LOCALES, DEFAULT_LOCALE } from '../i18n/locales';
+import type { LocationTab } from './tabs';
 
 export const SITE_URL = 'https://meteostat.net';
 export const SITE_NAME = 'Meteostat';
@@ -34,8 +35,8 @@ export const APP_DESCRIPTION: Localized = {
   ru: 'База данных о погоде и климате с подробными данными тысяч метеостанций и мест по всему миру.'
 };
 
-/** Title suffix for station and place dashboards */
-export const DASHBOARD_TITLE: Localized = {
+/** Title suffix for station and place pages (overview) */
+const DASHBOARD_TITLE: Localized = {
   en: 'Weather History & Climate',
   de: 'Wetterrückblick & Klimadaten',
   it: 'Storico meteo e clima',
@@ -91,6 +92,72 @@ const PLACE_DESCRIPTION: Localized = {
   ru: 'Исторические данные о погоде и климате для {name} ({country}) с информацией о температуре, осадках и многом другом.'
 };
 
+const HISTORY_TITLE: Localized = {
+  en: 'Historical Weather Data',
+  de: 'Historische Wetterdaten',
+  it: 'Dati meteo storici',
+  es: 'Datos meteorológicos históricos',
+  nl: 'Historische weergegevens',
+  fr: 'Données météo historiques',
+  pt: 'Dados meteorológicos históricos',
+  ru: 'Исторические данные о погоде'
+};
+
+const HISTORY_DESCRIPTION: Localized = {
+  en: 'Hourly, daily and monthly weather history for {name} ({country}): temperature, precipitation, wind, sunshine and more as charts and table.',
+  de: 'Stündliche, tägliche und monatliche Wetterdaten für {name} ({country}): Temperatur, Niederschlag, Wind, Sonnenschein und mehr als Diagramm und Tabelle.',
+  it: 'Storico meteo orario, giornaliero e mensile per {name} ({country}): temperatura, precipitazioni, vento, soleggiamento e altro in grafici e tabelle.',
+  es: 'Historial meteorológico horario, diario y mensual de {name} ({country}): temperatura, precipitación, viento, sol y más en gráficos y tablas.',
+  nl: 'Weerhistorie per uur, dag en maand voor {name} ({country}): temperatuur, neerslag, wind, zonneschijn en meer als grafiek en tabel.',
+  fr: 'Historique météo horaire, journalier et mensuel pour {name} ({country}) : température, précipitations, vent, ensoleillement et plus en graphiques et tableaux.',
+  pt: 'Histórico meteorológico horário, diário e mensal de {name} ({country}): temperatura, precipitação, vento, sol e mais em gráficos e tabelas.',
+  ru: 'Почасовой, суточный и месячный архив погоды для {name} ({country}): температура, осадки, ветер, солнечное сияние и другое в графиках и таблицах.'
+};
+
+const STATION_ABOUT_TITLE: Localized = {
+  en: 'Station Details & Data Inventory',
+  de: 'Stationsdetails & Datenbestand',
+  it: 'Dettagli della stazione e dati disponibili',
+  es: 'Detalles de la estación y datos disponibles',
+  nl: 'Stationsgegevens en beschikbare data',
+  fr: 'Détails de la station et données disponibles',
+  pt: 'Detalhes da estação e dados disponíveis',
+  ru: 'Сведения о станции и доступные данные'
+};
+
+const STATION_ABOUT_DESCRIPTION: Localized = {
+  en: 'About the weather station {name} ({country}): location, identifiers and which weather data is available since when and from which sources.',
+  de: 'Über die Wetterstation {name} ({country}): Standort, Kennungen und welche Wetterdaten seit wann und aus welchen Quellen vorliegen.',
+  it: 'Informazioni sulla stazione meteo {name} ({country}): posizione, identificativi e quali dati sono disponibili, da quando e da quali fonti.',
+  es: 'Sobre la estación meteorológica {name} ({country}): ubicación, identificadores y qué datos hay disponibles, desde cuándo y de qué fuentes.',
+  nl: 'Over het weerstation {name} ({country}): locatie, stationscodes en welke weergegevens sinds wanneer en uit welke bronnen beschikbaar zijn.',
+  fr: 'À propos de la station météo {name} ({country}) : emplacement, identifiants et données disponibles, avec leurs périodes et leurs sources.',
+  pt: 'Sobre a estação meteorológica {name} ({country}): localização, identificadores e que dados estão disponíveis, desde quando e de que fontes.',
+  ru: 'О метеостанции {name} ({country}): расположение, идентификаторы и доступные данные с указанием периодов и источников.'
+};
+
+const PLACE_ABOUT_TITLE: Localized = {
+  en: 'Location & Nearby Stations',
+  de: 'Lage & Wetterstationen in der Nähe',
+  it: 'Posizione e stazioni vicine',
+  es: 'Ubicación y estaciones cercanas',
+  nl: 'Locatie en stations in de buurt',
+  fr: 'Emplacement et stations à proximité',
+  pt: 'Localização e estações próximas',
+  ru: 'Расположение и ближайшие станции'
+};
+
+const PLACE_ABOUT_DESCRIPTION: Localized = {
+  en: 'About {name} ({country}): location, elevation, timezone and the nearest weather stations.',
+  de: 'Über {name} ({country}): Lage, Höhe, Zeitzone und die nächstgelegenen Wetterstationen.',
+  it: 'Informazioni su {name} ({country}): posizione, altitudine, fuso orario e stazioni meteo più vicine.',
+  es: 'Sobre {name} ({country}): ubicación, altitud, zona horaria y estaciones meteorológicas más cercanas.',
+  nl: 'Over {name} ({country}): locatie, hoogte, tijdzone en de dichtstbijzijnde weerstations.',
+  fr: 'À propos de {name} ({country}) : emplacement, altitude, fuseau horaire et stations météo les plus proches.',
+  pt: 'Sobre {name} ({country}): localização, altitude, fuso horário e estações meteorológicas mais próximas.',
+  ru: '{name} ({country}): расположение, высота, часовой пояс и ближайшие метеостанции.'
+};
+
 function pick(table: Localized, locale: string): string {
   return table[locale] ?? table[DEFAULT_LOCALE];
 }
@@ -105,19 +172,36 @@ export function pageTitle(...parts: string[]): string {
 
 export const appTitle = (locale: string): string => pageTitle(pick(APP_TITLE, locale));
 export const appDescription = (locale: string): string => pick(APP_DESCRIPTION, locale);
-export const dashboardTitle = (name: string, locale: string): string => pageTitle(name, pick(DASHBOARD_TITLE, locale));
+
+const TAB_TITLES: Record<Exclude<LocationTab, 'about'>, Localized> = {
+  overview: DASHBOARD_TITLE,
+  history: HISTORY_TITLE
+};
+
+/** Title of a tab of a station or place page */
+export function locationTitle(tab: LocationTab, type: 'station' | 'place', name: string, locale: string): string {
+  const about = type === 'station' ? STATION_ABOUT_TITLE : PLACE_ABOUT_TITLE;
+  return pageTitle(name, pick(tab === 'about' ? about : TAB_TITLES[tab], locale));
+}
+
+/** Description of a tab of a station or place page */
+export function locationDescription(
+  tab: LocationTab,
+  type: 'station' | 'place',
+  name: string,
+  country: string,
+  locale: string
+): string {
+  const descriptions: Record<LocationTab, Localized> = {
+    overview: type === 'station' ? STATION_DESCRIPTION : PLACE_DESCRIPTION,
+    history: HISTORY_DESCRIPTION,
+    about: type === 'station' ? STATION_ABOUT_DESCRIPTION : PLACE_ABOUT_DESCRIPTION
+  };
+  return fill(pick(descriptions[tab], locale), { name, country });
+}
 
 export const mapsTitle = (locale: string): string => pageTitle(pick(MAPS_TITLE, locale));
 export const mapsDescription = (locale: string): string => pick(MAPS_DESCRIPTION, locale);
-
-/** Station names are localized objects ({ en: 'Frankfurt Airport', de: 'Frankfurt Flughafen' }) */
-export const stationName = (name: Localized, locale: string): string => pick(name, locale);
-
-export const stationDescription = (name: string, country: string, locale: string): string =>
-  fill(pick(STATION_DESCRIPTION, locale), { name, country });
-
-export const placeDescription = (name: string, country: string, locale: string): string =>
-  fill(pick(PLACE_DESCRIPTION, locale), { name, country });
 
 /** Absolute URL for a locale and a path without locale prefix ('' or '/station/10637') */
 export const localizedUrl = (locale: string, path: string): string => `${SITE_URL}/${locale}${path || '/'}`;

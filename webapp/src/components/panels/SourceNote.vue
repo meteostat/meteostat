@@ -1,5 +1,5 @@
 <template>
-  <div class="source-note small text-muted mt-3 px-1">
+  <div class="source-note small text-muted mt-3">
     <a :href="sourceUrl" target="_blank" rel="noopener">{{ source }}</a>
     <template v-if="date"> · {{ t('modified', { date }) }}</template>
     · <a :href="editUrl" target="_blank" rel="noopener">{{ t('edit') }}</a>

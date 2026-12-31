@@ -246,7 +246,7 @@ export default defineComponent({
       if (this.term.length > 2) {
         this.loadingResults = true;
         try {
-          const data = await fetchJson(`${this.$placesApi}/app/search?q=${encodeURIComponent(this.term)}&lang=${this.$locale}`, {
+          const data = await fetchJson(`${this.$api}/app/search?q=${encodeURIComponent(this.term)}&lang=${this.$locale}`, {
             timeout: 10_000
           });
           // Empty lists: hide the category headers

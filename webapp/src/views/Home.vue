@@ -244,7 +244,7 @@ export default defineComponent({
           async (position) => {
             const { latitude, longitude } = position.coords;
             try {
-              const url = `${this.$placesApi}/app/places/nearest?lat=${latitude.toFixed(4)}&lon=${longitude.toFixed(4)}`;
+              const url = `${this.$api}/app/places/nearest?lat=${latitude.toFixed(4)}&lon=${longitude.toFixed(4)}`;
               const place = (await fetchJson(url)).data;
               this.$router.push(this.$lp(`/place/${place.id}`));
             } catch {

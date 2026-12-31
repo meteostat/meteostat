@@ -10,8 +10,8 @@
     "inventory": "Data Availability",
     "hourly": "Hourly",
     "daily": "Daily",
-    "nearbyStations": "Nearby Stations",
-    "weatherMap": "Weather map"
+    "monthly": "Monthly",
+    "nearbyStations": "Nearby Stations"
   },
   "de": {
     "country": "Land",
@@ -24,8 +24,8 @@
     "inventory": "Datenverfügbarkeit",
     "hourly": "Stündlich",
     "daily": "Täglich",
-    "nearbyStations": "Wetterstationen in der Nähe",
-    "weatherMap": "Wetterkarte"
+    "monthly": "Monatlich",
+    "nearbyStations": "Wetterstationen in der Nähe"
   },
   "it": {
     "country": "Paese",
@@ -38,8 +38,8 @@
     "inventory": "Disponibilità dei dati",
     "hourly": "Oraria",
     "daily": "Giornaliera",
-    "nearbyStations": "Stazioni vicine",
-    "weatherMap": "Mappa meteo"
+    "monthly": "Mensili",
+    "nearbyStations": "Stazioni vicine"
   },
   "es": {
     "country": "País",
@@ -52,8 +52,8 @@
     "inventory": "Disponibilidad de datos",
     "hourly": "Por hora",
     "daily": "Diaria",
-    "nearbyStations": "Estaciones cercanas",
-    "weatherMap": "Mapa del tiempo"
+    "monthly": "Mensuales",
+    "nearbyStations": "Estaciones cercanas"
   },
   "nl": {
     "country": "Land",
@@ -66,8 +66,8 @@
     "inventory": "Beschikbaarheid",
     "hourly": "Per uur",
     "daily": "Per dag",
-    "nearbyStations": "Stations in de buurt",
-    "weatherMap": "Weerkaart"
+    "monthly": "Maandelijks",
+    "nearbyStations": "Stations in de buurt"
   },
   "fr": {
     "country": "Pays",
@@ -80,8 +80,8 @@
     "inventory": "Disponibilité des données",
     "hourly": "Horaire",
     "daily": "Quotidienne",
-    "nearbyStations": "Stations à proximité",
-    "weatherMap": "Carte météo"
+    "monthly": "Mensuelles",
+    "nearbyStations": "Stations à proximité"
   },
   "pt": {
     "country": "País",
@@ -94,8 +94,8 @@
     "inventory": "Disponibilidade de dados",
     "hourly": "Horária",
     "daily": "Diária",
-    "nearbyStations": "Estações próximas",
-    "weatherMap": "Mapa do tempo"
+    "monthly": "Mensais",
+    "nearbyStations": "Estações próximas"
   },
   "ru": {
     "country": "Страна",
@@ -108,7 +108,7 @@
     "inventory": "Доступность данных",
     "hourly": "Почасовые",
     "daily": "Суточные",
-    "nearbyStations": "Ближайшие станции",
-    "weatherMap": "Карта погоды"
+    "monthly": "Месячные",
+    "nearbyStations": "Ближайшие станции"
   }
 }

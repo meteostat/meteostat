@@ -89,6 +89,9 @@ import { useI18n } from 'vue-i18n';
 import { useHead } from '@unhead/vue';
 import Ad from '~/components/Ad.vue';
 
+/** Contact form backend: the only endpoint which the Meteostat API doesn't have (it serves data only) */
+const CONTACT_URL = 'https://d.meteostat.net/app/contact';
+
 export default defineComponent({
   name: 'Support',
 
@@ -135,7 +138,7 @@ export default defineComponent({
   methods: {
     sendMessage(event: Event) {
       (event.target as HTMLButtonElement).disabled = true;
-      fetch(`${this.$api}/app/contact`, {
+      fetch(CONTACT_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
