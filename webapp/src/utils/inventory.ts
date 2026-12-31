@@ -2,6 +2,8 @@
  * Periods of a weather station's data, from the inventory of the Meteostat API. Shared by the app and
  * the edge worker (keep this module framework-free).
  */
+import rawProviders from '../data/providers.json';
+
 export interface InventoryRow {
   provider: string;
   parameter: string;
@@ -18,28 +20,26 @@ export interface DataRange {
 
 export type Granularity = 'hourly' | 'daily' | 'monthly';
 
-/** Forecasts and reanalyses: available for places where nothing is measured (anymore) */
-const MODELS = new Set(['dwd_mosmix', 'metno_forecast', 'era5', 'reanalysis']);
-/** Meteostat's merged data sets, which also contain model data */
-const MERGED = new Set(['hourly', 'daily', 'monthly', 'daily_derived', 'monthly_derived']);
-const DAILY_PROVIDERS = new Set(['ghcnd']);
-const MONTHLY_PROVIDERS = new Set(['climat']);
+/** Providers as defined by Meteostat Python (src/data/README.md) */
+const PROVIDERS = new Map(
+  (rawProviders as Array<{ id: string; name: string; granularity: Granularity; grade: number | null }>).map(
+    (provider) => [provider.id, provider]
+  )
+);
+/** Quality of measurements; forecasts and analyses are below */
+const OBSERVATION = 3;
 
+export const providerName = (id: string): string => PROVIDERS.get(id)?.name ?? id;
+export const granularityOf = (id: string): Granularity => PROVIDERS.get(id)?.granularity ?? 'hourly';
 /** Forecasts and reanalyses instead of measurements */
-export const isModel = (provider: string): boolean => MODELS.has(provider);
+export const isModel = (id: string): boolean => (PROVIDERS.get(id)?.grade ?? OBSERVATION) < OBSERVATION;
+/** Meteostat's own data sets, combined from several providers: they contain model data as well */
+export const isMerged = (id: string): boolean => PROVIDERS.get(id)?.grade === null;
+
 /** Providers of some values, which are separated by spaces each: measurements first, then models */
 export function providersOf(sources: Array<string | null | undefined>): string[] {
   const providers = [...new Set(sources.flatMap((source) => source?.split(' ').filter(Boolean) ?? []))];
   return providers.sort((a, b) => Number(isModel(a)) - Number(isModel(b)));
-}
-
-/** Meteostat's own data sets, combined from the sources */
-export const isMerged = (provider: string): boolean => MERGED.has(provider);
-
-export function granularityOf(provider: string): Granularity {
-  if (provider.endsWith('_daily') || DAILY_PROVIDERS.has(provider)) return 'daily';
-  if (provider.endsWith('_monthly') || MONTHLY_PROVIDERS.has(provider)) return 'monthly';
-  return 'hourly';
 }
 
 function unionOf(rows: InventoryRow[]): DataRange | null {
@@ -52,7 +52,7 @@ function unionOf(rows: InventoryRow[]): DataRange | null {
 
 /** Period with measurements of any provider, null if there are only model data */
 export const observedRange = (rows: InventoryRow[]): DataRange | null =>
-  unionOf(rows.filter(({ provider }) => !MODELS.has(provider) && !MERGED.has(provider)));
+  unionOf(rows.filter(({ provider }) => !isModel(provider) && !isMerged(provider)));
 
 /**
  * Period with hourly, daily or monthly measurements. Meteostat computes daily from hourly values

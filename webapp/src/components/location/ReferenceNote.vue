@@ -20,7 +20,7 @@ import { useI18n } from 'vue-i18n';
 import { useLocation } from './context';
 import { useFormat } from './format';
 
-/** Places: which station the comparisons over time are based on (src/utils/reference.ts) */
+/** Places: which station the comparisons over time are based on */
 const { t } = useI18n();
 const format = useFormat();
 const { reference, comparison } = useLocation();

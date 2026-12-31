@@ -1,5 +1,4 @@
 /** Chart.js options and colours shared by the charts of station and place pages */
-import { getDaysInMonth } from 'date-fns';
 import { ColorScale, tempScale } from '~/utils/colorScale';
 import { toCelsius } from '~/utils/units';
 
@@ -155,17 +154,3 @@ export const INTERACTION = { mode: 'index', intersect: false } as const;
 export const alignAxis = (axis: { width: number }) => {
   axis.width = 62;
 };
-
-/**
- * Climate normal of a day (YYYY-MM-DD), interpolated between the middles of the months, so that
- * it doesn't jump at the end of a month
- */
-export function dailyNormal(normals: Array<number | null>, date: string): number | null {
-  const [year, month, day] = date.split('-').map(Number);
-  const days = getDaysInMonth(new Date(year, month - 1, 1));
-  const position = (day - 0.5) / days - 0.5;
-  const own = normals[month - 1];
-  const other = normals[(month - 1 + (position < 0 ? 11 : 1)) % 12];
-  if (own === null || other === null || own === undefined || other === undefined) return null;
-  return own + (other - own) * Math.abs(position);
-}
