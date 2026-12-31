@@ -91,6 +91,12 @@ class TimeSeries:
             months = pd.date_range(start=start.normalize(), end=self.end, freq="MS")
             return len(months[months >= start]) * len(self.stations)
 
+        if self.granularity is Granularity.ANNUAL:
+            # Annual rows sit at midnight on January 1st (see above)
+            start = pd.Timestamp(self.start)
+            years = pd.date_range(start=start.normalize(), end=self.end, freq="YS")
+            return len(years[years >= start]) * len(self.stations)
+
         diff = self.end - self.start
 
         return (
@@ -123,6 +129,9 @@ class TimeSeries:
 
         if self.granularity is Granularity.MONTHLY:
             return "1MS"
+
+        if self.granularity is Granularity.ANNUAL:
+            return "1YS"
 
         # Normals (climatological normals) do not have a regular time
         # frequency in the same sense as timeseries data.

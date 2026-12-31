@@ -2,6 +2,7 @@
 The code is licensed under the MIT license.
 """
 
+from datetime import datetime, timedelta
 from typing import Optional
 
 import pandas as pd
@@ -20,8 +21,27 @@ from meteostat.utils.data import reshape_by_source
 ENDPOINT = config.monthly_endpoint
 
 
+# Time until the data of a month which just ended is complete
+SETTLING_TIME = timedelta(days=7)
+
+
+def cache_ttl(station: str) -> int:
+    """
+    Cache TTL of monthly data
+
+    The month in progress may already have values, based on its first days.
+    Files are therefore cached for a day only until the previous month is
+    complete, and not kept beyond that point.
+    """
+    now = datetime.now()
+    settled = datetime(now.year, now.month, 1) + SETTLING_TIME
+    if now < settled:
+        return TTL.DAY
+    return min(TTL.MONTH, int((now - settled).total_seconds()))
+
+
 @handle_exceptions
-@cache_service.cache(TTL.MONTH, "pickle", cache_none=True)
+@cache_service.cache(cache_ttl, "pickle", cache_none=True)
 @not_found_as_none
 def get_df(station: str) -> Optional[pd.DataFrame]:
     """

@@ -20,6 +20,7 @@ try:
 except PackageNotFoundError:  # pragma: no cover
     __version__ = "2.5.0"
 
+from meteostat.api.annual import annual
 from meteostat.api.daily import daily
 from meteostat.api.hourly import hourly
 from meteostat.api.interpolate import interpolate
@@ -40,6 +41,7 @@ from meteostat.typing import Station, License
 
 # Export public API
 __all__ = [
+    "annual",
     "config",
     "daily",
     "hourly",
