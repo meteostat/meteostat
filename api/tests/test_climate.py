@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from meteostat_api import create_app
 from meteostat_api.core import catalog
 from meteostat_api.core.catalog import Granularity, Units
-from meteostat_api.sources import Sources, TimeSeriesData, TrendsData
+from meteostat_api.sources import Sources, TimeSeriesData
 from tests.conftest import wait_until_ready
 from tests.fakes import FakeTimeSeriesSource, station_source
 
@@ -21,6 +21,14 @@ TREND = ms.Trend(1970, 2020, 0.5, 9.0, 11.5, True)
 
 class ComparingSource(FakeTimeSeriesSource):
     """Compares with a normal of 10 units"""
+
+    def __init__(self):
+        super().__init__()
+        self.calls = []
+
+    def station(self, station_id, request):
+        self.calls.append((station_id, request))
+        return super().station(station_id, request)
 
     def _fetch(self, station_id, request):
         result = super()._fetch(station_id, request)
@@ -31,6 +39,8 @@ class ComparingSource(FakeTimeSeriesSource):
             return TimeSeriesData(
                 result.df, result.completeness, normals_period=period, climate="Cfb"
             )
+        if request.trends:
+            return replace(result, trends={"temp": TREND})
         if not request.anomalies:
             return result
         df = result.df
@@ -44,28 +54,14 @@ class ComparingSource(FakeTimeSeriesSource):
         return super().point(point, replace(request, anomalies=False))
 
 
-class FakeClimateSource:
-    def __init__(self):
-        self.calls = []
-
-    def trends(self, station_id, request):
-        self.calls.append((station_id, request))
-        df = pd.DataFrame({"temp_source": ["dwd_monthly"], "prcp_source": ["ghcnd"]})
-        return TrendsData({"temp": TREND}, df)
+@pytest.fixture
+def series():
+    return ComparingSource()
 
 
 @pytest.fixture
-def climate():
-    return FakeClimateSource()
-
-
-@pytest.fixture
-def client(climate):
-    app = create_app(
-        sources=Sources(
-            stations=station_source(), timeseries=ComparingSource(), climate=climate
-        )
-    )
+def client(series):
+    app = create_app(sources=Sources(stations=station_source(), timeseries=series))
     with TestClient(app) as client:
         wait_until_ready(client)
         yield client
@@ -164,16 +160,13 @@ def test_dew_point_has_to_be_requested(client):
     assert client.get("/stations/10637/monthly?parameters=dwpt").status_code == 400
 
 
-def test_trends(client, climate):
-    body = client.get("/stations/10637/trends?start=1970&parameters=temp,prcp").json()
+def test_trends(client, series):
+    url = "/stations/10637/annual?start=1970&parameters=temp,prcp"
+    body = client.get(f"{url}&trends=true").json()
 
-    assert body["meta"]["units"] == {"temp": "°C"}
-    # Without the providers of parameters which have no trend
-    assert body["meta"]["attribution"] == "Meteostat, Deutscher Wetterdienst"
-    assert len(body["meta"]["licenses"]) == 1
-    assert body["data"] == [
-        {
-            "parameter": "temp",
+    # Without parameters which have too few years
+    assert body["meta"]["trends"] == {
+        "temp": {
             "start": 1970,
             "end": 2020,
             "slope": 0.5,
@@ -181,22 +174,39 @@ def test_trends(client, climate):
             "end_value": 11.5,
             "significant": True,
         }
-    ]
-    station, request = climate.calls[0]
+    }
+    station, request = series.calls[-1]
     assert station == "10637"
-    assert request.start.year == 1970
-    assert request.end is None
+    assert request.trends and request.start.year == 1970
+    without = client.get(url).json()
+    assert body["data"] == without["data"]
+    assert "trends" not in without["meta"]
 
 
 def test_trends_units(client):
-    url = "/stations/10637/trends?units=imperial"
-    trend = client.get(url).json()["data"][0]
+    url = "/stations/10637/annual?units=imperial&trends=true"
+    trend = client.get(url).json()["meta"]["trends"]["temp"]
     assert trend["slope"] == pytest.approx(0.9)
     assert trend["start_value"] == pytest.approx(48.2)
 
 
+@pytest.mark.parametrize(
+    "url, message",
+    [
+        ("/stations/10637/monthly?", "annual data"),
+        ("/stations/10637/daily?start=2024-01-01&end=2024-01-02&", "annual data"),
+        ("/point/annual?lat=50.11&lon=8.68&", "weather stations"),
+    ],
+)
+def test_trends_are_for_annual_data_of_stations(client, url, message):
+    response = client.get(f"{url}trends=true")
+    assert response.status_code == 400
+    assert message in response.text
+    assert client.get(f"{url}trends=false").status_code == 200
+
+
 def test_unknown_station(client):
-    assert client.get("/stations/00000/trends").status_code == 404
+    assert client.get("/stations/00000/annual?trends=true").status_code == 404
 
 
 @pytest.mark.parametrize(

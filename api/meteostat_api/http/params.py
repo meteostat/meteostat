@@ -71,6 +71,19 @@ AnomaliesQuery = Annotated[
     ),
 ]
 
+TrendsQuery = Annotated[
+    bool | None,
+    Query(
+        description="If `true`, `meta.trends` has the linear trend of each parameter "
+        "with at least 30 years of data in the requested period: the change per "
+        "decade, the values of the trend line in the first and last year, and "
+        "whether the trend is significant."
+    ),
+]
+
+# Annual data of stations only, but accepted (and rejected) by the others
+HiddenTrendsQuery = Annotated[bool | None, Query(include_in_schema=False)]
+
 # Hourly only, but accepted (and rejected) by the other granularities, so
 # that HTTP and MCP report the same error
 HiddenTimezoneQuery = Annotated[str | None, Query(include_in_schema=False)]

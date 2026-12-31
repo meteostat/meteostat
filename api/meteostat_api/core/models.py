@@ -353,6 +353,26 @@ class Period(Model):
     end: int = Field(examples=[2020])
 
 
+class Trend(Model):
+    """
+    The linear trend of a parameter's annual values
+    """
+
+    start: int = Field(description="First year with data", examples=[1970])
+    end: int = Field(description="Last year with data", examples=[2025])
+    slope: float = Field(description="Change per decade", examples=[0.45])
+    start_value: float = Field(
+        description="Value of the trend line in the first year", examples=[9.8]
+    )
+    end_value: float = Field(
+        description="Value of the trend line in the last year", examples=[12.3]
+    )
+    significant: bool = Field(
+        description="Whether the trend is distinguishable from random variations "
+        "(about 95 %, taking autocorrelation into account)"
+    )
+
+
 class TimeSeriesMeta(DataMeta):
     """
     Meta data of time series
@@ -368,6 +388,11 @@ class TimeSeriesMeta(DataMeta):
         default=None,
         description="Reference period of the climate normals (with "
         "anomalies=true), null if there are none",
+    )
+    trends: dict[str, Trend] | None = Field(
+        default=None,
+        description="Linear trends of annual data by parameter (with trends=true), "
+        "without parameters which have less than 30 years of data",
     )
 
 
@@ -483,33 +508,3 @@ class NormalsResult(Response):
 
     meta: PointNormalsMeta | NormalsMeta
     data: list[DataRow]
-
-
-class Trend(Model):
-    """
-    The linear trend of a parameter's annual values
-    """
-
-    parameter: str = Field(examples=["temp"])
-    start: int = Field(description="First year with data", examples=[1970])
-    end: int = Field(description="Last year with data", examples=[2025])
-    slope: float = Field(description="Change per decade", examples=[0.45])
-    start_value: float = Field(
-        description="Value of the trend line in the first year", examples=[9.8]
-    )
-    end_value: float = Field(
-        description="Value of the trend line in the last year", examples=[12.3]
-    )
-    significant: bool = Field(
-        description="Whether the trend is distinguishable from random variations "
-        "(about 95 %, taking autocorrelation into account)"
-    )
-
-
-class TrendsResponse(Response):
-    """
-    Linear trends of a weather station's annual data
-    """
-
-    meta: DataMeta
-    data: list[Trend]

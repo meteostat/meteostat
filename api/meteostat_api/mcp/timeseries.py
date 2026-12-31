@@ -24,6 +24,7 @@ from meteostat_api.mcp.params import (
     Model,
     OptionalStationId,
     Sources,
+    Trends,
     Units,
     parameters,
 )
@@ -59,10 +60,10 @@ def register(mcp: FastMCP, context: Context) -> None:
           {settings.daily_max_days} days.
         - monthly: start/end as YYYY-MM, optional.
         - annual: start/end as YYYY, optional. Complete years only, so use
-          monthly data for the current year. For long-term trends, use a
-          single station with a long record, not lat/lon: the stations which
-          a location is computed from change over the years, which looks like
-          warming or cooling.
+          monthly data for the current year. For long-term trends, use
+          trends=true and a single station with a long record, not lat/lon:
+          the stations which a location is computed from change over the
+          years, which looks like warming or cooling.
 
         Returns `meta` (units, attribution, licenses) and `data`: one row per
         hour/day/month/year with data (periods without any data are left out;
@@ -101,6 +102,7 @@ def register(mcp: FastMCP, context: Context) -> None:
         model: Model = True,
         sources: Sources = False,
         anomalies: Anomalies = False,
+        trends: Trends = False,
         context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
         # Years are often sent as numbers
@@ -122,6 +124,7 @@ def register(mcp: FastMCP, context: Context) -> None:
                     timezone,
                     sources,
                     anomalies,
+                    trends,
                 )
             )
         return result(
@@ -137,6 +140,7 @@ def register(mcp: FastMCP, context: Context) -> None:
                 timezone,
                 sources,
                 anomalies,
+                trends,
             )
         )
 

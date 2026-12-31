@@ -19,7 +19,6 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from meteostat_api.config import Settings
 from meteostat_api.core.context import Context
-from meteostat_api.http import climate as climate_routes
 from meteostat_api.http import meta as meta_routes
 from meteostat_api.http import openapi
 from meteostat_api.http import points as point_routes
@@ -138,7 +137,6 @@ def create_app(
     app.include_router(station_routes.router)
     app.include_router(timeseries_routes.router)
     app.include_router(point_routes.router)
-    app.include_router(climate_routes.router)
 
     @app.get(
         "/health",

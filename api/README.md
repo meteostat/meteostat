@@ -109,6 +109,25 @@ Example row with `anomalies=true`:
 - For hourly and daily data, the normals are interpolated between the middles of the months. For precipitation and sunshine duration, they are the share of an hour or day.
 - Normals don't include the diurnal cycle: hourly temperatures are usually above normal in the afternoon and below at night. For single days or hours, the anomalies of precipitation say little.
 
+#### Trends
+
+`GET /stations/{id}/annual` also takes `trends=true`. `meta.trends` then has the linear trend of each parameter with at least 30 years of data in the requested period:
+
+```json
+{
+  "meta": {
+    "trends": {
+      "temp": { "start": 1970, "end": 2025, "slope": 0.46, "start_value": 9.4, "end_value": 11.9, "significant": true }
+    }
+  },
+  "data": [{ "time": "1970", "temp": 9.3 }]
+}
+```
+
+- `slope` is the change per decade, `start_value` and `end_value` are the values of the trend line in the first and last year.
+- `significant` tells whether the trend is distinguishable from random variations (about 95 %), see [`ms.trend()`](https://meteostat.net/docs/python/api/meteostat.trend).
+- Points have no trends, as the stations which contribute to interpolated data change over time. Use a single station with a long record instead.
+
 ### Caching
 
 Responses include `Cache-Control` headers based on the granularity and on how recent the requested data is:
@@ -121,7 +140,7 @@ Responses include `Cache-Control` headers based on the granularity and on how re
 | Daily data (until the last 3 days / last 5 weeks / older)  | 1 hour / 6 hours / 1 day    |
 | Monthly data (open-ended or recent / older) | 6 hours / 1 day                  |
 | Annual data                                | 1 day                             |
-| Climate normals, trends                    | 7 days                           |
+| Climate normals                            | 7 days                           |
 | Errors and `/health`                       | `no-store`                        |
 
 ### HEAD requests
@@ -234,30 +253,6 @@ Plus `parameters`, `units` and `model`. One row per month.
 - **Custom periods:** `start` and `end` together, at least `MS_API_NORMALS_MIN_YEARS` long. Shorter periods return no data.
 - **`meta`:** includes the `period` actually used and its `completeness` (share of available monthly values in percent), and `climate`, the Köppen–Geiger climate class (`null` without temperature and precipitation for all months, both have to be requested).
 
-#### Trends
-
-```
-GET /stations/{id}/trends
-```
-
-The linear trends of a station's annual data. Takes `start` and `end` (`YYYY`), `parameters`, `units` and `model`. One object per parameter with at least 30 years of data:
-
-```json
-{
-  "meta": {
-    "units": { "temp": "°C" },
-    "attribution": "Meteostat, Deutscher Wetterdienst",
-    "licenses": [{ "name": "CC BY 4.0", "url": "https://creativecommons.org/licenses/by/4.0/", "commercial": true }]
-  },
-  "data": [
-    { "parameter": "temp", "start": 1970, "end": 2025, "slope": 0.46, "start_value": 9.4, "end_value": 11.9, "significant": true }
-  ]
-}
-```
-
-- `slope` is the change per decade, `start_value` and `end_value` are the values of the trend line in the first and last year.
-- `significant` tells whether the trend is distinguishable from random variations (about 95 %), see [`ms.trend()`](https://meteostat.net/docs/python/api/meteostat.trend).
-
 ### Meta Information
 
 ```
@@ -332,9 +327,8 @@ Neither the HTTP routes nor the MCP tools call the Meteostat Python library dire
 | ------------------- | -------------------------------------------------- |
 | `StationSource`     | Station list and search, lookup, nearby, inventory |
 | `TimeSeriesSource`  | Hourly, daily, monthly, annual data and climate normals |
-| `ClimateSource`     | Trends                                             |
 
-A `TimeSeriesSource` gets `start` and `end` as `None` for climate normals without a period and returns the period it chose as `normals_period`. With `anomalies`, it adds the column `<parameter>_anomaly` to the DataFrame and returns the monthly `normals`.
+A `TimeSeriesSource` gets `start` and `end` as `None` for climate normals without a period and returns the period it chose as `normals_period`. With `anomalies`, it adds the column `<parameter>_anomaly` to the DataFrame and returns the monthly `normals`. With `trends`, it returns the `trends` of annual data.
 
 The default implementations use the library. The `StationSource` keeps the library's stations and inventory DataFrames in memory and reloads them in the background when the library's TTLs (`MS_STATIONS_PARQUET_TTL`, `MS_INVENTORY_PARQUET_TTL`) expire. Extensions can replace any of them when creating the app:
 

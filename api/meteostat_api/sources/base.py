@@ -128,7 +128,8 @@ class TimeSeriesRequest:
     With ``anomalies``, time series are compared with the latest climate
     normals: the DataFrame has the additional column ``<parameter>_anomaly``
     (difference from the normal) for parameters which have normals, and the
-    result includes the ``normals``.
+    result includes the ``normals``. With ``trends``, the result includes the
+    ``trends`` of the period.
     """
 
     granularity: str  # hourly, daily, monthly, annual or normals
@@ -137,6 +138,7 @@ class TimeSeriesRequest:
     end: datetime | date | int | None = None
     model: bool = True  # Include model data
     anomalies: bool = False  # Compare with climate normals
+    trends: bool = False  # Add linear trends (annual data of stations only)
 
 
 @dataclass(frozen=True)
@@ -183,7 +185,8 @@ class TimeSeriesData:
     ``normals_period`` is the reference period (years) of climate normals and
     of comparisons with them, None if there are none. ``normals`` are the
     monthly climate normals (1-12, with source columns) which a time series is
-    compared with. ``climate`` is the Köppen-Geiger climate class of climate
+    compared with. ``trends`` are the linear trends of annual data in metric
+    units, by parameter (only those with enough data). ``climate`` is the Köppen-Geiger climate class of climate
     normals.
     """
 
@@ -192,6 +195,7 @@ class TimeSeriesData:
     stations: list[str] | None = None
     normals_period: tuple[int, int] | None = None
     normals: pd.DataFrame | None = None
+    trends: dict[str, Trend] | None = None
     climate: str | None = None
 
 
@@ -210,32 +214,6 @@ class TimeSeriesSource(Protocol):
     def point(self, point: PointRequest, request: TimeSeriesRequest) -> TimeSeriesData:
         """
         Get a time series for a location, interpolated from nearby stations
-        """
-        ...
-
-
-@dataclass
-class TrendsData:
-    """
-    Linear trends of a station's annual data
-    """
-
-    # In metric units, by parameter (only those with enough data)
-    trends: dict[str, Trend]
-    # The annual data with its ``<parameter>_source`` columns, which tell the
-    # providers to attribute
-    df: pd.DataFrame | None = None
-
-
-@runtime_checkable
-class ClimateSource(Protocol):
-    """
-    Climate analysis: trends
-    """
-
-    def trends(self, station_id: str, request: TimeSeriesRequest) -> TrendsData:
-        """
-        Get the linear trends of a station's annual data
         """
         ...
 
