@@ -31,6 +31,10 @@ COLUMN_NAMES = {
     "snow_depth": Parameter.SNWD,
     "visibility": Parameter.VSBY,
 }
+# Quality codes of values which NOAA considers suspect or erroneous (digits) or
+# which failed one of its quality checks (letters), see table 3 in
+# https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/doc/ghcnh_DOCUMENTATION.pdf
+FAILED_QUALITY_CODES = set("2367abcdefhiklmnoprstuvwxzGKNOQXYZ")
 
 
 def get_ttl(_station: str, year: int) -> int:
@@ -51,13 +55,22 @@ def get_df(station: str, year: int) -> Optional[pd.DataFrame]:
 
     filename = f"GHCNh_{station}_{year}.psv"
     url = f"{ENDPOINT}{year}/psv/{filename}"
+    quality_columns = {
+        f"{column}_Quality_Code": column for column in COLUMN_NAMES if column != "DATE"
+    }
 
     try:
         df = pd.read_csv(  # type: ignore
             url,
             sep="|",
-            usecols=list(COLUMN_NAMES.keys()),
+            usecols=[*COLUMN_NAMES, *quality_columns],
+            dtype=dict.fromkeys(quality_columns, str),
         )
+
+        # Drop values which failed NOAA's quality checks
+        for quality_column, column in quality_columns.items():
+            failed = df.pop(quality_column).isin(FAILED_QUALITY_CODES)
+            df[column] = df[column].mask(failed)
 
         # Rename columns
         df = df.rename(columns=COLUMN_NAMES)

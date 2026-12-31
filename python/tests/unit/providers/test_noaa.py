@@ -119,6 +119,18 @@ class TestGhcnh:
     def test_visibility_from_km(self, df):
         assert df.loc[datetime(2024, 1, 9, 17), P.VSBY] == 8047  # 8.047 km (5 mi)
 
+    def test_values_failing_quality_checks_are_dropped(self, monkeypatch):
+        """Scappoose (USW00004201), September 2006: -11.1 °C with quality code 6"""
+        monkeypatch.setattr(ghcnh, "ENDPOINT", f"{NOAA / 'ghcnh'}/")
+        df = ghcnh.get_df("USW00004201", 2006)
+        assert df is not None
+        assert df.loc[datetime(2006, 9, 1, 13), P.TEMP] == 8.9  # code 5 (passed)
+        assert pd.isna(df.loc[datetime(2006, 9, 1, 14), P.TEMP])  # -11.1, code 6
+        assert df.loc[datetime(2006, 9, 1, 14), P.WSPD] == 0  # code 5
+        assert df.loc[datetime(2006, 9, 1, 15), P.DWPT] == 6.7  # code 5
+        assert pd.isna(df.loc[datetime(2006, 9, 1, 15), P.RHUM])  # 69 %, code f
+        assert pd.isna(df.loc[datetime(2006, 9, 2, 10), P.TEMP])  # -17.8, code 6
+
 
 class TestIsdLite:
     """ISD-Lite: tenths of °C, hPa, m/s and mm; okta codes; trace precipitation -1"""
