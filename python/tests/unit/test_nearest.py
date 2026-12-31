@@ -136,3 +136,81 @@ def test_incomplete_normals_if_there_are_no_others(months, expected):
 
 def test_batches_without_a_time_series():
     assert ms.nearest(lambda ids: None, ["1", "2"]) is None
+
+
+def fetch_normals(data, multi_station=True):
+    """
+    Fetch function for climate normals: the number of months with a value per
+    station and parameter
+    """
+
+    def fetch(ids):
+        ids = ids if multi_station else ids[:1]
+        df = pd.concat(
+            {
+                station: pd.DataFrame(
+                    {
+                        parameter: pd.array(
+                            [10.0] * months + [None] * (12 - months), dtype="Float64"
+                        )
+                        for parameter, months in data[station].items()
+                    },
+                    index=pd.MultiIndex.from_product(
+                        [range(1, 13), ["dwd_monthly"]], names=["time", "source"]
+                    ),
+                )
+                for station in ids
+            },
+            names=["station"],
+        )
+        stations = pd.DataFrame(
+            {"latitude": 50.0, "longitude": 8.0, "elevation": 100},
+            index=pd.Index(ids, name="id"),
+        )
+        return ms.TimeSeries(
+            ms.Granularity.NORMALS, stations, df, multi_station=multi_station
+        )
+
+    return fetch
+
+
+def test_incomplete_normals_respect_the_limit():
+    ids = [str(i) for i in range(1, 9)]
+    data = {station: {"temp": 0 if station == "2" else 6} for station in ids}
+    ts = ms.nearest(fetch_normals(data), ids, limit=3)
+    assert ts is not None
+    assert list(ts.stations.index) == ["1", "3", "4"]
+    df = ts.fetch()
+    assert df is not None
+    assert list(df.index.get_level_values("station").unique()) == ["1", "3", "4"]
+
+
+@pytest.mark.parametrize("parameters", [["txmx"], ["txmn"], ["txmn", "txmx"]])
+def test_normals_of_absolute_extremes_only(parameters):
+    data = {"1": dict.fromkeys(parameters, 6), "2": dict.fromkeys(parameters, 12)}
+    ts = ms.nearest(fetch_normals(data), ["1", "2"])
+    assert ts is not None
+    assert list(ts.stations.index) == ["2"]
+
+
+def test_incomplete_parameters_are_left_out():
+    data = {
+        "1": {"temp": 6, "prcp": 12, "tsun": 6},
+        "2": {"temp": 12, "prcp": 12, "tsun": 3},
+    }
+    ts = ms.nearest(fetch_normals(data), ["1", "2"])
+    assert ts is not None
+    df = ts.fetch()
+    assert df is not None
+    count = df.notna().groupby(level="station").sum()
+    assert count["temp"].to_dict() == {"1": 0, "2": 12}
+    assert count["prcp"].to_dict() == {"1": 12, "2": 12}
+    # No station has all months
+    assert count["tsun"].to_dict() == {"1": 6, "2": 3}
+
+
+def test_complete_normals_of_a_single_station():
+    fetch = fetch_normals({"1": {"temp": 6}, "2": {"temp": 12}}, multi_station=False)
+    ts = ms.nearest(fetch, ["1", "2"], limit=1)
+    assert ts is not None
+    assert list(ts.stations.index) == ["2"]

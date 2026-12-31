@@ -13,6 +13,9 @@ from meteostat.api.merge import merge
 from meteostat.api.timeseries import TimeSeries
 from meteostat.enumerations import Granularity, Parameter
 
+# Number of climate normals of a parameter which covers the whole year
+MONTHS = 12
+
 
 def nearest(
     fetch: Callable[[List[str]], Optional[TimeSeries]],
@@ -26,7 +29,8 @@ def nearest(
     goes through the stations in the given order until ``limit`` of them have
     at least one value. It only loads as many stations as are still missing.
     Climate normals only count if a parameter has them for all months, unless
-    there are no such stations.
+    there are no such stations. A station's normals of a parameter are left
+    out if they are incomplete, but those of another station are not.
     The result can be interpolated using ``ms.interpolate()``.
 
     Parameters
@@ -60,55 +64,75 @@ def nearest(
     # Stations with climate normals for some months only
     partial: List[TimeSeries] = []
     found = 0
+    found_partial = 0
     offset = 0
 
     while found < limit and offset < len(ids):
         batch = ids[offset : offset + limit - found]
         offset += len(batch)
         data = fetch(batch)
-        ts = _with_data(data)
+        ts = _with_data(data, limit - found)
         if ts is not None:
             series.append(ts)
             found += len(ts.stations)
-        elif not series and data is not None:
-            rest = _with_data(data, complete=False)
-            if rest is not None and sum(len(p.stations) for p in partial) < limit:
+        elif not series and found_partial < limit:
+            rest = _with_data(data, limit - found_partial, complete=False)
+            if rest is not None:
                 partial.append(rest)
+                found_partial += len(rest.stations)
 
     series = series or partial
-    return merge(series) if series else None
+    return _drop_incomplete(merge(series)) if series else None
 
 
-def _with_data(ts: Optional[TimeSeries], complete: bool = True) -> Optional[TimeSeries]:
+def _count(ts: Optional[TimeSeries]) -> Optional[pd.DataFrame]:
     """
-    Reduce a time series to the stations which have at least one valid value,
-    and to those with complete climate normals if ``complete``
+    Number of valid values per station (rows) and parameter (columns)
     """
-    if ts is None:
-        return None
-
     # Invalid values are removed by fetch(), so they don't count as data
-    df = ts.fetch()
-    if ts._df is None or df is None or df.empty:
+    df = ts.fetch() if ts is not None else None
+    if ts is None or df is None or df.empty:
         return None
-
-    if ts.granularity is Granularity.NORMALS:
-        df = _normals(df, complete)
-        if df.columns.empty:
-            return None
 
     if "station" not in df.index.names:
-        return ts if bool(df.notna().any(axis=None)) else None
+        # Time series of a single station
+        return df.notna().sum().to_frame(ts.stations.index[0]).T
 
-    rows = df.notna().any(axis=1)
-    with_data = rows[rows].index.get_level_values("station").unique()
-    if with_data.empty:
+    return df.notna().groupby(level="station").sum()
+
+
+def _with_data(
+    ts: Optional[TimeSeries], limit: int, complete: bool = True
+) -> Optional[TimeSeries]:
+    """
+    Reduce a time series to the first ``limit`` stations which have at least
+    one valid value, or complete climate normals if ``complete``
+    """
+    count = _count(ts)
+    if ts is None or ts._df is None or count is None:
         return None
+
+    required = 1
+    if ts.granularity is Granularity.NORMALS:
+        # Absolute extremes have values even if there are too few years, so
+        # they only count if nothing else is requested
+        others = count.drop(columns=[Parameter.TXMN, Parameter.TXMX], errors="ignore")
+        if not others.columns.empty:
+            count = others
+        if complete:
+            required = MONTHS
+
+    has_data = (count >= required).any(axis=1)
+    stations = ts.stations[ts.stations.index.isin(count.index[has_data])].head(limit)
+    if stations.empty:
+        return None
+    if len(stations) == len(ts.stations):
+        return ts
 
     return TimeSeries(
         granularity=ts.granularity,
-        stations=ts.stations[ts.stations.index.isin(with_data)],
-        df=ts._df[ts._df.index.get_level_values("station").isin(with_data)],
+        stations=stations,
+        df=ts._df[ts._df.index.get_level_values("station").isin(stations.index)],
         start=ts.start,
         end=ts.end,
         timezone=ts.timezone,
@@ -116,18 +140,23 @@ def _with_data(ts: Optional[TimeSeries], complete: bool = True) -> Optional[Time
     )
 
 
-def _normals(df: pd.DataFrame, complete: bool) -> pd.DataFrame:
+def _drop_incomplete(ts: TimeSeries) -> TimeSeries:
     """
-    Only the climate normals, and if ``complete``, those which cover all months
-    of a station
+    Remove a station's climate normals of a parameter if they don't cover all
+    months, but those of another station do
 
-    Stations with normals for some months only would distort interpolated
-    normals: the months would come from different stations.
+    They would distort interpolated normals: the months would come from
+    different stations.
     """
-    # Absolute extremes have values even if there are too few years
-    df = df.drop(columns=[Parameter.TXMN, Parameter.TXMX], errors="ignore")
-    if not complete:
-        return df
-    if "station" not in df.index.names:
-        return df.where(df.notna().sum() == 12)
-    return df.where(df.notna().groupby(level="station").transform("sum") == 12)
+    if ts.granularity is not Granularity.NORMALS or len(ts.stations) < 2:
+        return ts
+
+    count = _count(ts)
+    if ts._df is None or count is None:
+        return ts
+
+    complete = count >= MONTHS
+    keep = complete | ~complete.any()
+    rows = keep.loc[ts._df.index.get_level_values("station"), ts._df.columns]
+    ts._df = ts._df.where(rows.to_numpy())
+    return ts
