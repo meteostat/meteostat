@@ -8,7 +8,7 @@ Meteostat Python library's definitions.
 from collections.abc import Callable
 from typing import Any
 
-from meteostat import Granularity
+from meteostat import Granularity, Parameter
 from meteostat import UnitSystem as Units
 from meteostat.api.daily import DEFAULT_PARAMETERS as DAILY_DEFAULTS
 from meteostat.api.hourly import DEFAULT_PARAMETERS as HOURLY_DEFAULTS
@@ -31,6 +31,10 @@ PARAMETERS: dict[Granularity, list[str]] = {
     Granularity.NORMALS: [str(p) for p in MONTHLY_DEFAULTS],
 }
 
+# Parameters which are only returned if they're requested: calculated from
+# other parameters
+CALCULATED: dict[Granularity, list[str]] = {Granularity.HOURLY: [str(Parameter.DWPT)]}
+
 # The current reference period of climate normals
 DEFAULT_NORMALS_PERIOD: tuple[int, int] = PERIODS[0]
 
@@ -44,6 +48,13 @@ UNIT_LABELS: dict[str, dict[Units, str]] = {
     "m": {Units.IMPERIAL: "ft"},
     "km/h": {Units.IMPERIAL: "mph", Units.SI: "m/s"},
 }
+
+
+def allowed_parameters(granularity: Granularity) -> list[str]:
+    """
+    The parameters which can be requested for a granularity
+    """
+    return PARAMETERS[granularity] + CALCULATED.get(granularity, [])
 
 
 def parameter_spec(parameter: str, granularity: Granularity) -> ParameterSpec | None:
@@ -123,6 +134,18 @@ def converter(
         return None
     mapping = CONVERSION_MAPPINGS.get(spec.unit, {})
     return mapping.get(units)
+
+
+def scale(parameter: str, granularity: Granularity, units: Units) -> float:
+    """
+    The factor which converts a difference between two metric values of a
+    parameter, e.g. 1.8 from °C to °F
+    """
+    convert = converter(parameter, granularity, units)
+    if convert is None:
+        return 1.0
+    # Conversions are rounded
+    return (convert(100000) - convert(0)) / 100000
 
 
 def is_integer(parameter: str, granularity: Granularity) -> bool:

@@ -30,6 +30,7 @@ from meteostat_api.http.params import (
     MonthlyEnd,
     MonthlyStart,
     NormalsEnd,
+    NormalsQuery,
     NormalsStart,
     ParametersQuery,
     SourcesQuery,
@@ -57,6 +58,7 @@ def point_hourly(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    normals: NormalsQuery = None,
 ) -> Response:
     """
     Get hourly data for a point
@@ -83,6 +85,7 @@ def point_hourly(
             model,
             timezone,
             sources,
+            normals,
         ),
     )
 
@@ -102,6 +105,7 @@ def point_daily(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    normals: NormalsQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -127,6 +131,7 @@ def point_daily(
             model,
             timezone,
             sources,
+            normals,
         ),
     )
 
@@ -146,6 +151,7 @@ def point_monthly(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    normals: NormalsQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -171,6 +177,7 @@ def point_monthly(
             model,
             timezone,
             sources,
+            normals,
         ),
     )
 
@@ -190,6 +197,7 @@ def point_annual(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    normals: NormalsQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -220,6 +228,7 @@ def point_annual(
             model,
             timezone,
             sources,
+            normals,
         ),
     )
 
@@ -243,7 +252,7 @@ def point_normals(
     Get climate normals for a point
 
     One row per month (`time` 1-12), with `meta.period` and
-    `meta.completeness` like the station endpoint.
+    `meta.completeness` and `meta.climate` like the station endpoint.
 
     Interpolated from the nearest `MS_API_POINT_STATIONS` (default 10)
     weather stations within `MS_API_POINT_RADIUS` (default 100 km) that have

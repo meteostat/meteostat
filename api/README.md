@@ -83,10 +83,11 @@ Data endpoints include the following in `meta`:
 
 | Parameter    | Description                                                                                               |
 | ------------ | --------------------------------------------------------------------------------------------------------- |
-| `parameters` | Comma-separated list of meteorological parameters, e.g. `temp,prcp`. Allowed values and default: the granularity's parameters (see `GET /parameters`). `time` is always included. |
+| `parameters` | Comma-separated list of meteorological parameters, e.g. `temp,prcp`. Allowed values and default: the granularity's parameters (see `GET /parameters`). The hourly dew point (`dwpt`) is only returned on request. `time` is always included. |
 | `units`      | Unit system: `metric` (default), `si` or `imperial`.                                                      |
 | `model`      | Include model data (`true`, default) or not (`false`).                                                    |
 | `sources`    | If `true`, each row includes a `sources` object with the provider of each value.                         |
+| `normals`    | If `true`, each row is compared with the climate normals: it includes the objects `normals` and `anomalies` (difference from the normal). |
 
 Example row with `sources=true`:
 
@@ -94,6 +95,17 @@ Example row with `sources=true`:
 {"time": "2024-01-01T12:00:00+00:00", "temp": 3.1, "prcp": 0.2,
  "sources": {"temp": "metar", "prcp": "dwd_hourly"}}
 ```
+
+Example row with `normals=true`:
+
+```json
+{"time": "2024-07", "temp": 20.6, "prcp": 78.1,
+ "normals": {"temp": 20.5, "prcp": 63.5}, "anomalies": {"temp": 0.1, "prcp": 14.6}}
+```
+
+- The normals are those of the latest reference period with enough data, `meta.normals_period` (`null` if there are none).
+- Only parameters with climate normals are compared, except for the absolute extremes `txmn` and `txmx`.
+- For hourly and daily data, normals are interpolated between the middles of the months. For precipitation and sunshine duration, they are the share of an hour or day. Normals don't include the diurnal cycle.
 
 ### Caching
 
@@ -107,7 +119,7 @@ Responses include `Cache-Control` headers based on the granularity and on how re
 | Daily data (until the last 3 days / last 5 weeks / older)  | 1 hour / 6 hours / 1 day    |
 | Monthly data (open-ended or recent / older) | 6 hours / 1 day                  |
 | Annual data                                | 1 day                             |
-| Climate normals                            | 7 days                            |
+| Climate normals, trends                    | 7 days                           |
 | Errors and `/health`                       | `no-store`                        |
 
 ### HEAD requests
@@ -216,38 +228,33 @@ GET /stations/{id}/normals
 
 Plus `parameters`, `units` and `model`. One row per month.
 
-- **Default period:** the default reference period of the Meteostat Python library (currently 1991–2020).
+- **Default period:** the latest reference period with enough data, as in the Meteostat Python library: 1991–2020 or, e.g. for closed stations, an earlier one (down to 1881–1910).
 - **Custom periods:** `start` and `end` together, at least `MS_API_NORMALS_MIN_YEARS` long. Shorter periods return no data.
-- **`meta`:** includes the `period` actually used and its `completeness` (share of available monthly values in percent).
+- **`meta`:** includes the `period` actually used and its `completeness` (share of available monthly values in percent), and `climate`, the Köppen–Geiger climate class (`null` without temperature and precipitation for all months, both have to be requested).
 
-### Points
-
-Weather data for any location, computed from nearby weather stations.
+#### Trends
 
 ```
-GET /point/hourly
-GET /point/daily
-GET /point/monthly
-GET /point/annual
-GET /point/normals
+GET /stations/{id}/trends
 ```
 
-The stations which a location is computed from change over the years, which can look like warming or cooling. For long-term trends, use the annual data of a single station with a long record instead.
+The linear trends of a station's annual data. Takes `start` and `end` (`YYYY`), `parameters`, `units` and `model`. One object per parameter with at least 30 years of data:
 
-All point endpoints take:
+```json
+{
+  "meta": {
+    "units": { "temp": "°C" },
+    "attribution": "Meteostat, Deutscher Wetterdienst",
+    "licenses": [{ "name": "CC BY 4.0", "url": "https://creativecommons.org/licenses/by/4.0/", "commercial": true }]
+  },
+  "data": [
+    { "parameter": "temp", "start": 1970, "end": 2025, "slope": 0.46, "start_value": 9.4, "end_value": 11.9, "significant": true }
+  ]
+}
+```
 
-| Parameter   | Description                                                                 |
-| ----------- | --------------------------------------------------------------------------- |
-| `lat`       | Latitude (required)                                                         |
-| `lon`       | Longitude (required)                                                        |
-| `elevation` | Optional elevation in meters. Without it, temperatures are not adjusted for height differences (no lapse rate adjustment). |
-
-The other parameters match the corresponding station endpoints.
-
-- Coordinates are rounded to 3 decimal places (~110 m) *before* computing, so that nearly identical coordinates return identical results. `meta.location` contains the rounded coordinates.
-- **Stations:** the stations within `MS_API_POINT_RADIUS` are checked nearest first, as many at a time as are still needed, until `MS_API_POINT_STATIONS` of them have data for the requested period. At most `MS_API_POINT_CANDIDATES` stations are checked. Fewer stations are used if there aren't enough within the radius. If none has data, `data` is empty. This works the same for all point endpoints.
-- The stations are interpolated using the library's [interpolation](https://meteostat.net/docs/python/interpolation), with the settings from the [configuration](#configuration).
-- `meta.stations` lists the stations used, with their distance in meters.
+- `slope` is the change per decade, `start_value` and `end_value` are the values of the trend line in the first and last year.
+- `significant` tells whether the trend is distinguishable from random variations (about 95 %), see [`ms.trend()`](https://meteostat.net/docs/python/api/meteostat.trend).
 
 ### Meta Information
 
@@ -323,6 +330,9 @@ Neither the HTTP routes nor the MCP tools call the Meteostat Python library dire
 | ------------------- | -------------------------------------------------- |
 | `StationSource`     | Station list and search, lookup, nearby, inventory |
 | `TimeSeriesSource`  | Hourly, daily, monthly, annual data and climate normals |
+| `ClimateSource`     | Trends                                             |
+
+A `TimeSeriesSource` gets `start` and `end` as `None` for climate normals without a period and returns the period it chose as `normals_period`.
 
 The default implementations use the library. The `StationSource` keeps the library's stations and inventory DataFrames in memory and reloads them in the background when the library's TTLs (`MS_STATIONS_PARQUET_TTL`, `MS_INVENTORY_PARQUET_TTL`) expire. Extensions can replace any of them when creating the app:
 

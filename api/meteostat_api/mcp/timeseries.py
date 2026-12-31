@@ -21,6 +21,7 @@ from meteostat_api.mcp.params import (
     Lat,
     Lon,
     Model,
+    Normals,
     OptionalStationId,
     Sources,
     Units,
@@ -99,6 +100,7 @@ def register(mcp: FastMCP, context: Context) -> None:
         timezone: HourlyTimezone = None,
         model: Model = True,
         sources: Sources = False,
+        normals: Normals = False,
         context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
         # Years are often sent as numbers
@@ -119,6 +121,7 @@ def register(mcp: FastMCP, context: Context) -> None:
                     model,
                     timezone,
                     sources,
+                    normals,
                 )
             )
         return result(
@@ -133,6 +136,7 @@ def register(mcp: FastMCP, context: Context) -> None:
                 model,
                 timezone,
                 sources,
+                normals,
             )
         )
 
@@ -143,12 +147,12 @@ def register(mcp: FastMCP, context: Context) -> None:
         Get climate normals (long-term monthly averages) for a weather
         station or any location (lat/lon, optionally elevation; computed
         from nearby weather stations): one row per month (`time` 1-12).
-        Without start/end, the standard reference period
-        {normals_start}-{normals_end} is used. Custom periods are given as
+        Without start/end, the latest reference period with enough data is
+        used: {normals_start}-{normals_end} or an earlier one. Custom periods are given as
         years and must span at least {settings.normals_min_years} years,
         otherwise no data is returned. `meta.period` is the period
         used, `meta.completeness` the share of available monthly values in
-        percent.
+        percent, `meta.climate` the Köppen-Geiger climate class.
         """),
     )
     @map_errors
@@ -171,7 +175,15 @@ def register(mcp: FastMCP, context: Context) -> None:
         if points.is_point(station, lat, lon, elevation):
             return result(
                 points.point_normals(
-                    context, lat, lon, elevation, start, end, parameters, units, model
+                    context,
+                    lat,
+                    lon,
+                    elevation,
+                    start,
+                    end,
+                    parameters,
+                    units,
+                    model,
                 )
             )
         return result(

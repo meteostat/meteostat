@@ -11,8 +11,8 @@ The [Meteostat MCP server](/mcp) provides a small set of tools for weather data,
 
 | Tool | What it does |
 | :--- | :--- |
-| `get_weather` | Gets hourly, daily, monthly or annual weather data for a weather station or any location |
-| `get_climate_normals` | Gets long-term monthly averages, e.g. to describe a typical July |
+| `get_weather` | Gets hourly, daily, monthly or annual weather data for a weather station or any location, optionally compared with the climate normals |
+| `get_climate_normals` | Gets long-term monthly averages, e.g. to describe a typical July, and the climate class |
 | `find_stations` | Finds weather stations by name, country, region, identifier or distance to a location |
 | `get_station` | Gets details about a weather station and which data is available |
 | `list_parameters` | Lists the available [meteorological parameters](/parameters) and their units |
