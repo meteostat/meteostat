@@ -290,7 +290,7 @@ The other parameters match the corresponding station endpoints.
 - **Stations:** the stations within `MS_API_POINT_RADIUS` are checked nearest first, as many at a time as are still needed, until `MS_API_POINT_STATIONS` of them have data for the requested period. At most `MS_API_POINT_CANDIDATES` stations are checked. Fewer stations are used if there aren't enough within the radius. If none has data, `data` is empty. This works the same for all point endpoints.
 - The stations are interpolated using the library's [interpolation](https://meteostat.net/docs/python/interpolation), with the settings from the [configuration](#configuration).
 - `meta.stations` lists the stations used, with their distance in meters.
-- With `normals=true`, the climate normals come from the nearest stations which have both normals and data. If these are others than those of the data, the normals are adjusted by the difference between them (see [`ms.anomalies()`](https://meteostat.net/docs/python/api/meteostat.anomalies)). Precipitation and sunshine duration need at least a year of data for this: for shorter periods, their normals are less reliable in the mountains.
+- With `normals=true`, the climate normals come from the nearest stations which have both normals and data. If these are others than those of the data, the normals are adjusted by the difference between them (see [`ms.anomalies()`](https://meteostat.net/docs/python/api/meteostat.anomalies)). Precipitation and sunshine duration need about a year of data for this: for shorter periods, their normals are less reliable in the mountains.
 
 #### Reference Station
 

@@ -590,7 +590,7 @@ class LibraryTimeSeriesSource:
             loaded.append(result)
             return result.ts
 
-        ts = fetch(*period) if period else find_latest(fetch)
+        ts = fetch(*period) if period else find_latest(fetch, parameters)
         return next((result for result in loaded if result.ts is ts), None)
 
     def _normals_data(
