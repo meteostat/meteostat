@@ -31,6 +31,16 @@ df = ms.interpolate(ts, POINT).fetch()
 print(df)
 ```
 
+Not every nearby station has data for each period. [`ms.nearest`](../api/meteostat.nearest.md) skips those without any and uses the next ones instead:
+
+```python
+ts = ms.nearest(
+    lambda ids: ms.daily(ids, START, END),
+    ms.nearby(POINT, radius=100000),
+    limit=10
+)
+```
+
 :::tip
 Provide the elevation of the point whenever you can. Without it, temperatures aren't adjusted for elevation differences, and elevation differences don't count in the weighting of the stations.
 :::
