@@ -16,6 +16,7 @@ The `TimeSeries` class provides access to weather or climate data for one or mul
 - [`meteostat.hourly`](./meteostat.hourly.md)
 - [`meteostat.daily`](./meteostat.daily.md)
 - [`meteostat.monthly`](./meteostat.monthly.md)
+- [`meteostat.annual`](./meteostat.annual.md)
 - [`meteostat.normals`](./meteostat.normals.md)
 
 ## Properties

@@ -93,6 +93,7 @@ class ProviderService:
             Granularity.DAILY: 100,
             Granularity.MONTHLY: 200,
             Granularity.NORMALS: 300,
+            Granularity.ANNUAL: 400,
         }
 
         provider = self.get_provider(provider_id)

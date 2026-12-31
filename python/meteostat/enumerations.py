@@ -13,6 +13,7 @@ class Granularity(StrEnum):
     HOURLY = "hourly"
     DAILY = "daily"
     MONTHLY = "monthly"
+    ANNUAL = "annual"
     NORMALS = "normals"
 
 
@@ -24,6 +25,7 @@ class Frequency(StrEnum):
     HOURLY = "h"
     DAILY = "D"
     MONTHLY = "MS"
+    ANNUAL = "YS"
 
 
 class Parameter(StrEnum):
