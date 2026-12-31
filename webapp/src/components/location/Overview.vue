@@ -203,7 +203,7 @@ const monthlyData = useAsync(() => {
 const monthly = monthlyData.data;
 const monthlyError = monthlyData.error;
 const normalsData = useAsync(() =>
-  fetchSeries('normals', source.value, { ...climateOptions(source.value, settings), latest: true })
+  fetchSeries('normals', source.value, climateOptions(source.value, settings))
 );
 const normals = normalsData.data;
 
