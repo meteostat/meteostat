@@ -18,6 +18,7 @@ from meteostat_api.http.errors import ERROR_RESPONSES
 from meteostat_api.http.params import (
     AnnualEnd,
     AnnualStart,
+    AnomaliesQuery,
     DailyEnd,
     DailyStart,
     ElevationQuery,
@@ -30,7 +31,6 @@ from meteostat_api.http.params import (
     MonthlyEnd,
     MonthlyStart,
     NormalsEnd,
-    NormalsQuery,
     NormalsStart,
     ParametersQuery,
     SourcesQuery,
@@ -58,7 +58,7 @@ def point_hourly(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
-    normals: NormalsQuery = None,
+    anomalies: AnomaliesQuery = None,
 ) -> Response:
     """
     Get hourly data for a point
@@ -85,7 +85,7 @@ def point_hourly(
             model,
             timezone,
             sources,
-            normals,
+            anomalies,
         ),
     )
 
@@ -105,7 +105,7 @@ def point_daily(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
-    normals: NormalsQuery = None,
+    anomalies: AnomaliesQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -131,7 +131,7 @@ def point_daily(
             model,
             timezone,
             sources,
-            normals,
+            anomalies,
         ),
     )
 
@@ -151,7 +151,7 @@ def point_monthly(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
-    normals: NormalsQuery = None,
+    anomalies: AnomaliesQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -177,7 +177,7 @@ def point_monthly(
             model,
             timezone,
             sources,
-            normals,
+            anomalies,
         ),
     )
 
@@ -197,7 +197,7 @@ def point_annual(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
-    normals: NormalsQuery = None,
+    anomalies: AnomaliesQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -228,7 +228,7 @@ def point_annual(
             model,
             timezone,
             sources,
-            normals,
+            anomalies,
         ),
     )
 

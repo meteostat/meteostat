@@ -87,7 +87,7 @@ Data endpoints include the following in `meta`:
 | `units`      | Unit system: `metric` (default), `si` or `imperial`.                                                      |
 | `model`      | Include model data (`true`, default) or not (`false`).                                                    |
 | `sources`    | If `true`, each row includes a `sources` object with the provider of each value.                         |
-| `normals`    | If `true`, each row is compared with the climate normals: it includes the objects `normals` and `anomalies` (difference from the normal). |
+| `anomalies`  | If `true`, each row includes the object `anomalies`, the differences from the climate normals. `meta.normals` has the normals. |
 
 Example row with `sources=true`:
 
@@ -96,16 +96,18 @@ Example row with `sources=true`:
  "sources": {"temp": "metar", "prcp": "dwd_hourly"}}
 ```
 
-Example row with `normals=true`:
+Example row with `anomalies=true`:
 
 ```json
 {"time": "2024-07", "temp": 20.6, "prcp": 78.1,
- "normals": {"temp": 20.5, "prcp": 63.5}, "anomalies": {"temp": 0.1, "prcp": 14.6}}
+ "anomalies": {"temp": 0.1, "prcp": 14.6}}
 ```
 
-- The normals are those of the latest reference period with enough data, `meta.normals_period` (`null` if there are none).
+- `meta.normals` has the climate normals of the twelve months (January to December) for each parameter, e.g. `{"temp": [2.1, 2.9, …], "prcp": [44.8, 39.5, …]}`. They are those of the latest reference period with enough data, `meta.normals_period`. Both are `null` if there are none.
 - Only parameters with climate normals are compared, except for the absolute extremes `txmn` and `txmx`.
-- For hourly and daily data, normals are interpolated between the middles of the months. For precipitation and sunshine duration, they are the share of an hour or day. Normals don't include the diurnal cycle.
+- Annual values are compared with the mean or total of the twelve months.
+- For hourly and daily data, the normals are interpolated between the middles of the months. For precipitation and sunshine duration, they are the share of an hour or day.
+- Normals don't include the diurnal cycle: hourly temperatures are usually above normal in the afternoon and below at night. For single days or hours, the anomalies of precipitation say little.
 
 ### Caching
 
@@ -332,7 +334,7 @@ Neither the HTTP routes nor the MCP tools call the Meteostat Python library dire
 | `TimeSeriesSource`  | Hourly, daily, monthly, annual data and climate normals |
 | `ClimateSource`     | Trends                                             |
 
-A `TimeSeriesSource` gets `start` and `end` as `None` for climate normals without a period and returns the period it chose as `normals_period`.
+A `TimeSeriesSource` gets `start` and `end` as `None` for climate normals without a period and returns the period it chose as `normals_period`. With `anomalies`, it adds the column `<parameter>_anomaly` to the DataFrame and returns the monthly `normals`.
 
 The default implementations use the library. The `StationSource` keeps the library's stations and inventory DataFrames in memory and reloads them in the background when the library's TTLs (`MS_STATIONS_PARQUET_TTL`, `MS_INVENTORY_PARQUET_TTL`) expire. Extensions can replace any of them when creating the app:
 

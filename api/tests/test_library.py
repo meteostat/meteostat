@@ -183,27 +183,29 @@ def test_compare_with_normals(requests):
         ["temp", "txmx"],
         date(2023, 7, 1),
         date(2023, 7, 31),
-        normals=True,
+        anomalies=True,
     )
     result = source.station("10637", request)
 
     assert normals is not None and result.df is not None
     row = result.df.iloc[0]
     assert result.normals_period == (1991, 2020)
-    assert row["temp_normal"] == normals["temp"][7]
-    assert row["temp_anomaly"] == pytest.approx(row["temp"] - row["temp_normal"])
-    assert row["temp_normal_source"]
-    assert "txmx_normal" not in result.df.columns
+    assert result.normals is not None
+    assert result.normals["temp"].tolist() == normals["temp"].tolist()
+    assert result.normals["temp_source"].notna().all()
+    assert row["temp_anomaly"] == pytest.approx(row["temp"] - normals["temp"][7])
+    assert "txmx_anomaly" not in result.df.columns
+    assert "txmx" not in result.normals.columns
 
 
 def test_compare_point_with_normals(requests):
     point = PointRequest(**FRANKFURT, stations=["10637", "10640"])
-    request = TimeSeriesRequest("daily", ["temp", "rhum"], *JANUARY, normals=True)
+    request = TimeSeriesRequest("daily", ["temp", "rhum"], *JANUARY, anomalies=True)
     result = LibraryTimeSeriesSource().point(point, request)
 
     assert result.df is not None
-    assert result.df["temp_normal"].notna().all()
-    assert "rhum_normal" not in result.df.columns
+    assert result.df["temp_anomaly"].notna().all()
+    assert "rhum_anomaly" not in result.df.columns
     # The stations of the time series, not those of the normals
     assert result.stations == ["10637", "10640"]
 
@@ -240,7 +242,7 @@ def test_point_comparison_adjusts_normals(requests, monkeypatch):
         return ts
 
     request = TimeSeriesRequest(
-        "monthly", ["temp"], date(2023, 1, 1), date(2023, 12, 31), normals=True
+        "monthly", ["temp"], date(2023, 1, 1), date(2023, 12, 31), anomalies=True
     )
     source = LibraryTimeSeriesSource()
     stations = ["D1424", "10637"]
@@ -270,3 +272,129 @@ def test_trends(requests):
 
 def test_default_normals_period():
     assert catalog.DEFAULT_NORMALS_PERIOD == (1991, 2020)
+
+
+def _change(monkeypatch, name, change):
+    """
+    Change the stations' data which a function of the library returns
+    """
+    original = getattr(ms, name)
+
+    def changed(stations, *args, **options):
+        ts = original(stations, *args, **options)
+        if ts._df is not None:
+            change(ts._df, ts._df.index.get_level_values("station"))
+        return ts
+
+    monkeypatch.setattr(ms, name, changed)
+
+
+def _remove(station, parameter):
+    def change(df, stations):
+        if parameter in df.columns:
+            df.loc[stations == station, parameter] = None
+
+    return change
+
+
+def _year(parameters):
+    return TimeSeriesRequest(
+        "monthly", parameters, date(2023, 1, 1), date(2023, 12, 31), anomalies=True
+    )
+
+
+def test_point_anomalies_do_not_depend_on_other_parameters(requests, monkeypatch):
+    # The closest station is 10 degrees warmer, and only has normals of prcp
+    def warmer(df, stations):
+        if "temp" in df.columns:
+            df.loc[stations == "D1424", "temp"] += 10
+
+    _change(monkeypatch, "monthly", warmer)
+    _change(monkeypatch, "normals", _remove("D1424", "temp"))
+    source = LibraryTimeSeriesSource()
+    point = PointRequest(**FRANKFURT, stations=["D1424", "10637"])
+    single = source.point(point, _year(["temp"])).df
+    both = source.point(point, _year(["temp", "prcp"])).df
+
+    assert single is not None and both is not None
+    assert abs(single["temp_anomaly"].mean()) < 3
+    assert list(both["temp_anomaly"]) == pytest.approx(list(single["temp_anomaly"]))
+    assert both["prcp_anomaly"].notna().all()
+
+
+def test_point_normals_match_the_anomalies(requests, monkeypatch):
+    # The closest station is warmer and wetter, and has no normals
+    def change(df, stations):
+        closest = stations == "D1424"
+        df.loc[closest, "temp"] += 10
+        df.loc[closest, "prcp"] *= 3
+
+    _change(monkeypatch, "monthly", change)
+    for parameter in ("temp", "prcp"):
+        _change(monkeypatch, "normals", _remove("D1424", parameter))
+    point = PointRequest(**FRANKFURT, stations=["D1424", "10637"])
+    source = LibraryTimeSeriesSource()
+    result = source.point(point, _year(["temp", "prcp"]))
+    plain = source.point(point, TimeSeriesRequest("normals", ["temp", "prcp"])).df
+
+    assert result.df is not None and result.normals is not None and plain is not None
+    assert result.normals["temp"].mean() > plain["temp"].mean() + 3
+    assert result.normals["prcp"].sum() > plain["prcp"].sum() * 1.3
+    for parameter in ("temp", "prcp"):
+        df = result.df.set_index(result.df.index.month)
+        expected = df[parameter] - result.normals[parameter]
+        assert list(df[f"{parameter}_anomaly"]) == pytest.approx(
+            list(expected), abs=0.11
+        )
+
+
+def test_point_normals_need_data_of_the_same_parameter(requests, monkeypatch):
+    # D3136 has data, but no normals. 10637 has normals of both parameters, but
+    # only data of prcp.
+    _change(monkeypatch, "monthly", _remove("10637", "temp"))
+    point = PointRequest(**FRANKFURT, stations=["D3136", "10637", "D1424"], limit=1)
+    result = LibraryTimeSeriesSource().point(point, _year(["temp", "prcp"]))
+
+    assert result.df is not None and result.normals is not None
+    for parameter in ("temp", "prcp"):
+        assert result.normals[parameter].notna().all()
+        assert result.df[f"{parameter}_anomaly"].notna().all()
+
+
+def test_point_dew_point_needs_humidity(requests, monkeypatch):
+    # The closest station only has temperatures
+    _change(monkeypatch, "hourly", _remove("D1424", "rhum"))
+    source = LibraryTimeSeriesSource()
+    point = PointRequest(**FRANKFURT, stations=["D1424", "10637"], limit=1)
+
+    result = source.point(point, _hours(["dwpt"]))
+    assert result.stations == ["10637"]
+    assert result.df is not None and result.df["dwpt"].notna().all()
+
+    result = source.point(point, _hours(["temp", "dwpt"]))
+    assert result.stations == ["D1424", "10637"]
+    assert result.df is not None
+    assert result.df[["temp", "dwpt"]].notna().all(axis=None)
+
+
+@pytest.mark.parametrize("target", ["station", "point"])
+def test_completeness_without_normals(requests, monkeypatch, target):
+    # Too few years for climate normals of any period
+    original = data.timeseries
+
+    def recent(granularity, station):
+        df = original(granularity, station)
+        return None if df is None else df[df.index >= "2015"]
+
+    monkeypatch.setattr(data, "timeseries", recent)
+    source = LibraryTimeSeriesSource()
+
+    def fetch(*period):
+        request = TimeSeriesRequest("normals", ["temp", "prcp"], *period)
+        if target == "station":
+            return source.station("10637", request)
+        return source.point(PointRequest(**FRANKFURT, stations=["10637"]), request)
+
+    # 6 of 30 years
+    assert fetch().df is None
+    assert fetch().completeness == fetch(1991, 2020).completeness == 20

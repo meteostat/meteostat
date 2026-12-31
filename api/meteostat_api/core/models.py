@@ -301,7 +301,7 @@ class _Row(BaseModel):
     @model_serializer(mode="wrap")
     def _sources_last(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         data = handler(self)
-        for key in ("normals", "anomalies", "sources"):
+        for key in ("anomalies", "sources"):
             if key in data:
                 data[key] = data.pop(key)
         return data
@@ -312,8 +312,8 @@ class DataRow(_Row):
     A row of a time series: ``time`` and one key per requested parameter
 
     With ``sources=true``, ``sources`` names the provider(s) of each value.
-    With ``normals=true``, ``normals`` and ``anomalies`` compare the values
-    with the climate normals.
+    With ``anomalies=true``, ``anomalies`` compares the values with the
+    climate normals.
     """
 
     model_config = ConfigDict(
@@ -335,13 +335,9 @@ class DataRow(_Row):
         description="Hourly: ISO 8601 datetime with offset; daily: YYYY-MM-DD; "
         "monthly: YYYY-MM; annual: YYYY; normals: month (1-12)"
     )
-    normals: dict[str, float | None] | None = Field(
-        default=None,
-        description="Climate normal of each value (with normals=true)",
-    )
     anomalies: dict[str, float | None] | None = Field(
         default=None,
-        description="Difference of each value from its normal (with normals=true)",
+        description="Difference of each value from its normal (with anomalies=true)",
     )
     sources: dict[str, str] | None = Field(
         default=None, description="Provider(s) of each value (with sources=true)"
@@ -362,10 +358,16 @@ class TimeSeriesMeta(DataMeta):
     Meta data of time series
     """
 
+    normals: dict[str, list[float | None]] | None = Field(
+        default=None,
+        description="Monthly climate normals (January to December) which the "
+        "anomalies refer to (with anomalies=true), null if there are none",
+        examples=[{"temp": [2, 3, 6.8, 11, 15, 18.5, 20.5, 20, 15.5, 10.7, 6, 3]}],
+    )
     normals_period: Period | None = Field(
         default=None,
-        description="Reference period of the climate normals (with normals=true), "
-        "null if there are none",
+        description="Reference period of the climate normals (with "
+        "anomalies=true), null if there are none",
     )
 
 

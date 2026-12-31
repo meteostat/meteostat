@@ -125,10 +125,10 @@ class TimeSeriesRequest:
     limit). Normals: years, or None for the latest reference period with
     enough data.
 
-    With ``normals``, time series are compared with the latest climate
-    normals: the DataFrame has the additional columns ``<parameter>_normal``,
-    ``<parameter>_anomaly`` (difference from the normal) and
-    ``<parameter>_normal_source`` for parameters which have normals.
+    With ``anomalies``, time series are compared with the latest climate
+    normals: the DataFrame has the additional column ``<parameter>_anomaly``
+    (difference from the normal) for parameters which have normals, and the
+    result includes the ``normals``.
     """
 
     granularity: str  # hourly, daily, monthly, annual or normals
@@ -136,7 +136,7 @@ class TimeSeriesRequest:
     start: datetime | date | int | None = None
     end: datetime | date | int | None = None
     model: bool = True  # Include model data
-    normals: bool = False  # Compare with climate normals
+    anomalies: bool = False  # Compare with climate normals
 
 
 @dataclass(frozen=True)
@@ -181,14 +181,17 @@ class TimeSeriesData:
     in the requested period, in percent.
     For point data, ``stations`` are the IDs of the stations used.
     ``normals_period`` is the reference period (years) of climate normals and
-    of comparisons with them, None if there are none. ``climate`` is the
-    Köppen-Geiger climate class of climate normals.
+    of comparisons with them, None if there are none. ``normals`` are the
+    monthly climate normals (1-12, with source columns) which a time series is
+    compared with. ``climate`` is the Köppen-Geiger climate class of climate
+    normals.
     """
 
     df: pd.DataFrame | None
     completeness: int | None = None
     stations: list[str] | None = None
     normals_period: tuple[int, int] | None = None
+    normals: pd.DataFrame | None = None
     climate: str | None = None
 
 
