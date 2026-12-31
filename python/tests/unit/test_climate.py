@@ -252,7 +252,8 @@ class TestLatestNormals:
 
         ts = ms.latest_normals(fetch)
         assert ts is not None and ts.start is not None
-        assert (ts.fetch()["temp"].notna()).all()
+        df = ts.fetch()
+        assert df is not None and df["temp"].notna().all()
         # Parameters without any normals don't matter
         periods = []
 
@@ -272,7 +273,8 @@ class TestLatestNormals:
 
         ts = ms.latest_normals(fetch)
         assert ts is not None
-        assert "temp" in ts.fetch().columns
+        df = ts.fetch()
+        assert df is not None and "temp" in df.columns
 
     def test_incomplete_normals_are_better_than_none(self):
         ts = ms.latest_normals(lambda s, e: _normals(temp=[1.0] * 6 + [None] * 6))
