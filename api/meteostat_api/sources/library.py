@@ -31,7 +31,6 @@ from meteostat_api.sources.base import (
     TimeSeriesRequest,
     TrendsData,
 )
-from meteostat_api.sources.reference import find_reference_station
 
 logger = logging.getLogger("meteostat_api")
 
@@ -702,7 +701,7 @@ def _with_data(series: Fetch) -> Callable[[list[str]], list[str]]:
 
 class LibraryClimateSource:
     """
-    Trends through ``ms.trend()``, and stations with long records
+    Trends through ``ms.trend()``
     """
 
     def trends(self, station_id: str, request: TimeSeriesRequest) -> TrendsData:
@@ -713,15 +712,3 @@ class LibraryClimateSource:
             if (trend := ms.trend(ts, p)) is not None
         }
         return TrendsData(trends, ts.fetch(sources=True) if trends else None)
-
-    def reference_station(
-        self,
-        latitude: float,
-        longitude: float,
-        elevation: int | None,
-        radius: int,
-        exclude: str | None = None,
-    ) -> str | None:
-        return find_reference_station(
-            ms.Point(latitude, longitude, elevation), radius=radius, exclude=exclude
-        )

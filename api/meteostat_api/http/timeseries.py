@@ -192,45 +192,6 @@ def station_annual(
 
 
 @router.get(
-    "/stations/{station}/annual",
-    response_model=TimeSeriesResponse,
-)
-def station_annual(
-    context: ContextDep,
-    station: StationPath,
-    start: AnnualStart = None,
-    end: AnnualEnd = None,
-    parameters: ParametersQuery = None,
-    units: UnitsQuery = None,
-    model: ModelQuery = None,
-    sources: SourcesQuery = None,
-    timezone: HiddenTimezoneQuery = None,
-) -> Response:
-    """
-    Get a weather station's annual data
-
-    Aggregated from monthly data: the mean of the monthly temperatures and
-    air pressure, the total precipitation and sunshine duration, and the
-    absolute temperature extremes. Only years with data for all twelve months
-    have a value, so the current year isn't included.
-    """
-    return respond(
-        timeseries.station_timeseries(
-            context,
-            station,
-            Granularity.ANNUAL,
-            start,
-            end,
-            parameters,
-            units,
-            model,
-            timezone,
-            sources,
-        ),
-    )
-
-
-@router.get(
     "/stations/{station}/normals",
     response_model=NormalsResponse,
 )

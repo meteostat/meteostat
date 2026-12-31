@@ -119,7 +119,7 @@ Responses include `Cache-Control` headers based on the granularity and on how re
 | Daily data (until the last 3 days / last 5 weeks / older)  | 1 hour / 6 hours / 1 day    |
 | Monthly data (open-ended or recent / older) | 6 hours / 1 day                  |
 | Annual data                                | 1 day                             |
-| Climate normals, trends, reference stations | 7 days                           |
+| Climate normals, trends                    | 7 days                           |
 | Errors and `/health`                       | `no-store`                        |
 
 ### HEAD requests
@@ -256,52 +256,6 @@ The linear trends of a station's annual data. Takes `start` and `end` (`YYYY`), 
 - `slope` is the change per decade, `start_value` and `end_value` are the values of the trend line in the first and last year.
 - `significant` tells whether the trend is distinguishable from random variations (about 95 %), see [`ms.trend()`](https://meteostat.net/docs/python/api/meteostat.trend).
 
-#### Reference Station
-
-```
-GET /stations/{id}/reference
-```
-
-A nearby station with a long record, for stations whose own record is too short for comparisons over time. See [Points](#points).
-
-### Points
-
-Weather data for any location, computed from nearby weather stations.
-
-```
-GET /point/hourly
-GET /point/daily
-GET /point/monthly
-GET /point/annual
-GET /point/normals
-```
-
-The stations which a location is computed from change over the years, which can look like warming or cooling. For long-term trends, use the annual data of a single station with a long record instead.
-
-All point endpoints take:
-
-| Parameter   | Description                                                                 |
-| ----------- | --------------------------------------------------------------------------- |
-| `lat`       | Latitude (required)                                                         |
-| `lon`       | Longitude (required)                                                        |
-| `elevation` | Optional elevation in meters. Without it, temperatures are not adjusted for height differences (no lapse rate adjustment). |
-
-The other parameters match the corresponding station endpoints.
-
-- Coordinates are rounded to 3 decimal places (~110 m) *before* computing, so that nearly identical coordinates return identical results. `meta.location` contains the rounded coordinates.
-- **Stations:** the stations within `MS_API_POINT_RADIUS` are checked nearest first, as many at a time as are still needed, until `MS_API_POINT_STATIONS` of them have data for the requested period. At most `MS_API_POINT_CANDIDATES` stations are checked. Fewer stations are used if there aren't enough within the radius. If none has data, `data` is empty. This works the same for all point endpoints.
-- The stations are interpolated using the library's [interpolation](https://meteostat.net/docs/python/interpolation), with the settings from the [configuration](#configuration).
-- `meta.stations` lists the stations used, with their distance in meters.
-- With `normals=true`, the climate normals come from the nearest stations which have both normals and data. If these are others than those of the data, the normals are adjusted by the difference between them (see [`ms.anomalies()`](https://meteostat.net/docs/python/api/meteostat.anomalies)). Precipitation and sunshine duration need about a year of data for this: for shorter periods, their normals are less reliable in the mountains.
-
-#### Reference Station
-
-```
-GET /point/reference
-```
-
-Which stations contribute to interpolated data changes over the decades, which looks like warming or cooling. This endpoint finds the station whose data should be used for trends, records and other comparisons over time instead. `data` is a station (including `distance`), or `null` if there is none within `MS_API_POINT_RADIUS`. It's the closest station which has at least 30 years of measured temperatures, covers 1991–2020 (24 years or more), is still active, and is at most 500 m higher or lower (100 m of elevation difference count as 10 km). Takes `lat`, `lon` and `elevation`.
-
 ### Meta Information
 
 ```
@@ -376,7 +330,7 @@ Neither the HTTP routes nor the MCP tools call the Meteostat Python library dire
 | ------------------- | -------------------------------------------------- |
 | `StationSource`     | Station list and search, lookup, nearby, inventory |
 | `TimeSeriesSource`  | Hourly, daily, monthly, annual data and climate normals |
-| `ClimateSource`     | Trends and stations with long records              |
+| `ClimateSource`     | Trends                                             |
 
 A `TimeSeriesSource` gets `start` and `end` as `None` for climate normals without a period and returns the period it chose as `normals_period`.
 

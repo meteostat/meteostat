@@ -1,6 +1,5 @@
 """
-Climate analysis over HTTP: comparisons with normals, trends and reference
-stations
+Climate analysis over HTTP: comparisons with normals and trends
 """
 
 from dataclasses import replace
@@ -52,10 +51,6 @@ class FakeClimateSource:
         self.calls.append((station_id, request))
         df = pd.DataFrame({"temp_source": ["dwd_monthly"], "prcp_source": ["ghcnd"]})
         return TrendsData({"temp": TREND}, df)
-
-    def reference_station(self, latitude, longitude, elevation, radius, exclude=None):
-        self.calls.append((latitude, longitude, elevation, radius, exclude))
-        return "10637" if exclude != "10637" else None
 
 
 @pytest.fixture
@@ -193,29 +188,8 @@ def test_trends_units(client):
     assert trend["start_value"] == pytest.approx(48.2)
 
 
-@pytest.mark.parametrize("path", ["trends", "reference"])
-def test_unknown_station(client, path):
-    assert client.get(f"/stations/00000/{path}").status_code == 404
-
-
-def test_point_reference(client, climate):
-    response = client.get("/point/reference?lat=50.11&lon=8.68&elevation=112")
-    station = response.json()["data"]
-
-    assert climate.calls == [(50.11, 8.68, 112, 100000, None)]
-    assert station["id"] == "10637"
-    assert station["distance"] > 0
-    assert "max-age" in response.headers["cache-control"]
-
-
-def test_point_reference_requires_a_point(client):
-    assert client.get("/point/reference?lat=50.11").status_code == 400
-
-
-def test_station_reference(client):
-    assert client.get("/stations/D1424/reference").json()["data"]["id"] == "10637"
-    # Never the station itself
-    assert client.get("/stations/10637/reference").json() == {"meta": {}, "data": None}
+def test_unknown_station(client):
+    assert client.get("/stations/00000/trends").status_code == 404
 
 
 @pytest.mark.parametrize(

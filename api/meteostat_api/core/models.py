@@ -511,12 +511,3 @@ class TrendsResponse(Response):
 
     meta: DataMeta
     data: list[Trend]
-
-
-class ReferenceStationResponse(Response):
-    """
-    A weather station with a long record
-    """
-
-    meta: EmptyMeta
-    data: Station | None

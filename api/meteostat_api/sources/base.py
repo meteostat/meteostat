@@ -227,25 +227,12 @@ class TrendsData:
 @runtime_checkable
 class ClimateSource(Protocol):
     """
-    Climate analysis: trends and stations with long records
+    Climate analysis: trends
     """
 
     def trends(self, station_id: str, request: TimeSeriesRequest) -> TrendsData:
         """
         Get the linear trends of a station's annual data
-        """
-        ...
-
-    def reference_station(
-        self,
-        latitude: float,
-        longitude: float,
-        elevation: int | None,
-        radius: int,
-        exclude: str | None = None,
-    ) -> str | None:
-        """
-        Get the ID of a station with a long record near a location, if any
         """
         ...
 

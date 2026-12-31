@@ -13,7 +13,6 @@ from meteostat_api.sources import (
     Interpolation,
     PointRequest,
     TimeSeriesRequest,
-    library,
 )
 from meteostat_api.sources.library import LibraryClimateSource, LibraryTimeSeriesSource
 from tests import data
@@ -267,21 +266,6 @@ def test_trends(requests):
     assert trends["temp"].slope > 0
     short = TimeSeriesRequest("annual", ["temp"], date(2010, 1, 1))
     assert LibraryClimateSource().trends("10637", short).trends == {}
-
-
-def test_reference_station(requests, monkeypatch):
-    calls = []
-
-    def find(point, radius, exclude):
-        calls.append((point.latitude, point.elevation, radius, exclude))
-        return "10637" if exclude is None else None
-
-    monkeypatch.setattr(library, "find_reference_station", find)
-    source = LibraryClimateSource()
-
-    assert source.reference_station(50.1, 8.7, 112, 100000) == "10637"
-    assert source.reference_station(50.1, 8.7, None, 5000, "10637") is None
-    assert calls == [(50.1, 112, 100000, None), (50.1, None, 5000, "10637")]
 
 
 def test_default_normals_period():
