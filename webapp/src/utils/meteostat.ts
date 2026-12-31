@@ -47,6 +47,8 @@ export interface SeriesMeta {
   licenses: License[];
   /** Points: the weather stations the data was interpolated from, nearest first */
   stations?: Array<{ id: string; name: string; distance: number }>;
+  /** The reference period which the data are compared with (option `normals`) */
+  normals_period?: { start: number; end: number };
   /** Normals */
   period?: { start: number; end: number };
   completeness?: number;
