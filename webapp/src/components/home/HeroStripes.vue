@@ -74,6 +74,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import data from '~/data/stripes.json';
+import { mean, known, warmingStripes, type Period, type YearValue } from '~/utils/climate';
 
 /**
  * Warming stripes (after Ed Hawkins' #ShowYourStripes) for five stations around the world, one
@@ -83,34 +84,12 @@ import data from '~/data/stripes.json';
  */
 const { t, n } = useI18n();
 
-const BASELINE = [1961, 1990];
+const BASELINE: Period = [1961, 1990];
 /** Recent period compared with the baseline: the last ten years */
 const RECENT_YEARS = 10;
 /** Time per station */
 const INTERVAL = 6000;
 
-// 16-step diverging palette (ColorBrewer Blues/Reds), cold to warm
-const PALETTE = [
-  '#08306b',
-  '#08519c',
-  '#2171b5',
-  '#4292c6',
-  '#6baed6',
-  '#9ecae1',
-  '#c6dbef',
-  '#deebf7',
-  '#fee0d2',
-  '#fcbba1',
-  '#fc9272',
-  '#fb6a4a',
-  '#ef3b2c',
-  '#cb181d',
-  '#a50f15',
-  '#67000d'
-];
-const NO_DATA = '#e4e8ee';
-
-const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
 const formatTemp = (value: number) => `${n(value, { maximumFractionDigits: 1, minimumFractionDigits: 1 })} °C`;
 
 const years = Object.keys(data[0].tavg).map(Number);
@@ -119,25 +98,13 @@ const last = years[years.length - 1];
 const recentFrom = last - RECENT_YEARS + 1;
 
 const stations = data.map(({ key, station, tavg }) => {
-  const values = Object.entries(tavg as Record<string, number | null>).map(([year, value]) => ({
+  const values: YearValue[] = Object.entries(tavg as Record<string, number | null>).map(([year, value]) => ({
     year: Number(year),
-    tavg: value
+    value
   }));
-  const known = (from: number, to: number) =>
-    values.filter((v) => v.year >= from && v.year <= to && v.tavg !== null).map((v) => v.tavg as number);
-
-  const baseline = known(BASELINE[0], BASELINE[1]);
-  const baselineMean = mean(baseline);
-  // The colour scale spans ±2.6 standard deviations around the baseline, as in the original stripes
-  const range = 2.6 * Math.sqrt(mean(baseline.map((v) => (v - baselineMean) ** 2)));
-  const bars = values.map(({ year, tavg: value }) => {
-    if (value === null) return { year, tavg: null, color: NO_DATA };
-    const position = ((value - baselineMean) / range + 1) / 2;
-    const step = Math.min(PALETTE.length - 1, Math.max(0, Math.floor(position * PALETTE.length)));
-    return { year, tavg: value, color: PALETTE[step] };
-  });
-
-  const delta = mean(known(recentFrom, last)) - baselineMean;
+  const average = (period: Period) => mean(known(values, period).map((v) => v.value));
+  const bars = warmingStripes(values, BASELINE).map(({ year, value, color }) => ({ year, tavg: value, color }));
+  const delta = average([recentFrom, last]) - average(BASELINE);
   const change = `${delta >= 0 ? '+' : '−'}${n(Math.abs(delta), { maximumFractionDigits: 1, minimumFractionDigits: 1 })} °C`;
   return { key, station, bars, change, warmer: delta >= 0 };
 });

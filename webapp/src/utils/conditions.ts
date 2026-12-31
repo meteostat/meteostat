@@ -75,3 +75,17 @@ export const CONDITION_GROUPS: ConditionGroup[] = [
 /** Group of a condition code */
 export const conditionGroup = (code: number): ConditionGroup | undefined =>
   CONDITION_GROUPS.find((group) => group.codes.includes(code));
+
+/** Most common condition of some hours (by icon), of two the more severe one; null without any */
+export function commonCondition(codes: Array<number | null>): number | null {
+  const counts = new Map<string, { code: number; count: number }>();
+  for (const code of codes) {
+    if (code === null) continue;
+    const icon = conditionIcon(code);
+    if (icon === 'na') continue;
+    const known = counts.get(icon);
+    counts.set(icon, { code: Math.max(code, known?.code ?? 0), count: (known?.count ?? 0) + 1 });
+  }
+  const [first] = [...counts.values()].sort((a, b) => b.count - a.count || b.code - a.code);
+  return first?.code ?? null;
+}
