@@ -11,7 +11,7 @@ Get data of the nearest weather stations which have data for a query.
 - **Type:** _Function_
 - **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/nearest.py)
 
-Many weather stations lack data for a certain period or parameter. This function goes through the stations in the given order until `limit` of them have at least one value. It only loads as many stations as are still missing. Climate normals only count if a parameter has them for all months, unless there are no such stations.
+Many weather stations lack data for a certain period or parameter. This function goes through the stations in the given order until `limit` of them have at least one value. It only loads as many stations as are still missing. Climate normals only count if a parameter has them for all months, unless there are no such stations. A station's normals of a parameter are left out if they are incomplete, but those of another station are not.
 
 ## Parameters
 
