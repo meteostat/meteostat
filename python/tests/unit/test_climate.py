@@ -1,0 +1,300 @@
+"""
+Test the climate functions: anomalies, climate class, latest normals, trends
+
+The code is licensed under the MIT license.
+"""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+import meteostat as ms
+from meteostat import Granularity
+
+STATIONS = pd.DataFrame(
+    {"latitude": [50.0], "longitude": [8.0], "elevation": [100]},
+    index=pd.Index(["A"], name="id"),
+)
+
+
+def _ts(granularity, index, stations=STATIONS, ids=("A",), multi=False, **columns):
+    """A time series with the same values for each station"""
+    df = pd.DataFrame(
+        {k: pd.array(v, dtype="Float64") for k, v in columns.items()}, index=index
+    )
+    df = pd.concat([df] * len(ids), keys=list(ids), names=["station", "time"])
+    df["source"] = "dwd_monthly"
+    df = df.set_index("source", append=True)
+    return ms.TimeSeries(granularity, stations, df, multi_station=multi)
+
+
+def _normals(latitude=50.0, **columns):
+    stations = STATIONS.assign(latitude=latitude)
+    return _ts(Granularity.NORMALS, range(1, 13), stations, **columns)
+
+
+def _annual(years, values, **options):
+    index = pd.to_datetime([f"{y}-01-01" for y in years])
+    return _ts(Granularity.ANNUAL, index, temp=values, **options)
+
+
+class TestAnomalies:
+    NORMALS = dict(temp=list(range(1, 13)), prcp=[31.0] * 12, txmx=[30.0] * 12)
+
+    def test_monthly(self):
+        index = pd.to_datetime(["2024-02-01", "2024-03-01"])
+        ts = _ts(
+            Granularity.MONTHLY,
+            index,
+            temp=[4.5, None],
+            prcp=[11, 41],
+            txmx=[1, 2],
+            wspd=[1, 1],
+        )
+        df = ms.anomalies(ts, _normals(**self.NORMALS))
+
+        assert df is not None
+        assert df["temp_normal"].tolist() == [2, 3]
+        assert df["temp_anomaly"].iloc[0] == 2.5
+        assert pd.isna(df["temp_anomaly"].iloc[1])
+        assert df["prcp_anomaly"].tolist() == [-20, 10]
+        # Extremes and parameters without normals can't be compared
+        assert not {"txmx_normal", "wspd_normal"} & set(df.columns)
+
+    def test_annual(self):
+        ts = _ts(
+            Granularity.ANNUAL, pd.to_datetime(["2024-01-01"]), temp=[7], prcp=[400]
+        )
+        df = ms.anomalies(ts, _normals(**self.NORMALS))
+        assert df is not None
+        assert df["temp_normal"].iloc[0] == 6.5
+        assert df["prcp_normal"].iloc[0] == 372
+        assert df["prcp_anomaly"].iloc[0] == 28
+
+    def test_annual_needs_all_months(self):
+        ts = _ts(Granularity.ANNUAL, pd.to_datetime(["2024-01-01"]), temp=[7])
+        df = ms.anomalies(ts, _normals(temp=[None] + [1] * 11))
+        assert df is not None
+        assert df["temp_normal"].isna().all()
+
+    def test_daily_is_interpolated_between_months(self):
+        index = pd.to_datetime(["2023-01-31", "2023-02-01", "2023-06-15", "2023-12-31"])
+        ts = _ts(Granularity.DAILY, index, temp=[0] * 4, prcp=[2] * 4)
+        temp = [0, 10, 20, 20, 20, 20, 20, 20, 20, 20, 20, 10]
+        df = ms.anomalies(ts, _normals(temp=temp, prcp=[31.0] * 12))
+        assert df is not None
+        january, february, june, december = df["temp_normal"]
+        assert january == pytest.approx(5, abs=0.3)
+        assert february == pytest.approx(5, abs=0.3)
+        assert june == 20
+        # Wraps around at the end of the year
+        assert december == pytest.approx(5, abs=0.3)
+        assert df["prcp_normal"].iloc[0] == 1
+
+    def test_hourly_totals(self):
+        index = pd.date_range("2023-01-15", periods=2, freq="h", tz="Europe/Berlin")
+        ts = _ts(Granularity.HOURLY, index, prcp=[1, 1])
+        df = ms.anomalies(ts, _normals(prcp=[744.0] * 12))
+        assert df is not None
+        assert df["prcp_normal"].tolist() == [1, 1]
+
+    def test_multiple_stations(self):
+        stations = pd.concat([STATIONS, STATIONS.rename(index={"A": "B"})])
+        options = dict(stations=stations, ids=("A", "B"), multi=True)
+        ts = _annual([2020, 2021], [1, 2], **options)
+        normals = _ts(Granularity.NORMALS, range(1, 13), temp=[1] * 12, **options)
+        df = ms.anomalies(ts, normals)
+        assert df is not None
+        assert df["temp_anomaly"].tolist() == [0, 1, 0, 1]
+
+    def test_without_data(self):
+        empty = ms.TimeSeries(Granularity.NORMALS, STATIONS, None)
+        ts = _annual([2020], [1])
+        df = ms.anomalies(ts, empty)
+        assert df is not None and list(df.columns) == ["temp"]
+        none = ms.TimeSeries(Granularity.DAILY, STATIONS, None)
+        assert ms.anomalies(none, _normals(temp=[1] * 12)) is None
+
+    def test_granularities(self):
+        with pytest.raises(ValueError):
+            ms.anomalies(_annual([2020], [1]), _annual([2020], [1]))
+        with pytest.raises(ValueError):
+            ms.anomalies(_normals(temp=[1] * 12), _normals(temp=[1] * 12))
+
+
+class TestTrend:
+    YEARS = np.arange(1950, 2026)
+    NOISE = np.sin(YEARS * 7.3) * 0.5
+
+    def test_warming(self):
+        trend = ms.trend(
+            _annual(self.YEARS, 10 + (self.YEARS - 1950) * 0.03 + self.NOISE)
+        )
+        assert trend is not None
+        assert (trend.start, trend.end) == (1950, 2025)
+        assert trend.slope == pytest.approx(0.3, abs=0.05)
+        assert trend.start_value == pytest.approx(10, abs=0.3)
+        assert trend.change == pytest.approx(trend.slope * 7.5)
+        assert trend.significant is True
+
+    def test_random_variations(self):
+        trend = ms.trend(_annual(self.YEARS, 10 + self.NOISE))
+        assert trend is not None
+        assert trend.significant is False
+
+    def test_autocorrelation_widens_the_uncertainty(self):
+        # Slow variations look like a trend if the years count as independent
+        slow = 10 + np.sin((self.YEARS - 1950) / 76 * 2 * np.pi)
+        trend = ms.trend(_annual(self.YEARS, slow))
+        assert trend is not None
+        assert trend.significant is False
+
+    def test_needs_30_years(self):
+        assert ms.trend(_annual(range(1997, 2026), [1.0] * 29)) is None
+        assert ms.trend(_annual(range(1996, 2026), [1.0] * 30)) is not None
+
+    def test_ignores_isolated_years(self):
+        years = [1890, 1891, *range(1950, 2000)]
+        trend = ms.trend(_annual(years, [30.0, 30.0] + [10.0] * 50))
+        assert trend is not None
+        assert trend.start == 1950
+        assert trend.slope == pytest.approx(0)
+
+    def test_missing_parameter(self):
+        assert ms.trend(_annual(self.YEARS, self.NOISE), "prcp") is None
+
+    def test_requires_annual_data_of_a_station(self):
+        with pytest.raises(ValueError):
+            ms.trend(_normals(temp=[1] * 12))
+        stations = pd.concat([STATIONS, STATIONS.rename(index={"A": "B"})])
+        with pytest.raises(ValueError):
+            ms.trend(_annual([2020], [1], stations=stations))
+
+
+class TestLatestNormals:
+    def test_goes_back_to_the_latest_period_with_data(self):
+        periods = []
+
+        def fetch(start, end):
+            periods.append((start, end))
+            # The absolute maximum doesn't count: it has a value in any case
+            temp = [1.0 if start <= 1971 else None] * 12
+            return _normals(temp=temp, txmx=[30.0] * 12)
+
+        ts = ms.latest_normals(fetch)
+        assert ts is not None
+        assert periods == [(1991, 2020), (1981, 2010), (1971, 2000)]
+
+    def test_other_parameters_count_if_requested_alone(self):
+        assert ms.latest_normals(lambda s, e: _normals(pres=[1000] * 12)) is not None
+
+    def test_none(self):
+        periods = []
+        assert ms.latest_normals(lambda s, e: periods.append(s)) is None
+        assert periods[-1] == 1881
+
+
+class TestKoppen:
+    @pytest.mark.parametrize(
+        "expected,temp,prcp,latitude",
+        [
+            pytest.param(
+                "Cfb",
+                [2, 3, 7, 11, 15, 19, 21, 20, 16, 11, 6, 3],
+                [44, 39, 39, 37, 60, 55, 64, 61, 48, 50, 47, 55],
+                50,
+                id="Frankfurt",
+            ),
+            pytest.param(
+                "Af",
+                [27, 27, 28, 28, 29, 29, 28, 28, 28, 28, 27, 27],
+                [222, 105, 151, 164, 164, 136, 145, 143, 127, 168, 253, 334],
+                1,
+                id="Singapore",
+            ),
+            pytest.param(
+                "Aw",
+                [24, 25, 27, 29, 30, 29, 28, 27, 28, 29, 28, 26],
+                [0, 0, 0, 0, 10, 540, 800, 500, 340, 80, 10, 5],
+                19,
+                id="Mumbai",
+            ),
+            pytest.param(
+                "BWh",
+                [14, 15, 18, 22, 25, 28, 29, 29, 27, 24, 20, 15],
+                [5, 4, 4, 1, 0, 0, 0, 0, 0, 1, 4, 6],
+                30,
+                id="Cairo",
+            ),
+            pytest.param(
+                "BSk",
+                [0, 1, 5, 9, 14, 20, 24, 23, 18, 11, 5, 0],
+                [10, 11, 23, 43, 55, 43, 53, 41, 34, 25, 16, 9],
+                40,
+                id="Denver",
+            ),
+            pytest.param(
+                "Csb",
+                [11, 12, 13, 13, 14, 15, 15, 16, 17, 16, 13, 11],
+                [112, 105, 78, 41, 17, 5, 1, 2, 2, 24, 60, 126],
+                38,
+                id="San Francisco",
+            ),
+            pytest.param(
+                "Dfb",
+                [-6, -6, -1, 7, 13, 17, 20, 18, 12, 6, 0, -5],
+                [53, 44, 39, 37, 61, 78, 84, 78, 66, 70, 52, 51],
+                56,
+                id="Moscow",
+            ),
+            pytest.param(
+                "Dwa",
+                [-3, 1, 8, 15, 21, 25, 27, 26, 21, 14, 5, -1],
+                [2, 6, 9, 24, 36, 71, 175, 140, 62, 29, 13, 2],
+                40,
+                id="Beijing",
+            ),
+            pytest.param(
+                "ET",
+                [-8, -8, -8, -3, 1, 5, 7, 7, 4, 0, -3, -6],
+                [60, 50, 50, 50, 50, 60, 80, 90, 90, 70, 70, 60],
+                64,
+                id="Nuuk",
+            ),
+            pytest.param(
+                "EF",
+                [-32, -44, -58, -65, -66, -65, -67, -68, -66, -57, -43, -32],
+                [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+                -78,
+                id="Vostok",
+            ),
+            pytest.param(
+                "Cfa",
+                [23, 23, 22, 19, 16, 14, 13, 14, 17, 19, 20, 22],
+                [91, 131, 117, 114, 100, 142, 80, 75, 63, 67, 90, 73],
+                -34,
+                id="Sydney",
+            ),
+            pytest.param(
+                "Csb",
+                [21, 20, 18, 15, 12, 9, 9, 10, 12, 15, 17, 20],
+                [0, 1, 3, 15, 50, 90, 60, 50, 25, 12, 6, 3],
+                -33,
+                id="Santiago",
+            ),
+        ],
+    )
+    def test_classes(self, expected, temp, prcp, latitude):
+        assert ms.koppen(_normals(latitude, temp=temp, prcp=prcp)) == expected
+
+    def test_needs_all_months(self):
+        normals = _normals(temp=[None] + [1] * 11, prcp=[1] * 12)
+        assert ms.koppen(normals) is None
+        assert ms.koppen(_normals(temp=[1] * 12)) is None
+
+    def test_requires_normals_of_a_single_location(self):
+        with pytest.raises(ValueError):
+            ms.koppen(_annual([2020], [1]))
+        stations = pd.concat([STATIONS, STATIONS.rename(index={"A": "B"})])
+        with pytest.raises(ValueError):
+            ms.koppen(_ts(Granularity.NORMALS, [1], stations, temp=[1], prcp=[1]))
