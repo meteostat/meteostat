@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverage, dayNumber, inventoryRange, providersOf } from './inventory';
+import { coverage, dayNumber, granularityOf, inventoryRange, isMerged, isModel, providersOf } from './inventory';
 
 describe('inventoryRange', () => {
   const row = (provider: string, start: string, end: string) => ({
@@ -29,6 +29,17 @@ describe('inventoryRange', () => {
     for (const granularity of ['hourly', 'daily', 'monthly'] as const) {
       expect(inventoryRange(forecasts, granularity)).toBeNull();
     }
+  });
+});
+
+describe('providers', () => {
+  it('tells measurements from models and merged data sets', () => {
+    const ids = ['dwd_poi', 'ghcnd', 'climat', 'dwd_mosmix', 'metno_forecast', 'era5', 'hourly', 'daily_derived'];
+    expect(ids.filter(isModel)).toEqual(['dwd_mosmix', 'metno_forecast', 'era5']);
+    expect(ids.filter(isMerged)).toEqual(['hourly', 'daily_derived']);
+    expect(['isd_lite', 'ghcnd', 'climat', 'new'].map(granularityOf)).toEqual(['hourly', 'daily', 'monthly', 'hourly']);
+    // Providers added later are measurements until the metadata is updated
+    expect([isModel('new'), isMerged('new')]).toEqual([false, false]);
   });
 });
 

@@ -1,14 +1,11 @@
 /**
- * Climate statistics from the monthly and annual data and the normals of the Meteostat API:
- * anomalies, ranks, trends, warming stripes and the climate classification. Free of any
- * framework, units are those of the data.
+ * What the charts and key figures of the webapp need on top of the Meteostat API, which provides
+ * normals, anomalies, trends and the climate class: rows without gaps, ranks, decades and warming
+ * stripes. Free of any framework, units are those of the data.
  */
 import type { Parameter, Row } from './meteostat';
 
 export type Period = [start: number, end: number];
-
-/** WMO standard periods of climate normals, latest first */
-export const NORMAL_PERIODS: Period[] = Array.from({ length: 12 }, (_, i) => [1991 - i * 10, 2020 - i * 10]);
 
 /** Parameters whose months add up to a year (all others are averaged) */
 const TOTALS = new Set<Parameter>(['prcp', 'tsun']);
@@ -73,28 +70,21 @@ const monthBefore = (time: string, months: number): string => {
 };
 
 /** The last `count` months up to `end` (YYYY-MM) compared with the normals, with gaps as null */
-export function recentAnomalies(
-  rows: Row[],
-  normals: Array<number | null>,
-  parameter: Parameter,
-  end: string,
-  count = 12
-): MonthAnomaly[] {
-  const values = new Map(monthValues(rows, parameter).map((m) => [m.time, m.value]));
+export function recentMonths(rows: Row[], parameter: Parameter, end: string, count = 12): MonthAnomaly[] {
+  const byTime = new Map(rows.map((row) => [row.time, row]));
   const result: MonthAnomaly[] = [];
   for (let time = monthBefore(end, count - 1); time <= end; time = nextMonth(time)) {
-    const month = Number(time.slice(5, 7));
-    const value = values.get(time) ?? null;
-    const normal = normals[month - 1] ?? null;
-    const known = value !== null && normal !== null;
+    const row = byTime.get(time);
+    const value = row?.[parameter] ?? null;
+    const normal = row?.normals?.[parameter] ?? null;
     result.push({
       time,
       year: Number(time.slice(0, 4)),
-      month,
+      month: Number(time.slice(5, 7)),
       value,
       normal,
-      anomaly: known ? value - normal : null,
-      percent: known && normal > 0 ? (value / normal) * 100 : null
+      anomaly: row?.anomalies?.[parameter] ?? null,
+      percent: value !== null && normal !== null && normal > 0 ? (value / normal) * 100 : null
     });
   }
   return result;
@@ -178,15 +168,6 @@ export function covers(values: YearValue[], period: Period): boolean {
   return known(values, period).length >= COVERAGE * (period[1] - period[0] + 1);
 }
 
-/**
- * Periods which may have climate normals, latest first. Normals need 27 values of each month, which
- * the years can't tell exactly: a year is missing if one of its months is.
- */
-export function normalPeriods(annual: Row[]): Period[] {
-  const [temp, prcp] = [yearValues(annual, 'temp'), yearValues(annual, 'prcp')];
-  return NORMAL_PERIODS.filter((period) => covers(temp, period) || covers(prcp, period));
-}
-
 /** Reference period for changes: 1961–1990 as in the warming stripes, else the earliest later one with data */
 export function baselinePeriod(values: YearValue[]): Period | null {
   const candidates: Period[] = [
@@ -215,39 +196,6 @@ export function recentChange(values: YearValue[], baseline = baselinePeriod(valu
   const baselineMean = mean(known(values, baseline).map((v) => v.value));
   const recentMean = mean(known(values, recent).map((v) => v.value));
   return { baseline, baselineMean, recent, recentMean, change: recentMean - baselineMean };
-}
-
-export interface Trend {
-  /** Change per decade */
-  perDecade: number;
-  period: Period;
-  /** Whether the trend is distinguishable from random variations (95 %) */
-  significant: boolean;
-  at: (year: number) => number;
-}
-
-/** Linear trend (least squares) of at least 30 years with values */
-export function linearTrend(values: YearValue[], period?: Period): Trend | null {
-  const points = known(values, period);
-  const n = points.length;
-  if (n < 30) return null;
-  const mx = mean(points.map((p) => p.year));
-  const my = mean(points.map((p) => p.value));
-  const sxx = sum(points.map((p) => (p.year - mx) ** 2));
-  const slope = sum(points.map((p) => (p.year - mx) * (p.value - my))) / sxx;
-  const at = (year: number) => my + slope * (year - mx);
-  const residuals = points.map((p) => p.value - at(p.year));
-  const sse = sum(residuals.map((r) => r ** 2));
-  // Consecutive years aren't independent, which reduces the effective number of years (Santer et al. 2000)
-  const autocorrelation = sse > 0 ? Math.max(0, sum(residuals.slice(1).map((r, i) => r * residuals[i])) / sse) : 0;
-  const effective = Math.max(3, (n * (1 - autocorrelation)) / (1 + autocorrelation));
-  const error = Math.sqrt(sse / Math.max(1, effective - 2) / sxx);
-  return {
-    perDecade: slope * 10,
-    period: [points[0].year, points[n - 1].year],
-    significant: Math.abs(slope) > 2 * error,
-    at
-  };
 }
 
 /** Centered moving average over `window` years; null where fewer than 70 % of them have a value */
@@ -342,56 +290,4 @@ export function warmingStripes(values: YearValue[], baseline: Period): Stripe[] 
     const color = STRIPES_PALETTE[Math.min(STRIPES_PALETTE.length - 1, Math.max(0, step))];
     return { year, value, anomaly: value - average, color };
   });
-}
-
-/* Climate classification ----------------------------------------------------- */
-
-/**
- * Köppen–Geiger climate class (e.g. "Cfb") from monthly mean temperatures (°C) and precipitation
- * (mm), after Peel et al. (2007): 0 °C separates temperate and continental climates.
- */
-export function koppen(temp: Array<number | null>, prcp: Array<number | null>, latitude: number): string | null {
-  if (temp.length !== 12 || prcp.length !== 12 || !temp.every(isNumber) || !prcp.every(isNumber)) return null;
-  const t = temp as number[];
-  const p = prcp as number[];
-  const hottest = Math.max(...t);
-  const coldest = Math.min(...t);
-  if (hottest < 10) return hottest > 0 ? 'ET' : 'EF';
-
-  const annualTemp = mean(t);
-  const annualPrcp = sum(p);
-  // April to September: summer on the northern hemisphere
-  const isSummer = (month: number) => (latitude >= 0 ? month >= 3 && month <= 8 : month < 3 || month > 8);
-  const summer = p.filter((_, month) => isSummer(month));
-  const winter = p.filter((_, month) => !isSummer(month));
-
-  // Dry climates: precipitation below a threshold which depends on temperature and season
-  const summerShare = annualPrcp > 0 ? sum(summer) / annualPrcp : 0.5;
-  const threshold = 20 * annualTemp + (summerShare >= 0.7 ? 280 : summerShare <= 0.3 ? 0 : 140);
-  if (annualPrcp < threshold) {
-    return `B${annualPrcp < threshold / 2 ? 'W' : 'S'}${annualTemp >= 18 ? 'h' : 'k'}`;
-  }
-
-  if (coldest >= 18) {
-    const driest = Math.min(...p);
-    if (driest >= 60) return 'Af';
-    return driest >= 100 - annualPrcp / 25 ? 'Am' : 'Aw';
-  }
-
-  const [driestSummer, wettestSummer] = [Math.min(...summer), Math.max(...summer)];
-  const [driestWinter, wettestWinter] = [Math.min(...winter), Math.max(...winter)];
-  const drySummer = driestSummer < 40 && driestSummer < wettestWinter / 3;
-  const dryWinter = driestWinter < wettestSummer / 10;
-  let season = 'f';
-  if (drySummer && dryWinter) season = sum(summer) < sum(winter) ? 's' : 'w';
-  else if (drySummer) season = 's';
-  else if (dryWinter) season = 'w';
-
-  const group = coldest > 0 ? 'C' : 'D';
-  const warmMonths = t.filter((v) => v >= 10).length;
-  let summerType = 'c';
-  if (hottest >= 22) summerType = 'a';
-  else if (warmMonths >= 4) summerType = 'b';
-  else if (group === 'D' && coldest < -38) summerType = 'd';
-  return `${group}${season}${summerType}`;
 }
