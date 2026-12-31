@@ -527,6 +527,13 @@ def interpolate(
         logger.debug("No data available for interpolation. Returning empty TimeSeries.")
         return _create_timeseries(ts, point)
 
+    # fetch() returns local times, but a time series holds its data in naive
+    # UTC and converts it when it's fetched. Local rows also don't sit on full
+    # hours in time zones like Asia/Kolkata (UTC+5:30), which would shift them
+    # when they're grouped by hour
+    if ts.timezone:
+        df = df.tz_convert("UTC", level="time").tz_localize(None, level="time")
+
     # Prepare data with distance and elevation calculations
     df = _prepare_data_with_distances(df, point, elevation_weight)
 
