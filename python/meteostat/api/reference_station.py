@@ -24,8 +24,6 @@ CANDIDATES = 10
 # Years needed for trends, counted from 1900
 MIN_YEARS = 30
 FIRST_YEAR = 1900
-# Longer records aren't better: a closer station is worth more by then
-MAX_YEARS = 80
 # Years needed within the current reference period (80 %), for anomalies
 REFERENCE_PERIOD = (1991, 2020)
 MIN_REFERENCE_YEARS = 24
@@ -33,8 +31,6 @@ MIN_REFERENCE_YEARS = 24
 MAX_ELEVATION_DIFFERENCE = 500
 # 100 m of elevation difference count as 10 km
 ELEVATION_WEIGHT = 100
-# A station which is this much closer (meters) makes up for a year of data
-DISTANCE_PER_YEAR = 2000
 
 
 def reference_station(
@@ -50,9 +46,8 @@ def reference_station(
 
     The station has at least 30 years of measured temperatures, covers the
     current reference period (1991-2020) and is still active. Its elevation
-    differs by at most 500 m from the point's. Of several stations, those with
-    a longer record are preferred, up to 80 years. Distance counts as well:
-    2 km make up for a year of data.
+    differs by at most 500 m from the point's. Of several stations, the
+    closest one is used, with 100 m of elevation difference counting as 10 km.
 
     Parameters
     ----------
@@ -81,24 +76,20 @@ def reference_station(
 
     active_since = _active_since()
     first, last = REFERENCE_PERIOD
-    best: Optional[str] = None
-    best_score = float("-inf")
-    for station_id, distance in candidates["effective_distance"].items():
+    # Closest first
+    for station_id in candidates.index:
         if station_id not in df.index.get_level_values("station"):
             continue
         values = df.xs(station_id, level="station")[Parameter.TEMP].dropna()
         years = pd.DatetimeIndex(values.index).year.to_numpy()
         if (
-            len(years) < MIN_YEARS
-            or years.max() < active_since
-            or ((years >= first) & (years <= last)).sum() < MIN_REFERENCE_YEARS
+            len(years) >= MIN_YEARS
+            and years.max() >= active_since
+            and ((years >= first) & (years <= last)).sum() >= MIN_REFERENCE_YEARS
         ):
-            continue
-        score = min(len(years), MAX_YEARS) - distance / DISTANCE_PER_YEAR
-        if score > best_score:
-            best, best_score = str(station_id), score
+            return station(str(station_id))
 
-    return station(best) if best is not None else None
+    return None
 
 
 def _active_since() -> int:

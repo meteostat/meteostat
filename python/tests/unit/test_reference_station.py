@@ -80,11 +80,13 @@ def _id(point=POINT, **options):
     return station.id if station else None
 
 
-def test_prefers_a_long_active_record_at_a_similar_elevation():
+def test_needs_a_long_active_record_at_a_similar_elevation():
     assert _id() == "AIRPO"
 
 
-def test_elevation_is_optional():
+def test_elevation_is_optional(stations):
+    stations["PEAK0"] = (3500, 2247, 1900, LAST, "dwd_daily")
+    assert _id() == "AIRPO"
     assert _id(ms.Point(47.27, 11.39)) == "PEAK0"
 
 
@@ -97,18 +99,15 @@ def test_radius():
     assert _id(radius=0) is None
 
 
-def test_distance_makes_up_for_years(stations):
-    # 20 more years are worth 40 km
-    stations["AIRPO"] = (4000, 579, LAST - 49, LAST, "ghcnd")
-    stations["FAR00"] = (50000, 577, LAST - 69, LAST, "ghcnd")
+def test_prefers_the_closest_station(stations):
+    # Longer records are no advantage
+    stations["AIRPO"] = (4000, 579, LAST - 34, LAST, "ghcnd")
+    stations["FAR00"] = (9000, 577, 1900, LAST, "ghcnd")
     assert _id() == "AIRPO"
-    stations["FAR00"] = (40000, 577, LAST - 69, LAST, "ghcnd")
-    assert _id() == "FAR00"
 
 
-def test_very_long_records_are_no_advantage(stations):
-    stations["AIRPO"] = (4000, 579, LAST - 87, LAST, "ghcnd")
-    stations["FAR00"] = (23000, 577, 1900, LAST, "ghcnd")
+def test_elevation_counts_as_distance(stations):
+    stations["HILL0"] = (3500, 777, 1951, LAST, "ghcnd")
     assert _id() == "AIRPO"
 
 
