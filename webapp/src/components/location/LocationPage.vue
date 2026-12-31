@@ -130,7 +130,6 @@ provide(LOCATION, {
   type: props.type,
   id: props.id,
   name: computed(() => props.name),
-  latitude: props.latitude,
   timezone: props.timezone,
   source,
   comparison,

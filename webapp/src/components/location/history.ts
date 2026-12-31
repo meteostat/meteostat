@@ -219,9 +219,35 @@ export function summarize(rows: Row[], parameter: Parameter): Summary | null {
   };
 }
 
-/** What is normal for each row; null for rows added by `fillGaps` */
-export const rowNormals = (rows: Row[], parameter: Parameter): Array<number | null> =>
-  rows.map((row) => row.normals?.[parameter] ?? null);
+/** Longest gap in days or hours whose normals are interpolated: within a month they change evenly */
+const MAX_NORMAL_GAP = 31;
+
+/**
+ * What is normal for each row. Rows added by `fillGaps` have no normals of their own: months and
+ * years take those of another year, days are interpolated within short gaps.
+ */
+export function rowNormals(rows: Row[], parameter: Parameter, resolution: Resolution): Array<number | null> {
+  const values = rows.map((row) => row.normals?.[parameter] ?? null);
+  const isAdded = (i: number) => rows[i].normals == null;
+  if (resolution === 'monthly' || resolution === 'annual') {
+    // The normals of a year are the same in every year
+    const key = (row: Row) => (resolution === 'monthly' ? row.time.slice(5, 7) : '');
+    const known = new Map(rows.flatMap((row, i) => (values[i] === null ? [] : [[key(row), values[i]] as const])));
+    return values.map((value, i) => (isAdded(i) ? (known.get(key(rows[i])) ?? null) : value));
+  }
+  for (let i = 1; i < rows.length; i++) {
+    if (!isAdded(i) || values[i - 1] === null) continue;
+    let end = i;
+    while (end < rows.length && isAdded(end)) end++;
+    const [before, after] = [values[i - 1]!, values[end] ?? null];
+    if (after !== null && end - i <= MAX_NORMAL_GAP) {
+      const length = end - i + 1;
+      for (let k = i; k < end; k++) values[k] = before + ((after - before) * (k - i + 1)) / length;
+    }
+    i = end;
+  }
+  return values;
+}
 
 /** Mean or total of the rows with data and what is normal for just these rows */
 export function comparison(rows: Row[], parameter: Parameter): { value: number; normal: number } | null {
