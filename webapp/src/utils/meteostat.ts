@@ -82,8 +82,6 @@ export interface SeriesOptions {
   sources?: boolean;
   /** Compare the values with the climate normals */
   normals?: boolean;
-  /** Normals of the latest period with enough data */
-  latest?: boolean;
   /** Hourly data only */
   timezone?: string | null;
 }
@@ -136,7 +134,6 @@ export function seriesUrl(endpoint: SeriesEndpoint | 'trends', source: Source, o
   if (options.model === false) query.set('model', 'false');
   if (options.sources) query.set('sources', 'true');
   if (options.normals) query.set('normals', 'true');
-  if (options.latest) query.set('latest', 'true');
   return locationUrl(source, endpoint, query);
 }
 
