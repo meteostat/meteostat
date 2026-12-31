@@ -386,7 +386,7 @@ Install additional dependencies with `pip install` before switching to the image
 
 ## Development
 
-The Meteostat API lives in the `api/` folder of the [Meteostat monorepo](https://github.com/meteostat/meteostat). It requires Python 3.11 or later and Meteostat Python 2.3 or later.
+The Meteostat API lives in the `api/` folder of the [Meteostat monorepo](https://github.com/meteostat/meteostat). It requires Python 3.11 or later and the version of Meteostat Python given in `pyproject.toml`.
 
 ```sh
 cd api
