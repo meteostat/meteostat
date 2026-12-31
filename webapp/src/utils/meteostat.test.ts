@@ -67,8 +67,8 @@ describe('climate analysis', () => {
     expect(await fetchReference(POINT)).toBeNull();
     await fetchReference({ ...POINT, station: '10383' });
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-      `${API}/point/reference?lat=52.52&lon=13.405&elevation=34`,
-      `${API}/stations/10383/reference`
+      `${API}/app/reference?lat=52.52&lon=13.405&elevation=34`,
+      `${API}/app/reference?station=10383`
     ]);
   });
 });
