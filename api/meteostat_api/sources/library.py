@@ -19,7 +19,7 @@ import meteostat as ms
 import numpy as np
 import pandas as pd
 from meteostat.api.monthly import DEFAULT_PARAMETERS as NORMALS_DEFAULTS
-from meteostat.core.normals import find_latest
+from meteostat.core.normals import PERIODS, find_latest
 
 from meteostat_api.sources.base import (
     InventoryRecord,
@@ -47,6 +47,12 @@ DEW_POINT_PARAMETERS = ("temp", "rhum")
 NORMALS_PARAMETERS = [
     p for p in NORMALS_DEFAULTS if p not in (ms.Parameter.TXMN, ms.Parameter.TXMX)
 ]
+
+# Most stations per request to the library, see ms.config.block_large_requests
+BATCH_SIZE = 10
+
+# Climate normals of a parameter are complete if they cover the whole year
+MONTHS = 12
 
 # Returns the time series of one or more stations, None if not available
 Fetch = Callable[[Any], ms.TimeSeries | None]
@@ -98,12 +104,30 @@ class _Point:
         """
         return self._interpolate(fetch(stations))
 
+    def load_each(self, fetches: list[Fetch]) -> _Loaded | None:
+        """
+        Data of the nearest stations which have any, selected separately for
+        each of ``fetches``
+        """
+        return self.combine(
+            [ms.nearest(fetch, self.candidates, limit=self.limit) for fetch in fetches]
+        )
+
+    def combine(self, series: list[ms.TimeSeries | None]) -> _Loaded | None:
+        """
+        Interpolates several time series together, e.g. of different parameters
+        """
+        found = [ts for ts in series if ts is not None and not ts.empty]
+        return self._interpolate(ms.merge(found)) if found else None
+
     def _interpolate(self, ts: ms.TimeSeries | None) -> _Loaded | None:
         if ts is None or ts.empty:
             return None
+        stations = {str(station) for station in ts.stations.index}
         return _Loaded(
             ms.interpolate(ts, self.location, **self.settings),
-            [str(station) for station in ts.stations.index],
+            # Closest first
+            [station for station in self.candidates if station in stations],
         )
 
 
@@ -506,7 +530,7 @@ class LibraryTimeSeriesSource:
         if request.granularity == "normals":
             return self._normals_data(target, request)
 
-        loaded = target.load(lambda stations: self._series(stations, request))
+        loaded = self._load(target, request)
         if loaded is None:
             return TimeSeriesData(df=None)
         df = loaded.ts.fetch(sources=True)
@@ -519,6 +543,23 @@ class LibraryTimeSeriesSource:
         return TimeSeriesData(
             df=df, stations=self._stations(target, loaded), normals_period=period
         )
+
+    def _load(self, target: Target, request: TimeSeriesRequest) -> _Loaded | None:
+        def series(stations: Any) -> ms.TimeSeries:
+            return self._series(stations, request)
+
+        if not isinstance(target, _Point) or DEW_POINT not in request.parameters:
+            return target.load(series)
+
+        # Stations without the humidity must not take the place of those which
+        # the dew point can be calculated from
+        dew_point = replace(request, parameters=[DEW_POINT])
+        fetches = [_with_dew_point(lambda stations: self._series(stations, dew_point))]
+        others = [p for p in request.parameters if p != DEW_POINT]
+        if others:
+            rest = replace(request, parameters=others)
+            fetches.append(lambda stations: self._series(stations, rest))
+        return target.load_each(fetches)
 
     @staticmethod
     def _stations(target: Target, loaded: _Loaded) -> list[str] | None:
@@ -556,41 +597,19 @@ class LibraryTimeSeriesSource:
         parameters: list[ms.Parameter],
         model: bool,
         period: tuple[int, int] | None = None,
-        available: Callable[[list[str]], list[str]] | None = None,
     ) -> _Loaded | None:
         """
         Climate normals of a period, or of the latest one with enough data
-
-        ``available`` reduces the stations which have normals to those which are
-        an option.
         """
-        loaded: list[_Loaded] = []
 
-        def fetch(start: int, end: int) -> ms.TimeSeries | None:
-            def normals(stations: Any) -> ms.TimeSeries:
-                return ms.normals(
+        def load(start: int, end: int) -> _Loaded | None:
+            return target.load(
+                lambda stations: ms.normals(
                     stations, start, end, parameters=parameters, model=model
                 )
+            )
 
-            def limited(stations: list[str]) -> ms.TimeSeries | None:
-                # Most stations have no normals: don't check the others first
-                ts = ms.nearest(normals, stations, limit=len(stations))
-                if ts is None or available is None:
-                    return ts
-                found = [str(station) for station in ts.stations.index]
-                suitable = available(found)
-                if suitable == found:
-                    return ts
-                return normals(suitable) if suitable else None
-
-            result = target.load(normals if available is None else limited)
-            if result is None:
-                return None
-            loaded.append(result)
-            return result.ts
-
-        ts = fetch(*period) if period else find_latest(fetch, parameters)
-        return next((result for result in loaded if result.ts is ts), None)
+        return load(*period) if period else _find_latest(load, parameters)
 
     def _normals_data(
         self, target: Target, request: TimeSeriesRequest
@@ -600,10 +619,10 @@ class LibraryTimeSeriesSource:
         if isinstance(request.start, int) and isinstance(request.end, int):
             requested = (request.start, request.end)
         normals = self._normals(target, parameters, request.model, requested)
-        if normals is None:
-            return TimeSeriesData(df=None, completeness=0)
-
-        start, end = period = requested or _period(normals.ts)
+        # Without normals, the completeness is that of the default period
+        start, end = period = requested or (
+            _period(normals.ts) if normals is not None else PERIODS[0]
+        )
 
         def monthly(stations: Any) -> ms.TimeSeries:
             return ms.monthly(
@@ -617,13 +636,16 @@ class LibraryTimeSeriesSource:
         # Of the same stations
         months = (
             target.load_from(normals.stations, monthly)
-            if isinstance(target, _Point)
+            if isinstance(target, _Point) and normals is not None
             else target.load(monthly)
         )
-        completeness = months.ts.completeness() if months is not None else None
+        ratio = months.ts.completeness() if months is not None else None
+        completeness = round(100 * min(ratio or 0, 1))
+        if normals is None:
+            return TimeSeriesData(df=None, completeness=completeness)
         return TimeSeriesData(
             df=normals.ts.fetch(sources=True),
-            completeness=round(100 * min(completeness or 0, 1)),
+            completeness=completeness,
             stations=self._stations(target, normals),
             normals_period=period,
             climate=ms.koppen(normals.ts),
@@ -646,20 +668,11 @@ class LibraryTimeSeriesSource:
         if not parameters:
             return None
 
-        selected = replace(request, parameters=[str(p) for p in parameters])
-
-        def series(stations: Any) -> ms.TimeSeries:
-            return self._series(stations, selected)
-
         reference = None
         if isinstance(target, _Point):
-            # Only stations which have both normals and data can tell what's
-            # normal in comparison with this data
-            normals = self._normals(
-                target, parameters, request.model, available=_with_data(series)
+            normals, reference = self._point_normals(
+                target, loaded, parameters, request
             )
-            if normals is not None and set(normals.stations) != set(loaded.stations):
-                reference = target.load_from(normals.stations, series)
         else:
             normals = self._normals(target, parameters, request.model)
         if normals is None:
@@ -681,22 +694,176 @@ class LibraryTimeSeriesSource:
             )
         return _period(normals.ts)
 
+    def _point_normals(
+        self,
+        point: _Point,
+        loaded: _Loaded,
+        parameters: list[ms.Parameter],
+        request: TimeSeriesRequest,
+    ) -> tuple[_Loaded | None, _Loaded | None]:
+        """
+        The latest climate normals to compare a point's data with, and the data
+        of the stations they come from if these aren't the ones of the data
 
-def _with_data(series: Fetch) -> Callable[[list[str]], list[str]]:
+        Only stations which have both normals and data of a parameter can tell
+        what's normal in comparison with this data. That's why the stations are
+        selected separately for each parameter.
+        """
+
+        def series(stations: list[str], names: list[ms.Parameter]) -> ms.TimeSeries:
+            selected = replace(request, parameters=[str(p) for p in names])
+            return self._series(stations, selected)
+
+        available = _Available(lambda stations: series(stations, parameters))
+        selections: list[tuple[_Loaded, dict[ms.Parameter, list[str]]]] = []
+
+        def load(start: int, end: int) -> _Loaded | None:
+            def normals(stations: list[str], names: list[ms.Parameter]) -> Any:
+                return ms.normals(
+                    stations, start, end, parameters=names, model=request.model
+                )
+
+            selection = _select(point, parameters, normals, available)
+            result = point.combine(_by_stations(selection, normals))
+            if result is not None:
+                selections.append((result, selection))
+            return result
+
+        found = _find_latest(load, parameters)
+        if found is None:
+            return None, None
+        selection = next(chosen for result, chosen in selections if result is found)
+        of_data = available(loaded.stations)
+        if all(
+            set(stations) == {s for s in loaded.stations if parameter in of_data[s]}
+            for parameter, stations in selection.items()
+        ):
+            return found, None
+        return found, point.combine(_by_stations(selection, series))
+
+
+def _find_latest(
+    load: Callable[[int, int], _Loaded | None], parameters: list[ms.Parameter]
+) -> _Loaded | None:
     """
-    Reduces a list of stations to those with data
+    ``find_latest()``, but with the stations of the climate normals
     """
-    known: dict[str, bool] = {}
+    results: list[_Loaded] = []
 
-    def available(stations: list[str]) -> list[str]:
-        unknown = [station for station in stations if station not in known]
-        if unknown:
-            ts = ms.nearest(series, unknown, limit=len(unknown))
-            found = set(ts.stations.index) if ts is not None else set()
-            known.update({station: station in found for station in unknown})
-        return [station for station in stations if known[station]]
+    def fetch(start: int, end: int) -> ms.TimeSeries | None:
+        result = load(start, end)
+        if result is None:
+            return None
+        results.append(result)
+        return result.ts
 
-    return available
+    ts = find_latest(fetch, parameters)
+    return next((result for result in results if result.ts is ts), None)
+
+
+def _values(ts: ms.TimeSeries | None) -> pd.DataFrame | None:
+    """
+    Which values of several stations there are
+    """
+    df = ts.fetch() if ts is not None else None
+    return df.notna() if df is not None and not df.empty else None
+
+
+class _Available:
+    """
+    The parameters which stations have data for, each station is loaded once
+    """
+
+    def __init__(self, fetch: Fetch) -> None:
+        self.fetch = fetch
+        self.known: dict[str, set[str]] = {}
+
+    def __call__(self, stations: list[str]) -> dict[str, set[str]]:
+        unknown = [station for station in stations if station not in self.known]
+        # The library limits the number of stations per request
+        for offset in range(0, len(unknown), BATCH_SIZE):
+            batch = unknown[offset : offset + BATCH_SIZE]
+            self.known.update({station: set() for station in batch})
+            values = _values(self.fetch(batch))
+            if values is None:
+                continue
+            for station, row in values.groupby(level="station").any().iterrows():
+                self.known[str(station)] = {str(p) for p in row.index[row]}
+        return {station: self.known[station] for station in stations}
+
+
+def _select(
+    point: _Point,
+    parameters: list[ms.Parameter],
+    normals: Callable[[list[str], list[ms.Parameter]], ms.TimeSeries | None],
+    available: _Available,
+) -> dict[ms.Parameter, list[str]]:
+    """
+    The nearest stations with both climate normals and data, for each parameter
+
+    Like in ``ms.nearest()``, normals which don't cover all months only count
+    if no station has complete ones.
+    """
+    complete: dict[ms.Parameter, list[str]] = {p: [] for p in parameters}
+    partial: dict[ms.Parameter, list[str]] = {p: [] for p in parameters}
+
+    for offset in range(0, len(point.candidates), point.limit):
+        missing = [p for p in parameters if len(complete[p]) < point.limit]
+        if not missing:
+            break
+        batch = point.candidates[offset : offset + point.limit]
+        values = _values(normals(batch, missing))
+        if values is None:
+            continue
+        months = values.groupby(level="station").sum()
+        # Most stations have no normals: don't check the data of the others
+        stations = [s for s in batch if s in months.index and months.loc[s].any()]
+        of_data = available(stations)
+        for parameter in missing:
+            if parameter not in months.columns:
+                continue
+            for station in stations:
+                count = months.loc[station, parameter]
+                if count and parameter in of_data[station]:
+                    group = complete if count >= MONTHS else partial
+                    group[parameter].append(station)
+
+    selection = {p: (complete[p] or partial[p])[: point.limit] for p in parameters}
+    return {p: stations for p, stations in selection.items() if stations}
+
+
+def _by_stations(
+    selection: dict[ms.Parameter, list[str]],
+    fetch: Callable[[list[str], list[ms.Parameter]], ms.TimeSeries | None],
+) -> list[ms.TimeSeries | None]:
+    """
+    Loads each parameter from its stations, those with the same ones together
+    """
+    groups: dict[tuple[str, ...], list[ms.Parameter]] = {}
+    for parameter, stations in selection.items():
+        groups.setdefault(tuple(stations), []).append(parameter)
+    return [fetch(list(stations), names) for stations, names in groups.items()]
+
+
+def _with_dew_point(fetch: Fetch) -> Fetch:
+    """
+    Leaves out stations which never have all values that the dew point is
+    calculated from at the same time
+    """
+
+    def complete(stations: list[str]) -> ms.TimeSeries | None:
+        ts = fetch(stations)
+        values = _values(ts)
+        if values is None:
+            return None
+        values = values.reindex(columns=list(DEW_POINT_PARAMETERS), fill_value=False)
+        found = values.all(axis=1).groupby(level="station").any()
+        suitable = [s for s in stations if found.get(s, False)]
+        if suitable == stations:
+            return ts
+        return fetch(suitable) if suitable else None
+
+    return complete
 
 
 class LibraryClimateSource:
