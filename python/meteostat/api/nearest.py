@@ -24,8 +24,9 @@ def nearest(
 
     Many stations lack data for a certain period or parameter. This function
     goes through the stations in the given order until ``limit`` of them have
-    at least one value, or for climate normals, a parameter with normals for
-    all months. It only loads as many stations as are still missing.
+    at least one value. It only loads as many stations as are still missing.
+    Climate normals only count if a parameter has them for all months, unless
+    there are no such stations.
     The result can be interpolated using ``ms.interpolate()``.
 
     Parameters
@@ -56,23 +57,32 @@ def nearest(
         )
     ]
     series: List[TimeSeries] = []
+    # Stations with climate normals for some months only
+    partial: List[TimeSeries] = []
     found = 0
     offset = 0
 
     while found < limit and offset < len(ids):
         batch = ids[offset : offset + limit - found]
         offset += len(batch)
-        ts = _with_data(fetch(batch))
+        data = fetch(batch)
+        ts = _with_data(data)
         if ts is not None:
             series.append(ts)
             found += len(ts.stations)
+        elif not series and data is not None:
+            rest = _with_data(data, complete=False)
+            if rest is not None and sum(len(p.stations) for p in partial) < limit:
+                partial.append(rest)
 
+    series = series or partial
     return merge(series) if series else None
 
 
-def _with_data(ts: Optional[TimeSeries]) -> Optional[TimeSeries]:
+def _with_data(ts: Optional[TimeSeries], complete: bool = True) -> Optional[TimeSeries]:
     """
-    Reduce a time series to the stations which have at least one valid value
+    Reduce a time series to the stations which have at least one valid value,
+    and to those with complete climate normals if ``complete``
     """
     if ts is None:
         return None
@@ -83,7 +93,7 @@ def _with_data(ts: Optional[TimeSeries]) -> Optional[TimeSeries]:
         return None
 
     if ts.granularity is Granularity.NORMALS:
-        df = _complete_normals(df)
+        df = _normals(df, complete)
         if df.columns.empty:
             return None
 
@@ -106,15 +116,18 @@ def _with_data(ts: Optional[TimeSeries]) -> Optional[TimeSeries]:
     )
 
 
-def _complete_normals(df: pd.DataFrame) -> pd.DataFrame:
+def _normals(df: pd.DataFrame, complete: bool) -> pd.DataFrame:
     """
-    Only the climate normals which cover all months of a station
+    Only the climate normals, and if ``complete``, those which cover all months
+    of a station
 
     Stations with normals for some months only would distort interpolated
     normals: the months would come from different stations.
     """
     # Absolute extremes have values even if there are too few years
     df = df.drop(columns=[Parameter.TXMN, Parameter.TXMX], errors="ignore")
+    if not complete:
+        return df
     if "station" not in df.index.names:
         return df.where(df.notna().sum() == 12)
     return df.where(df.notna().groupby(level="station").transform("sum") == 12)

@@ -118,5 +118,21 @@ def test_normals_need_all_months(months):
     assert list(ts.stations.index) == ["2"]
 
 
+@pytest.mark.parametrize("months,expected", [(0, None), (6, ["1"])])
+def test_incomplete_normals_if_there_are_no_others(months, expected):
+    index = pd.MultiIndex.from_product(
+        [["1"], range(1, 13), ["dwd_monthly"]], names=["station", "time", "source"]
+    )
+    temp = pd.array([1.0] * months + [None] * (12 - months), dtype="Float64")
+    df = pd.DataFrame({"temp": temp, "txmx": 30.0}, index=index)
+    stations = pd.DataFrame(
+        {"latitude": [50.0], "longitude": [8.0], "elevation": [100]},
+        index=pd.Index(["1"], name="id"),
+    )
+    normals = ms.TimeSeries(ms.Granularity.NORMALS, stations, df, multi_station=True)
+    ts = ms.nearest(lambda ids: normals, ["1"])
+    assert (list(ts.stations.index) if ts is not None else None) == expected
+
+
 def test_batches_without_a_time_series():
     assert ms.nearest(lambda ids: None, ["1", "2"]) is None
