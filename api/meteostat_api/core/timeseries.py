@@ -1,5 +1,5 @@
 """
-Time series: hourly, daily and monthly data and climate normals
+Time series: hourly, daily, monthly and annual data and climate normals
 
 The functions here are shared by station and point data.
 """
@@ -30,7 +30,12 @@ from meteostat_api.core.validation import ListValue
 from meteostat_api.sources import TimeSeriesData, TimeSeriesRequest
 
 # Granularities of time series (normals have their own functions)
-SERIES = (Granularity.HOURLY, Granularity.DAILY, Granularity.MONTHLY)
+SERIES = (
+    Granularity.HOURLY,
+    Granularity.DAILY,
+    Granularity.MONTHLY,
+    Granularity.ANNUAL,
+)
 
 # Decimal places of returned values (after unit conversion)
 DECIMALS = 3
@@ -97,8 +102,10 @@ def options(
         tz = "UTC"
         if granularity is Granularity.DAILY:
             period = validation.daily_period(start, end, settings.daily_max_days)
-        else:
+        elif granularity is Granularity.MONTHLY:
             period = validation.monthly_period(start, end)
+        else:
+            period = validation.annual_period(start, end)
     return Options(
         granularity=granularity,
         parameters=selected,
@@ -131,6 +138,8 @@ def _time_formatter(granularity: Granularity, tz: str) -> Callable[[Any], str | 
         return lambda value: pd.Timestamp(value).strftime("%Y-%m-%d")
     if granularity is Granularity.MONTHLY:
         return lambda value: pd.Timestamp(value).strftime("%Y-%m")
+    if granularity is Granularity.ANNUAL:
+        return lambda value: pd.Timestamp(value).strftime("%Y")
     return lambda value: int(value)
 
 
@@ -270,7 +279,7 @@ def station_timeseries(
     sources: bool | None = None,
 ) -> TimeSeriesResponse:
     """
-    Get a weather station's hourly, daily or monthly data
+    Get a weather station's hourly, daily, monthly or annual data
     """
     granularity = parse_granularity(granularity)
     record = require_station(context, station)

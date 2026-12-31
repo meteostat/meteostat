@@ -26,7 +26,8 @@ PARAMETERS: dict[Granularity, list[str]] = {
     Granularity.HOURLY: [str(p) for p in HOURLY_DEFAULTS],
     Granularity.DAILY: [str(p) for p in DAILY_DEFAULTS],
     Granularity.MONTHLY: [str(p) for p in MONTHLY_DEFAULTS],
-    # Climate normals are computed from monthly data
+    # Annual data and climate normals are computed from monthly data
+    Granularity.ANNUAL: [str(p) for p in MONTHLY_DEFAULTS],
     Granularity.NORMALS: [str(p) for p in MONTHLY_DEFAULTS],
 }
 

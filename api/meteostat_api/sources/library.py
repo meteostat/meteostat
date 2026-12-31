@@ -462,7 +462,7 @@ def _nearest_with_data(
 class LibraryTimeSeriesSource:
     """
     Time series through ``ms.hourly()``, ``ms.daily()``, ``ms.monthly()``,
-    ``ms.normals()`` and ``ms.interpolate()``
+    ``ms.annual()``, ``ms.normals()`` and ``ms.interpolate()``
     """
 
     def _timeseries(self, target: Any, request: TimeSeriesRequest) -> ms.TimeSeries:
@@ -500,6 +500,15 @@ class LibraryTimeSeriesSource:
                 target,
                 start,  # type: ignore[arg-type]
                 end,  # type: ignore[arg-type]
+                parameters=parameters,
+                model=request.model,
+            )
+        if granularity == "annual":
+            start, end = request.start, request.end
+            return ms.annual(
+                target,
+                start.year if isinstance(start, date) else None,
+                end.year if isinstance(end, date) else None,
                 parameters=parameters,
                 model=request.model,
             )

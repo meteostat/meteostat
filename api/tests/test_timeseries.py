@@ -173,13 +173,55 @@ def test_monthly_open_range(client, sources):
     assert _last_request(sources).start is None
 
 
+def test_annual(client, sources):
+    body = client.get(
+        "/stations/10637/annual?start=2020&end=2022&parameters=temp"
+    ).json()
+
+    assert [row["time"] for row in body["data"]] == ["2020", "2021", "2022"]
+    assert list(body["data"][0]) == ["time", "temp"]
+    request = _last_request(sources)
+    assert (request.start, request.end) == (date(2020, 1, 1), date(2022, 12, 31))
+
+
+@pytest.mark.parametrize(
+    "query, start, end",
+    [
+        ("", None, None),
+        ("?start=2010", date(2010, 1, 1), None),
+        ("?end=2010", None, date(2010, 12, 31)),
+    ],
+)
+def test_annual_open_range(client, sources, query, start, end):
+    response = client.get(f"/stations/10637/annual{query}")
+
+    assert response.status_code == 200
+    assert (_last_request(sources).start, _last_request(sources).end) == (start, end)
+
+
+@pytest.mark.parametrize(
+    "query, name",
+    [
+        ("start=2020-01", "start"),
+        ("end=20", "end"),
+        ("start=2020&end=2010", "end"),
+        ("parameters=coco", "parameters"),
+    ],
+)
+def test_annual_invalid(client, query, name):
+    response = client.get(f"/stations/10637/annual?{query}")
+
+    assert response.status_code == 400
+    assert response.json()["invalid_params"][0]["name"] == name
+
+
 def test_daily_ten_years(client):
     response = client.get("/stations/10637/daily?start=2015-01-01&end=2024-12-31")
 
     assert response.status_code == 200
 
 
-@pytest.mark.parametrize("granularity", ["daily", "monthly"])
+@pytest.mark.parametrize("granularity", ["daily", "monthly", "annual"])
 async def test_timezone_only_hourly(client, mcp_client, granularity):
     response = client.get(
         f"/stations/10637/{granularity}?timezone=Europe/Berlin"

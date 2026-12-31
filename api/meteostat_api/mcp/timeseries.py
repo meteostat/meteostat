@@ -29,7 +29,7 @@ from meteostat_api.mcp.params import (
 from meteostat_api.mcp.results import READ_ONLY, output_schema, result
 
 WeatherParameters = parameters(
-    Granularity.HOURLY, Granularity.DAILY, Granularity.MONTHLY
+    Granularity.HOURLY, Granularity.DAILY, Granularity.MONTHLY, Granularity.ANNUAL
 )
 NormalsParameters = parameters(Granularity.NORMALS)
 
@@ -46,9 +46,9 @@ def register(mcp: FastMCP, context: Context) -> None:
         annotations=READ_ONLY,
         output_schema=output_schema(TimeSeriesResult),
         description=cleandoc(f"""
-        Get historical weather data (hourly, daily or monthly) for a weather
-        station, or for any location (lat/lon, optionally elevation), which
-        is computed from nearby weather stations.
+        Get historical weather data (hourly, daily, monthly or annual) for a
+        weather station, or for any location (lat/lon, optionally elevation),
+        which is computed from nearby weather stations.
 
         Date formats and limits by granularity (end is inclusive):
         - hourly: start/end as ISO 8601 date or datetime (e.g. '2024-07-01'
@@ -57,9 +57,11 @@ def register(mcp: FastMCP, context: Context) -> None:
         - daily: start/end as YYYY-MM-DD, required, at most
           {settings.daily_max_days} days.
         - monthly: start/end as YYYY-MM, optional.
+        - annual: start/end as YYYY, optional. Complete years only, so use
+          monthly data for the current year. Suited for long-term trends.
 
         Returns `meta` (units, attribution, licenses) and `data`: one row per
-        hour/day/month with data (periods without any data are left out;
+        hour/day/month/year with data (periods without any data are left out;
         missing values within a row are null). For locations, `meta` also has
         the rounded `location` and the `stations` used.
 
@@ -75,8 +77,8 @@ def register(mcp: FastMCP, context: Context) -> None:
         granularity: Annotated[
             str,
             Field(
-                description="hourly, daily or monthly",
-                json_schema_extra={"enum": ["hourly", "daily", "monthly"]},
+                description="hourly, daily, monthly or annual",
+                json_schema_extra={"enum": [str(g) for g in timeseries.SERIES]},
             ),
         ],
         station: OptionalStationId = None,

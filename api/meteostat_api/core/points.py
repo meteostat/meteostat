@@ -135,8 +135,8 @@ def point_timeseries(
     sources: bool | None = None,
 ) -> PointTimeSeriesResponse:
     """
-    Get hourly, daily or monthly data for a point, interpolated from nearby
-    stations
+    Get hourly, daily, monthly or annual data for a point, interpolated from
+    nearby stations
     """
     granularity = timeseries.parse_granularity(granularity)
     location = point(lat, lon, elevation)

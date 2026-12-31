@@ -330,7 +330,7 @@ class DataRow(_Row):
 
     time: str | int = Field(
         description="Hourly: ISO 8601 datetime with offset; daily: YYYY-MM-DD; "
-        "monthly: YYYY-MM; normals: month (1-12)"
+        "monthly: YYYY-MM; annual: YYYY; normals: month (1-12)"
     )
     sources: dict[str, str] | None = Field(
         default=None, description="Provider(s) of each value (with sources=true)"
