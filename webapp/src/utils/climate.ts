@@ -3,7 +3,7 @@
  * normals, anomalies, trends and the climate class: rows without gaps, ranks, decades and warming
  * stripes. Free of any framework, units are those of the data.
  */
-import type { Parameter, Row } from './meteostat';
+import type { Parameter, Row, Series } from './meteostat';
 
 export type Period = [start: number, end: number];
 
@@ -70,17 +70,23 @@ const monthBefore = (time: string, months: number): string => {
 };
 
 /** The last `count` months up to `end` (YYYY-MM) compared with the normals, with gaps as null */
-export function recentMonths(rows: Row[], parameter: Parameter, end: string, count = 12): MonthAnomaly[] {
-  const byTime = new Map(rows.map((row) => [row.time, row]));
+export function recentMonths(
+  { data, meta }: Pick<Series, 'data' | 'meta'>,
+  parameter: Parameter,
+  end: string,
+  count = 12
+): MonthAnomaly[] {
+  const byTime = new Map(data.map((row) => [row.time, row]));
   const result: MonthAnomaly[] = [];
   for (let time = monthBefore(end, count - 1); time <= end; time = nextMonth(time)) {
     const row = byTime.get(time);
     const value = row?.[parameter] ?? null;
-    const normal = row?.normals?.[parameter] ?? null;
+    const month = Number(time.slice(5, 7));
+    const normal = meta.normals?.[parameter]?.[month - 1] ?? null;
     result.push({
       time,
       year: Number(time.slice(0, 4)),
-      month: Number(time.slice(5, 7)),
+      month,
       value,
       normal,
       anomaly: row?.anomalies?.[parameter] ?? null,
