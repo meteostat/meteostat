@@ -118,12 +118,6 @@ function locationQuery(source: Source): URLSearchParams {
   return query;
 }
 
-function locationUrl(source: Source, endpoint: string, query: URLSearchParams): string {
-  const path = source.station ? `/stations/${encodeURIComponent(source.station)}/${endpoint}` : `/point/${endpoint}`;
-  const search = query.toString();
-  return `${API}${path}${search ? `?${search}` : ''}`;
-}
-
 export function seriesUrl(endpoint: SeriesEndpoint | 'trends', source: Source, options: SeriesOptions = {}): string {
   const query = locationQuery(source);
   if (options.start !== undefined) query.set('start', String(options.start));
@@ -134,13 +128,16 @@ export function seriesUrl(endpoint: SeriesEndpoint | 'trends', source: Source, o
   if (options.model === false) query.set('model', 'false');
   if (options.sources) query.set('sources', 'true');
   if (options.normals) query.set('normals', 'true');
-  return locationUrl(source, endpoint, query);
+  const path = source.station ? `/stations/${encodeURIComponent(source.station)}/${endpoint}` : `/point/${endpoint}`;
+  const search = query.toString();
+  return `${API}${path}${search ? `?${search}` : ''}`;
 }
 
 /** Interpolating the full history of ten stations takes a few seconds */
 const TIMEOUT = 45_000;
 
-/** Interpolated data: the API works on four requests per visitor at a time and rejects others (429) */
+/** Data of many stations: the API works on four requests per visitor at a time and rejects others (429) */
+const HEAVY = [`${API}/point/`, `${API}/app/reference`];
 const MAX_POINT_REQUESTS = 3;
 /** Waiting times before a request the API was too busy for is repeated */
 const RETRY_DELAYS = [1000, 2000, 4000];
@@ -212,7 +209,7 @@ export function cachedJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   }
   const controller = new AbortController();
   const load = () => patient(() => fetchJson<T>(url, { timeout: TIMEOUT, signal: controller.signal }));
-  const promise = url.startsWith(`${API}/point/`) ? queued(load, controller.signal) : load();
+  const promise = HEAVY.some((prefix) => url.startsWith(prefix)) ? queued(load, controller.signal) : load();
   const added: CacheEntry = { time: Date.now(), promise, controller, users: 0, settled: false };
   cache.delete(url);
   cache.set(url, added);
@@ -270,7 +267,8 @@ export async function fetchTrends(
 
 /** The nearby station with a long record for comparisons over time, null if there is none */
 export async function fetchReference(source: Source): Promise<Station | null> {
-  return (await cachedJson<{ data: Station | null }>(locationUrl(source, 'reference', locationQuery(source)))).data;
+  const query = source.station ? new URLSearchParams({ station: source.station }) : locationQuery(source);
+  return (await cachedJson<{ data: Station | null }>(`${API}/app/reference?${query}`)).data;
 }
 
 /** The nearest weather stations of a location, ordered by distance */
