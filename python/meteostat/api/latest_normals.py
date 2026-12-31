@@ -71,5 +71,5 @@ def _months(values: pd.Series) -> pd.Series:
     """
     values = values.dropna()
     if "station" in values.index.names:
-        return values.groupby(level="station").size()
+        return values.groupby(level="station").count()
     return pd.Series([len(values)] if len(values) else [], dtype="int64")

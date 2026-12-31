@@ -81,7 +81,7 @@ def reference_station(
         if station_id not in df.index.get_level_values("station"):
             continue
         values = df.xs(station_id, level="station")[Parameter.TEMP].dropna()
-        years = pd.DatetimeIndex(values.index).year.to_numpy()
+        years = pd.Series(values.index).dt.year.to_numpy()
         if (
             len(years) >= MIN_YEARS
             and years.max() >= active_since

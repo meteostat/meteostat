@@ -163,16 +163,17 @@ def _expected(
         year = months.sum() if aggregation == "sum" else months.mean()
         return np.full(len(time), year)
 
-    month = time.month.to_numpy() - 1
+    dates = pd.Series(time).dt
+    month = dates.month.to_numpy() - 1
     if granularity is Granularity.MONTHLY:
         return months[month]
 
-    days = time.days_in_month.to_numpy()
+    days = dates.days_in_month.to_numpy()
     if aggregation == "sum":
         hours = 24 if granularity is Granularity.HOURLY else 1
         return months[month] / days / hours
 
     # Between the middles of this month and of the previous or next one
-    position = (time.day.to_numpy() - 0.5) / days - 0.5
+    position = (dates.day.to_numpy() - 0.5) / days - 0.5
     other = (month + np.where(position < 0, -1, 1)) % 12
     return months[month] + (months[other] - months[month]) * np.abs(position)
