@@ -11,7 +11,7 @@ Get climate normals of the latest reference period with enough data.
 - **Type:** _Function_
 - **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/latest_normals.py)
 
-Weather stations which closed or opened within the current reference period (1991–2020) often have climate normals of an earlier one. This function goes back in steps of ten years, down to 1881–1910, until there are normals of temperature or precipitation (of any parameter if neither is requested).
+Weather stations which closed or opened within the current reference period (1991–2020) often have climate normals of an earlier one. This function goes back in steps of ten years, down to 1881–1910, until temperature and precipitation have normals for all months, as far as they have any. If there's no such period, it's the latest one with some of these normals, or with those of any other parameter.
 
 ## Parameters
 

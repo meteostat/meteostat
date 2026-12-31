@@ -23,6 +23,11 @@ Each value is compared with what is normal for its time of the year:
 | --- | --- | --- | --- |
 | `ts` | Hourly, daily, monthly or annual data | [`TimeSeries`](./meteostat.TimeSeries.md) | Required |
 | `normals` | Climate normals of the same station(s) or of a single location, e.g. from [`ms.normals`](./meteostat.normals.md) | [`TimeSeries`](./meteostat.TimeSeries.md) | Required |
+| `reference` | For interpolated data, see below | [`TimeSeries`](./meteostat.TimeSeries.md) | `None` |
+
+### Interpolated data
+
+Fewer stations have climate normals than data. If data and normals of a location are interpolated from different stations, e.g. in the mountains, the difference between these stations looks like an anomaly. `reference` avoids this: it's data for the same time and location, but interpolated from the stations which the normals are based on. The normals are adjusted by the mean difference between `ts` and `reference`, and those of totals by their ratio if there's at least a year of data.
 
 ## Returns
 

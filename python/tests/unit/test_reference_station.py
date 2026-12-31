@@ -41,10 +41,13 @@ def mocks(mocker, stations):
 
     def inventory(ids):
         rows = {
-            (k, stations[k][4], "temp"): [pd.Timestamp(stations[k][3], 12, 31)]
+            (k, stations[k][4], "temp"): [
+                pd.Timestamp(stations[k][2], 1, 1),
+                pd.Timestamp(stations[k][3], 12, 31),
+            ]
             for k in ids
         }
-        df = pd.DataFrame.from_dict(rows, orient="index", columns=["end"])
+        df = pd.DataFrame.from_dict(rows, orient="index", columns=["start", "end"])
         df.index = pd.MultiIndex.from_tuples(
             df.index, names=["station", "provider", "parameter"]
         )
@@ -108,6 +111,12 @@ def test_prefers_the_closest_station(stations):
 
 def test_elevation_counts_as_distance(stations):
     stations["HILL0"] = (3500, 777, 1951, LAST, "ghcnd")
+    assert _id() == "AIRPO"
+
+
+def test_many_new_stations_nearby(stations):
+    for i in range(20):
+        stations[f"NEW{i:02}"] = (100 * i, 577, 2005, LAST, "dwd_daily")
     assert _id() == "AIRPO"
 
 

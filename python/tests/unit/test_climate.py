@@ -114,6 +114,42 @@ class TestAnomalies:
         assert df is not None
         assert df["temp_anomaly"].tolist() == [0, 1, 0, 1]
 
+    def test_normals_of_a_single_station_apply_to_a_point(self):
+        point = STATIONS.rename(index={"A": "$0001"})
+        ts = _annual([2020], [7], stations=point, ids=("$0001",))
+        normals = _ts(Granularity.NORMALS, range(1, 13), temp=[1] * 12, multi=True)
+        df = ms.anomalies(ts, normals)
+        assert df is not None
+        assert df["temp_anomaly"].tolist() == [6]
+
+    def test_adjusts_normals_to_other_stations(self):
+        # The normals are those of a mountain, 10 degrees colder and twice as wet
+        index = pd.date_range("2023-01-01", periods=12, freq="MS")
+        valley = _ts(Granularity.MONTHLY, index, temp=[11, 13] * 6, prcp=[50] * 12)
+        mountain = _ts(Granularity.MONTHLY, index, temp=[1, 3] * 6, prcp=[100] * 12)
+        normals = _normals(temp=[1] * 12, prcp=[80] * 12)
+        df = ms.anomalies(valley, normals, reference=mountain)
+        assert df is not None
+        assert df["temp_normal"].tolist() == [11] * 12
+        assert df["temp_anomaly"].tolist() == [0, 2] * 6
+        assert df["prcp_normal"].tolist() == [40] * 12
+
+    def test_ratios_of_totals_need_a_year(self):
+        index = pd.date_range("2023-01-01", periods=2, freq="MS")
+        ts = _ts(Granularity.MONTHLY, index, prcp=[1, 1])
+        reference = _ts(Granularity.MONTHLY, index, prcp=[100, 100])
+        df = ms.anomalies(ts, _normals(prcp=[80] * 12), reference=reference)
+        assert df is not None
+        assert df["prcp_normal"].tolist() == [80, 80]
+
+    def test_no_anomalies_without_common_data(self):
+        ts = _annual([2020], [7])
+        normals = _normals(temp=[1] * 12)
+        for years, values in ([2019], [7]), ([2020], [None]):
+            df = ms.anomalies(ts, normals, reference=_annual(years, values))
+            assert df is not None
+            assert df["temp_normal"].isna().all()
+
     def test_without_data(self):
         empty = ms.TimeSeries(Granularity.NORMALS, STATIONS, None)
         ts = _annual([2020], [1])
@@ -156,6 +192,19 @@ class TestTrend:
         assert trend is not None
         assert trend.significant is False
 
+    def test_gaps_do_not_count_as_consecutive_years(self):
+        years = np.concatenate([np.arange(1950, 1980), np.arange(2000, 2026, 2)])
+        values = 10 + (years - 1950) * 0.03 + np.sin(years * 7.3) * 0.5
+        trend = ms.trend(_annual(years, values))
+        assert trend is not None
+        assert trend.significant is True
+
+    def test_t_quantile(self):
+        from meteostat.api.trend import _t_quantile
+
+        for degrees, expected in (5, 2.571), (10, 2.228), (28, 2.048), (100, 1.984):
+            assert _t_quantile(degrees) == pytest.approx(expected, abs=0.02)
+
     def test_needs_30_years(self):
         assert ms.trend(_annual(range(1997, 2026), [1.0] * 29)) is None
         assert ms.trend(_annual(range(1996, 2026), [1.0] * 30)) is not None
@@ -194,6 +243,40 @@ class TestLatestNormals:
 
     def test_other_parameters_count_if_requested_alone(self):
         assert ms.latest_normals(lambda s, e: _normals(pres=[1000] * 12)) is not None
+
+    def test_prefers_complete_years(self):
+        def fetch(start, end, temp=True):
+            months = 12 if start <= 1981 else 6
+            values = [1.0] * months + [None] * (12 - months)
+            return _normals(temp=values if temp else [None] * 12, prcp=[50] * 12)
+
+        ts = ms.latest_normals(fetch)
+        assert ts is not None and ts.start is not None
+        assert (ts.fetch()["temp"].notna()).all()
+        # Parameters without any normals don't matter
+        periods = []
+
+        def without_temp(start, end):
+            periods.append(start)
+            return fetch(start, end, temp=False)
+
+        assert ms.latest_normals(without_temp) is not None
+        assert periods == [1991]
+
+    def test_goes_on_if_only_others_have_normals(self):
+        # Parameters without any normals aren't part of the data
+        def fetch(start, end):
+            if start > 1981:
+                return _normals(pres=[1000] * 12)
+            return _normals(temp=[1] * 12, pres=[1000] * 12)
+
+        ts = ms.latest_normals(fetch)
+        assert ts is not None
+        assert "temp" in ts.fetch().columns
+
+    def test_incomplete_normals_are_better_than_none(self):
+        ts = ms.latest_normals(lambda s, e: _normals(temp=[1.0] * 6 + [None] * 6))
+        assert ts is not None
 
     def test_none(self):
         periods = []

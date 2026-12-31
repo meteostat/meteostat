@@ -18,8 +18,17 @@ from meteostat.enumerations import Granularity, Parameter
 # absolute extreme of a whole reference period
 EXCLUDED = (Parameter.TXMN, Parameter.TXMX)
 
+ROWS_PER_YEAR = {
+    Granularity.HOURLY: 365 * 24,
+    Granularity.DAILY: 365,
+    Granularity.MONTHLY: 12,
+    Granularity.ANNUAL: 1,
+}
 
-def anomalies(ts: TimeSeries, normals: TimeSeries) -> Optional[pd.DataFrame]:
+
+def anomalies(
+    ts: TimeSeries, normals: TimeSeries, reference: Optional[TimeSeries] = None
+) -> Optional[pd.DataFrame]:
     """
     Compare a time series with climate normals
 
@@ -40,6 +49,14 @@ def anomalies(ts: TimeSeries, normals: TimeSeries) -> Optional[pd.DataFrame]:
     normals : TimeSeries
         Climate normals of the same station(s) or of a single location, e.g.
         the result of ``ms.normals()``
+    reference : TimeSeries, optional
+        For interpolated data: data for the same time and location, but
+        interpolated from the stations which the normals are based on. Fewer
+        stations have normals than data, and without this the difference
+        between both groups of stations (e.g. a valley and a summit) would
+        look like an anomaly. The normals are adjusted by the mean difference
+        between ``ts`` and ``reference``, and those of totals by their ratio
+        if there's at least a year of data.
 
     Returns
     -------
@@ -58,33 +75,39 @@ def anomalies(ts: TimeSeries, normals: TimeSeries) -> Optional[pd.DataFrame]:
     if df is None:
         return None
 
-    reference = normals.fetch()
-    if reference is None:
+    climate = normals.fetch()
+    if climate is None:
         return df
+    if "station" in climate.index.names and len(normals.stations) == 1:
+        # Applies to the time series whatever its station is, like interpolated ones
+        climate = climate.droplevel("station")
+    baseline = reference.fetch() if reference is not None else None
 
     result = df.copy()
     time = pd.DatetimeIndex(df.index.get_level_values("time"))
 
     for column in df.columns:
-        if column in EXCLUDED or column not in reference.columns:
+        if column in EXCLUDED or column not in climate.columns:
             continue
         expected = pd.Series(np.nan, index=df.index, dtype="float64")
-        if "station" not in reference.index.names:
-            expected[:] = _expected(reference[column], time, ts.granularity)
+        if "station" not in climate.index.names:
+            expected[:] = _expected(climate[column], time, ts.granularity)
         else:
             station = (
                 df.index.get_level_values("station")
                 if "station" in df.index.names
                 else pd.Index([ts.stations.index[0]] * len(df))
             )
-            for key in reference.index.get_level_values("station").unique():
+            for key in climate.index.get_level_values("station").unique():
                 rows = station == key
                 expected[rows] = _expected(
-                    reference[column].xs(key, level="station"),
+                    climate[column].xs(key, level="station"),
                     time[rows],
                     ts.granularity,
                 )
         values = pd.to_numeric(df[column]).astype("float64")
+        if reference is not None:
+            expected = _adjust(expected, values, baseline, ts.granularity)
         # Shares of a month are small numbers, whose rounding errors would
         # add up in the total of a longer period
         shares = AGGREGATIONS.get(column) == "sum" and ts.granularity in (
@@ -96,6 +119,34 @@ def anomalies(ts: TimeSeries, normals: TimeSeries) -> Optional[pd.DataFrame]:
         result[f"{column}_anomaly"] = (values - expected).round(decimals)
 
     return result
+
+
+def _adjust(
+    expected: pd.Series,
+    values: pd.Series,
+    baseline: Optional[pd.DataFrame],
+    granularity: Granularity,
+) -> pd.Series:
+    """
+    Normals of the stations which the values come from, estimated from the
+    normals of other stations and the data of both
+    """
+    column = str(values.name)
+    if baseline is None or column not in baseline.columns:
+        # Nothing to tell how much the stations differ
+        return expected * np.nan
+    other = pd.to_numeric(baseline[column]).astype("float64").reindex(values.index)
+    known = values.notna() & other.notna()
+
+    if AGGREGATIONS.get(column) == "sum":
+        # The ratio of a few days or months says little
+        enough = known.sum() >= ROWS_PER_YEAR[granularity]
+        total = float(other[known].sum())
+        if not enough or total <= 0:
+            return expected
+        return expected * float(values[known].sum()) / total
+
+    return expected + float((values[known] - other[known]).mean())
 
 
 def _expected(

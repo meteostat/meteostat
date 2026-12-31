@@ -50,7 +50,8 @@ def trend(
     Uses the method of least squares. As consecutive years aren't
     independent, the significance is based on an effective number of years
     which is reduced by the autocorrelation of the residuals (Santer et al.,
-    2000, https://doi.org/10.1029/1999JD901105).
+    2000, https://doi.org/10.1029/1999JD901105). The test aims at 95 %, but is
+    less strict for short records with a strong autocorrelation.
 
     A few isolated years long before the actual record are ignored.
 
@@ -95,9 +96,9 @@ def trend(
     residuals = y - line
     sse = float((residuals**2).sum())
 
-    autocorrelation = (
-        max(0.0, float((residuals[1:] * residuals[:-1]).sum()) / sse) if sse else 0.0
-    )
+    # Only years which follow each other, not those before and after a gap
+    products = (residuals[1:] * residuals[:-1])[np.diff(x) == 1]
+    autocorrelation = max(0.0, float(products.sum()) / sse) if sse else 0.0
     effective = max(3.0, n * (1 - autocorrelation) / (1 + autocorrelation))
     error = float(np.sqrt(sse / (effective - 2) / sxx))
 
@@ -107,8 +108,20 @@ def trend(
         slope=slope * 10,
         start_value=float(line[0]),
         end_value=float(line[-1]),
-        # Two standard errors: about 95 %
-        significant=abs(slope) > 2 * error,
+        significant=abs(slope) > _t_quantile(effective - 2) * error,
+    )
+
+
+def _t_quantile(degrees: float) -> float:
+    """
+    97.5 % quantile of the t distribution (Cornish-Fisher expansion)
+    """
+    z = 1.959964
+    return (
+        z
+        + (z**3 + z) / (4 * degrees)
+        + (5 * z**5 + 16 * z**3 + 3 * z) / (96 * degrees**2)
+        + (3 * z**7 + 19 * z**5 + 17 * z**3 - 15 * z) / (384 * degrees**3)
     )
 
 

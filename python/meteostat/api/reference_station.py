@@ -19,7 +19,7 @@ from meteostat.core.providers import MODEL_GRADES, provider_service
 from meteostat.enumerations import Parameter
 from meteostat.typing import Station
 
-# How many stations are compared
+# How many stations are checked
 CANDIDATES = 10
 # Years needed for trends, counted from 1900
 MIN_YEARS = 30
@@ -120,7 +120,8 @@ def _candidates(point: Point, radius: int, exclude: Optional[str]) -> pd.DataFra
 
 def _measuring(station_ids: list[str]) -> set[str]:
     """
-    Stations with recent temperature measurements according to the inventory
+    Stations whose temperature measurements began early enough and are recent
+    according to the inventory
     """
     df = inventory(station_ids).df if station_ids else None
     if df is None or df.empty:
@@ -138,6 +139,10 @@ def _measuring(station_ids: list[str]) -> set[str]:
     df = df[
         df.index.get_level_values("provider").isin(measured)
         & df.index.get_level_values("parameter").isin(parameters)
-        & (df["end"] >= pd.Timestamp(_active_since(), 1, 1))
-    ]
-    return set(df.index.get_level_values("station"))
+    ].groupby(level="station")
+    # The record may be split between several providers
+    latest_start = REFERENCE_PERIOD[1] - MIN_REFERENCE_YEARS + 1
+    suitable = (df["start"].min() < pd.Timestamp(latest_start + 1, 1, 1)) & (
+        df["end"].max() >= pd.Timestamp(_active_since(), 1, 1)
+    )
+    return set(suitable.index[suitable])
