@@ -48,7 +48,10 @@ class SchemaService:
             test_result = v.test(values[col], values, col)
             result = np.ones(len(df), dtype=bool)
             if isinstance(test_result, pd.Series):
-                result[present] = test_result.to_numpy(dtype=bool)
+                # A missing test result means that the value could not be validated
+                result[present] = (
+                    test_result.astype("boolean").fillna(True).to_numpy(dtype=bool)
+                )
             return pd.Series(data=result, index=df.index)
 
         test_result = v.test(df[col], df, col)
