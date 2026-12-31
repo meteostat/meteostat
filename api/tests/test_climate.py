@@ -108,6 +108,18 @@ def test_anomalies_are_converted_without_offset(client):
     )
 
 
+def test_normals_keep_their_precision(client, monkeypatch):
+    def fetch(self, station_id, request):
+        df = FakeTimeSeriesSource._fetch(self, station_id, request).df
+        df["prcp_normal"], df["prcp_anomaly"] = 1.419, -1.419
+        return TimeSeriesData(df, normals_period=(1991, 2020))
+
+    monkeypatch.setattr(ComparingSource, "_fetch", fetch)
+    url = "/stations/10637/daily?start=2024-01-01&end=2024-01-01&parameters=prcp"
+    row = client.get(f"{url}&normals=true&units=imperial").json()["data"][0]
+    assert row["normals"]["prcp"] == pytest.approx(0.056)
+
+
 def test_source_without_comparisons():
     """Replaced sources don't have to support comparisons"""
     app = create_app(

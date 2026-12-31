@@ -209,10 +209,16 @@ def rows(
         for p in parameters:
             if f"{p}_normal" in df.columns:
                 factor = catalog.scale(p, granularity, units)
+                convert = catalog.converter(p, granularity, units)
+                offset = convert(0) if convert else 0
+                # Not converted like the values, which are rounded: daily and
+                # hourly normals of totals are small. Differences have no
+                # offset, e.g. between °C and °F.
+                normal = df[f"{p}_normal"] * factor + offset
+                anomaly = df[f"{p}_anomaly"] * factor
                 compared[p] = (
-                    df[f"{p}_normal"].tolist(),
-                    # Differences have no offset, e.g. between °C and °F
-                    (df[f"{p}_anomaly"] * factor).round(DECIMALS).tolist(),
+                    normal.round(DECIMALS).tolist(),
+                    anomaly.round(DECIMALS).tolist(),
                 )
     result = []
     for i, index in enumerate(df.index):
@@ -229,7 +235,7 @@ def rows(
                     origin[parameter] = str(source)
         if normals:
             values["normals"] = {
-                p: converters[p](normal[i]) for p, (normal, _) in compared.items()
+                p: _clean(normal[i]) for p, (normal, _) in compared.items()
             }
             values["anomalies"] = {
                 p: _clean(anomaly[i]) for p, (_, anomaly) in compared.items()
