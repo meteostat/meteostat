@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { API, cachedJson, fetchReference, fetchTrends, isStationId, seriesUrl, stationLabel } from './meteostat';
+import { API, cachedJson, fetchReference, fetchAnnual, isStationId, seriesUrl, stationLabel } from './meteostat';
 
 const POINT = { station: null, lat: 52.52, lon: 13.405, elevation: 34.4 };
 
@@ -56,12 +56,14 @@ describe('climate analysis', () => {
     );
   });
 
-  it('looks up trends for stations only', async () => {
-    const fetch = answer([{ parameter: 'temp' }]);
-    expect(await fetchTrends(POINT, {})).toEqual([]);
-    expect(fetch).not.toHaveBeenCalled();
-    expect(await fetchTrends({ ...POINT, station: '10382' }, { start: 1970, parameters: ['temp'] })).toHaveLength(1);
-    expect(fetch.mock.calls[0][0]).toBe(`${API}/stations/10382/trends?start=1970&parameters=temp`);
+  it('requests trends for stations only', async () => {
+    const fetch = answer([]);
+    await fetchAnnual(POINT);
+    await fetchAnnual({ ...POINT, station: '10382' }, { start: 1970, parameters: ['temp'] });
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      `${API}/point/annual?lat=52.52&lon=13.405&elevation=34`,
+      `${API}/stations/10382/annual?start=1970&parameters=temp&trends=true`
+    ]);
   });
 
   it('looks up the reference station of places and stations', async () => {
