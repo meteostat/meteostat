@@ -12,7 +12,7 @@ import { tabPath, type LocationTab } from '~/seo/tabs';
 import { useLocation } from './context';
 import { useFormat } from './format';
 
-/** Places: names the reference station below a visual with its data (src/utils/reference.ts) */
+/** Places: names the reference station below a visual with its data */
 defineProps<{ tab: LocationTab }>();
 const { t } = useI18n();
 const format = useFormat();

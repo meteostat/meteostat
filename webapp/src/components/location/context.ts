@@ -24,7 +24,6 @@ export interface LocationContext {
   type: 'station' | 'place';
   id: string;
   name: ComputedRef<string>;
-  latitude: number;
   timezone: string | null;
   /** The data shown: the station, or the place itself (interpolated) or its selected station */
   source: ComputedRef<Source>;
