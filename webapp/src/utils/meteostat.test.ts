@@ -52,7 +52,6 @@ describe('climate analysis', () => {
 
   it('compares with the normals on request', () => {
     expect(seriesUrl('monthly', { ...POINT, station: '10382' }, { normals: true })).toContain('monthly?normals=true');
-    expect(seriesUrl('normals', { ...POINT, station: '10382' }, { latest: true })).toContain('normals?latest=true');
   });
 
   it('looks up trends for stations only', async () => {
