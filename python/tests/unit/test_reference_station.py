@@ -36,7 +36,7 @@ def mocks(mocker, stations):
     def nearby(point, radius, limit):
         rows = {k: v[:2] for k, v in stations.items() if v[0] <= radius}
         return pd.DataFrame.from_dict(
-            rows, orient="index", columns=["distance", "elevation"]
+            rows, orient="index", columns=pd.Index(["distance", "elevation"])
         )
 
     def inventory(ids):
@@ -47,7 +47,9 @@ def mocks(mocker, stations):
             ]
             for k in ids
         }
-        df = pd.DataFrame.from_dict(rows, orient="index", columns=["start", "end"])
+        df = pd.DataFrame.from_dict(
+            rows, orient="index", columns=pd.Index(["start", "end"])
+        )
         df.index = pd.MultiIndex.from_tuples(
             df.index, names=["station", "provider", "parameter"]
         )

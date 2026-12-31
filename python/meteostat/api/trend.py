@@ -81,7 +81,7 @@ def trend(
         return None
 
     values = df[parameter].dropna().astype("float64")
-    years = pd.DatetimeIndex(values.index.get_level_values("time")).year.to_numpy()
+    years = pd.Series(values.index.get_level_values("time")).dt.year.to_numpy()
     first = _record_start(years)
     x = years[first:].astype("float64")
     y = values.to_numpy()[first:]
