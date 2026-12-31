@@ -1,8 +1,7 @@
 """
-Latest Climate Normals
+Reference Periods of Climate Normals
 
-Provides the latest_normals() function for getting the climate normals of the
-latest reference period with enough data.
+Finds the latest reference period for which there are climate normals.
 """
 
 from typing import Callable, Optional
@@ -21,30 +20,19 @@ PERIODS = [(start, start + 29) for start in range(1991, 1880, -10)]
 MAIN_PARAMETERS = (Parameter.TEMP, Parameter.PRCP)
 
 
-def latest_normals(
+def find_latest(
     fetch: Callable[[int, int], Optional[TimeSeries]],
 ) -> Optional[TimeSeries]:
     """
-    Get climate normals of the latest reference period with enough data
+    Get the climate normals of the latest reference period with enough data
 
-    Weather stations which closed or opened within the current reference
-    period (1991-2020) often have climate normals of an earlier one. This
-    function goes back in steps of ten years until temperature and
-    precipitation have normals for all months, as far as they have any. If
-    there's no such period, it's the latest one with some of these normals, or
-    with those of any other parameter.
+    Goes back in steps of ten years until temperature and precipitation have
+    normals for all months, as far as they have any (of several stations, one
+    is enough). If there's no such period, it's the latest one with some of
+    these normals, or with those of any other parameter. None if there are no
+    normals since 1881.
 
-    Parameters
-    ----------
-    fetch : Callable[[int, int], TimeSeries or None]
-        Function which returns the climate normals between two years, e.g.
-        ``lambda start, end: ms.normals("10637", start, end)``
-
-    Returns
-    -------
-    TimeSeries or None
-        The climate normals (``start`` and ``end`` are the limits of their
-        period), or None if there are none for any period since 1881
+    ``fetch`` returns the climate normals between two years.
     """
     partial: Optional[TimeSeries] = None
     other: Optional[TimeSeries] = None
@@ -55,7 +43,7 @@ def latest_normals(
             continue
         counts = [_months(df[c]) for c in MAIN_PARAMETERS if c in df.columns]
         counts = [count for count in counts if not count.empty]
-        if counts and all((count == 12).all() for count in counts):
+        if counts and all((count == 12).any() for count in counts):
             return ts
         # A station which closed within a period may lack a few months only
         if counts:

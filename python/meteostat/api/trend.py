@@ -56,8 +56,7 @@ def trend(
     A few isolated years long before the actual record are ignored.
 
     Trends are only meaningful for a single weather station: which stations
-    contribute to interpolated data changes over time. See
-    ``ms.reference_station()`` for finding a station with a long record.
+    contribute to interpolated data changes over time.
 
     Parameters
     ----------

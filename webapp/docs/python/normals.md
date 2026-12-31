@@ -10,7 +10,7 @@ Climate normals represent the average meteorological conditions, typically over 
 
 ## 🚀 Example {#example}
 
-Let's fetch climate normals for Frankfurt, Germany for the current WMO reference period, 1991–2020. This is also the default period, so `ms.normals('10637')` returns the same:
+Let's fetch climate normals for Frankfurt, Germany for the current WMO reference period, 1991–2020:
 
 ```python
 # Import Meteostat library
@@ -42,6 +42,18 @@ time
 11     6.1   3.2   8.9  -7.8  22.6  47.3  1016.7   3087.0
 12     3.1   0.4   5.5 -16.9  15.3  54.5  1018.7   2407.0
 ```
+
+## 📅 Default Period {#period}
+
+Without `start` and `end`, `ms.normals` uses the latest reference period with enough data. It starts with 1991–2020 and goes back in steps of ten years, down to 1881–1910, until temperature and precipitation have normals for all months (as far as they have any). If there's no such period, it uses the latest one with some normals.
+
+```python
+ts = ms.normals('10637')
+
+print(ts.start.year, ts.end.year)  # 1991 2020
+```
+
+If you request several stations, the period is the same for all of them, and one station with enough data is sufficient. Pass `start` and `end` if you need a certain period. If only one of them is given, the other one defaults to 1991 or 2020.
 
 ## 🌥 Default Parameters {#default-parameters}
 

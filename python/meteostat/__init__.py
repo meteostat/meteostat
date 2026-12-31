@@ -28,14 +28,12 @@ from meteostat.api.hourly import hourly
 from meteostat.api.interpolate import interpolate
 from meteostat.api.inventory import Inventory, inventory
 from meteostat.api.koppen import koppen
-from meteostat.api.latest_normals import latest_normals
 from meteostat.api.merge import merge
 from meteostat.api.monthly import monthly
 from meteostat.api.nearby import nearby
 from meteostat.api.nearest import nearest
 from meteostat.api.normals import normals
 from meteostat.api.point import Point
-from meteostat.api.reference_station import reference_station
 from meteostat.api.station import station
 from meteostat.api.stations import stations
 from meteostat.api.timeseries import TimeSeries
@@ -60,7 +58,6 @@ __all__ = [
     "inventory",
     "koppen",
     "lapse_rate",
-    "latest_normals",
     "License",
     "merge",
     "monthly",
@@ -71,7 +68,6 @@ __all__ = [
     "Point",
     "Provider",
     "purge",
-    "reference_station",
     "Station",
     "station",
     "stations",

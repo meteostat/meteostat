@@ -14,7 +14,7 @@ Calculate the linear trend of annual data.
 Uses the method of least squares. As consecutive years aren't independent, the significance is based on an effective number of years which is reduced by the autocorrelation of the residuals ([Santer et al., 2000](https://doi.org/10.1029/1999JD901105)). The test aims at 95 %, but is less strict for short records with a strong autocorrelation. A few isolated years long before the actual record are ignored.
 
 :::warning
-Trends are only meaningful for a single weather station: which stations contribute to interpolated data changes over time. Use [`ms.reference_station`](./meteostat.reference_station.md) to find a station with a long record.
+Trends are only meaningful for a single weather station: which stations contribute to interpolated data changes over time. Use a nearby station with a long record instead of interpolated data.
 :::
 
 ## Parameters

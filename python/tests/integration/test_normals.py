@@ -230,3 +230,53 @@ def test_normals_missing_years(mocker, mock_stations_database, parameters):
     assert result.loc[2, "temp"] == 5.0
     if ms.Parameter.PRCP in parameters:
         assert result.loc[1, "prcp"] == 20.0
+
+
+def _limited(df, first, last):
+    """Only the data between two years"""
+    years = df.index.get_level_values("time").year
+    return df[(years >= first) & (years <= last)]
+
+
+def test_normals_default_period(mock_monthly_fetch, mock_stations_database):
+    """Without a period, it's the current one if there's enough data"""
+    ts = ms.normals("10637")
+    assert (ts.start.year, ts.end.year) == (1991, 2020)
+    pd.testing.assert_frame_equal(ts.fetch(), ms.normals("10637", 1991, 2020).fetch())
+
+
+def test_normals_of_a_closed_station(mocker, df_monthly, mock_stations_database):
+    """Without a period, it's an earlier one for closed stations"""
+    df = _limited(df_monthly, 1961, 2002)
+    fetch = mocker.patch("meteostat.providers.meteostat.monthly.fetch", return_value=df)
+    ts = ms.normals("10637")
+    calls = fetch.call_count
+
+    assert (ts.start.year, ts.end.year) == (1971, 2000)
+    expected = ms.normals("10637", 1971, 2000)
+    pd.testing.assert_frame_equal(ts.fetch(sources=True), expected.fetch(sources=True))
+    assert (ts.start, ts.end) == (expected.start, expected.end)
+    # Not once for each period
+    assert calls == 3
+    # An explicit period is never replaced
+    assert "temp" not in ms.normals("10637", 1991, 2020).fetch().columns
+
+
+@pytest.mark.parametrize(
+    "period,expected",
+    [({"start": 1961}, (1961, 2020)), ({"end": 2005}, (1991, 2005))],
+)
+def test_normals_half_open_period(
+    mock_monthly_fetch, mock_stations_database, period, expected
+):
+    ts = ms.normals("10637", **period)
+    assert (ts.start.year, ts.end.year) == expected
+
+
+def test_normals_without_any_data(mocker, empty_dataframe, mock_stations_database):
+    mocker.patch(
+        "meteostat.providers.meteostat.monthly.fetch", return_value=empty_dataframe
+    )
+    ts = ms.normals("10637")
+    assert ts.empty
+    assert (ts.start.year, ts.end.year) == (1991, 2020)

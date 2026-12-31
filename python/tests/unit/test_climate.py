@@ -10,6 +10,7 @@ import pytest
 
 import meteostat as ms
 from meteostat import Granularity
+from meteostat.core.normals import find_latest
 
 STATIONS = pd.DataFrame(
     {"latitude": [50.0], "longitude": [8.0], "elevation": [100]},
@@ -237,12 +238,12 @@ class TestLatestNormals:
             temp = [1.0 if start <= 1971 else None] * 12
             return _normals(temp=temp, txmx=[30.0] * 12)
 
-        ts = ms.latest_normals(fetch)
+        ts = find_latest(fetch)
         assert ts is not None
         assert periods == [(1991, 2020), (1981, 2010), (1971, 2000)]
 
     def test_other_parameters_count_if_requested_alone(self):
-        assert ms.latest_normals(lambda s, e: _normals(pres=[1000] * 12)) is not None
+        assert find_latest(lambda s, e: _normals(pres=[1000] * 12)) is not None
 
     def test_prefers_complete_years(self):
         def fetch(start, end, temp=True):
@@ -250,7 +251,7 @@ class TestLatestNormals:
             values = [1.0] * months + [None] * (12 - months)
             return _normals(temp=values if temp else [None] * 12, prcp=[50] * 12)
 
-        ts = ms.latest_normals(fetch)
+        ts = find_latest(fetch)
         assert ts is not None and ts.start is not None
         df = ts.fetch()
         assert df is not None and df["temp"].notna().all()
@@ -261,7 +262,7 @@ class TestLatestNormals:
             periods.append(start)
             return fetch(start, end, temp=False)
 
-        assert ms.latest_normals(without_temp) is not None
+        assert find_latest(without_temp) is not None
         assert periods == [1991]
 
     def test_goes_on_if_only_others_have_normals(self):
@@ -271,18 +272,18 @@ class TestLatestNormals:
                 return _normals(pres=[1000] * 12)
             return _normals(temp=[1] * 12, pres=[1000] * 12)
 
-        ts = ms.latest_normals(fetch)
+        ts = find_latest(fetch)
         assert ts is not None
         df = ts.fetch()
         assert df is not None and "temp" in df.columns
 
     def test_incomplete_normals_are_better_than_none(self):
-        ts = ms.latest_normals(lambda s, e: _normals(temp=[1.0] * 6 + [None] * 6))
+        ts = find_latest(lambda s, e: _normals(temp=[1.0] * 6 + [None] * 6))
         assert ts is not None
 
     def test_none(self):
         periods = []
-        assert ms.latest_normals(lambda s, e: periods.append(s)) is None
+        assert find_latest(lambda s, e: periods.append(s)) is None
         assert periods[-1] == 1881
 
 
