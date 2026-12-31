@@ -95,3 +95,23 @@ def test_result_can_be_interpolated():
 def test_limit_must_be_positive():
     with pytest.raises(ValueError):
         ms.nearest(Source({}), ["1"], limit=0)
+
+
+def test_absolute_extremes_are_no_normals():
+    index = pd.MultiIndex.from_product(
+        [["1", "2"], range(1, 13), ["dwd_monthly"]], names=["station", "time", "source"]
+    )
+    df = pd.DataFrame({"temp": [None] * 12 + [1.0] * 12, "txmx": 30.0}, index=index)
+    df["temp"] = df["temp"].astype("Float64")
+    stations = pd.DataFrame(
+        {"latitude": 50.0, "longitude": 8.0, "elevation": 100},
+        index=pd.Index(["1", "2"], name="id"),
+    )
+    normals = ms.TimeSeries(ms.Granularity.NORMALS, stations, df, multi_station=True)
+    ts = ms.nearest(lambda ids: normals, ["1", "2"])
+    assert ts is not None
+    assert list(ts.stations.index) == ["2"]
+
+
+def test_batches_without_a_time_series():
+    assert ms.nearest(lambda ids: None, ["1", "2"]) is None

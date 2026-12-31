@@ -11,10 +11,11 @@ import pandas as pd
 
 from meteostat.api.merge import merge
 from meteostat.api.timeseries import TimeSeries
+from meteostat.enumerations import Granularity, Parameter
 
 
 def nearest(
-    fetch: Callable[[List[str]], TimeSeries],
+    fetch: Callable[[List[str]], Optional[TimeSeries]],
     stations: pd.DataFrame | List[str],
     limit: int = 10,
 ) -> Optional[TimeSeries]:
@@ -28,14 +29,15 @@ def nearest(
 
     Parameters
     ----------
-    fetch : Callable[[List[str]], TimeSeries]
+    fetch : Callable[[List[str]], TimeSeries or None]
         Function which returns the time series of a list of station IDs, e.g.
         ``lambda ids: ms.daily(ids, start, end)``
     stations : pd.DataFrame or List[str]
         The candidates, closest first: the result of ``ms.nearby()`` or a list
         of station IDs
     limit : int, optional
-        The maximum number of stations with data (default: 10)
+        The maximum number of stations with data (default: 10). More than 10
+        require ``ms.config.block_large_requests = False``.
 
     Returns
     -------
@@ -67,14 +69,23 @@ def nearest(
     return merge(series) if series else None
 
 
-def _with_data(ts: TimeSeries) -> Optional[TimeSeries]:
+def _with_data(ts: Optional[TimeSeries]) -> Optional[TimeSeries]:
     """
     Reduce a time series to the stations which have at least one valid value
     """
+    if ts is None:
+        return None
+
     # Invalid values are removed by fetch(), so they don't count as data
     df = ts.fetch()
     if ts._df is None or df is None or df.empty:
         return None
+
+    if ts.granularity is Granularity.NORMALS:
+        # Absolute extremes have values even if there are too few years
+        df = df.drop(columns=[Parameter.TXMN, Parameter.TXMX], errors="ignore")
+        if df.columns.empty:
+            return None
 
     if "station" not in df.index.names:
         return ts if bool(df.notna().any(axis=None)) else None

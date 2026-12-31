@@ -43,3 +43,19 @@ def test_series_with_missing_values():
     assert result.name == "dwpt"
     assert result.iloc[0] == pytest.approx(9.26, abs=0.01)
     assert result.isna().tolist() == [False, True, True]
+
+
+def test_series_and_number():
+    index = pd.date_range("2024-01-01", periods=2, freq="h")
+    temp = pd.Series([20.0, 10.0], index=index)
+    result = ms.dew_point(temp, 100)
+    assert result.index.equals(index)
+    assert result.tolist() == pytest.approx([20, 10])
+    assert ms.dew_point(20, pd.Series([100, 50], index=index)).iloc[1] == pytest.approx(
+        9.26, abs=0.01
+    )
+
+
+def test_other_types():
+    with pytest.raises(TypeError):
+        ms.dew_point([1.0, 2.0], [50.0, 50.0])  # type: ignore[call-overload]

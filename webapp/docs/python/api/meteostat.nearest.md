@@ -11,7 +11,7 @@ Get data of the nearest weather stations which have data for a query.
 - **Type:** _Function_
 - **Source Code:** [GitHub](https://github.com/meteostat/meteostat/blob/main/python/meteostat/api/nearest.py)
 
-Many weather stations lack data for a certain period or parameter. This function goes through the stations in the given order until `limit` of them have at least one value. It only loads as many stations as are still missing.
+Many weather stations lack data for a certain period or parameter. This function goes through the stations in the given order until `limit` of them have at least one value (climate normals: other than the absolute extremes). It only loads as many stations as are still missing.
 
 ## Parameters
 
@@ -19,7 +19,7 @@ Many weather stations lack data for a certain period or parameter. This function
 | --- | --- | --- | --- |
 | `fetch` | Function which returns the time series of a list of station IDs | `Callable[[List[str]], TimeSeries]` | Required |
 | `stations` | The candidates, closest first: the result of [`ms.nearby`](./meteostat.nearby.md) or a list of station IDs | [`DataFrame`](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html), `List[str]` | Required |
-| `limit` | Maximum number of stations with data | `int` | `10` |
+| `limit` | Maximum number of stations with data. More than 10 require `ms.config.block_large_requests = False` | `int` | `10` |
 
 ## Returns
 

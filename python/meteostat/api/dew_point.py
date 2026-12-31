@@ -17,7 +17,11 @@ B = 243.04
 
 
 @overload
-def dew_point(temp: pd.Series, rhum: pd.Series) -> pd.Series: ...
+def dew_point(temp: pd.Series, rhum: pd.Series | float) -> pd.Series: ...
+
+
+@overload
+def dew_point(temp: float, rhum: pd.Series) -> pd.Series: ...
 
 
 @overload
@@ -44,13 +48,25 @@ def dew_point(temp: pd.Series | float, rhum: pd.Series | float) -> pd.Series | f
         The dew point in degrees Celsius. It's missing (NaN) where one of the
         values is missing or the relative humidity isn't positive.
     """
-    temperature = pd.to_numeric(pd.Series(temp), errors="coerce").astype("float64")
-    humidity = pd.to_numeric(pd.Series(rhum), errors="coerce").astype("float64")
+    index = next((v.index for v in (temp, rhum) if isinstance(v, pd.Series)), None)
+    temperature = _series(temp, index)
+    humidity = _series(rhum, index)
     humidity = humidity.where(humidity > 0).clip(upper=100)
 
     gamma = np.log(humidity / 100) + A * temperature / (B + temperature)
     result = B * gamma / (A - gamma)
 
-    if isinstance(temp, pd.Series) or isinstance(rhum, pd.Series):
+    if index is not None:
         return result.rename("dwpt")
     return float(result.iloc[0])
+
+
+def _series(values: pd.Series | float, index: pd.Index | None) -> pd.Series:
+    """
+    Values as floating point numbers, a single one repeated for each row
+    """
+    if not isinstance(values, pd.Series):
+        if not pd.api.types.is_scalar(values):
+            raise TypeError("Dew points require pandas Series or numbers")
+        values = pd.Series(values, index=[0] if index is None else index)
+    return pd.to_numeric(values, errors="coerce").astype("float64")
