@@ -4,7 +4,8 @@ Units of the NOAA providers (GHCNd, GHCNh, ISD-Lite, METAR)
 Fixtures: real NOAA files and METAR reports, trimmed to a few records (see
 tests/fixtures/providers/README.md). The exceptions are the GHCNd ACMC line
 (no station in GHCNd has a cloudiness value other than 0, so its values are
-constructed) and the METAR of a high station in test_qnh_reduced_at_high_station.
+constructed), the GHCNh precipitation reports in TestGhcnhPrecipitationQuality
+and the METAR of a high station in test_qnh_reduced_at_high_station.
 
 The code is licensed under the MIT license.
 """
@@ -130,6 +131,79 @@ class TestGhcnh:
         assert df.loc[datetime(2006, 9, 1, 15), P.DWPT] == 6.7  # code 5
         assert pd.isna(df.loc[datetime(2006, 9, 1, 15), P.RHUM])  # 69 %, code f
         assert pd.isna(df.loc[datetime(2006, 9, 2, 10), P.TEMP])  # -17.8, code 6
+
+    def test_suspect_cooperative_precipitation_is_dropped(self, monkeypatch):
+        """USC00410518, April 2005: 2.5 mm with quality code R (source 382)"""
+        monkeypatch.setattr(ghcnh, "ENDPOINT", f"{NOAA / 'ghcnh'}/")
+        df = ghcnh.get_df("USC00410518", 2005)
+        assert df is not None
+        assert df.loc[datetime(2005, 4, 22, 14), P.PRCP] == 0
+        assert pd.isna(df.loc[datetime(2005, 4, 22, 15), P.PRCP])
+        assert df.loc[datetime(2005, 4, 22, 16), P.PRCP] == 0
+
+
+class TestGhcnhPrecipitationQuality:
+    """Quality codes of precipitation reports (constructed)"""
+
+    @pytest.fixture
+    def get(self, monkeypatch, tmp_path):
+        def _get(reports: list[tuple[str, float, str, str]]) -> pd.DataFrame:
+            template = NOAA / "ghcnh/2024/psv/GHCNh_USW00094846_2024.psv"
+            columns = pd.read_csv(template, sep="|", nrows=0).columns
+            data = pd.DataFrame(
+                reports,
+                columns=pd.Index(
+                    [
+                        "DATE",
+                        "precipitation",
+                        "precipitation_Quality_Code",
+                        "precipitation_Source_Code",
+                    ]
+                ),
+            ).reindex(columns=columns)
+            path = tmp_path / "2024" / "psv" / "GHCNh_CONSTRUCTED_2024.psv"
+            path.parent.mkdir(parents=True)
+            data.to_csv(path, sep="|", index=False)
+            monkeypatch.setattr(ghcnh, "ENDPOINT", f"{tmp_path}/")
+            df = ghcnh.get_df("CONSTRUCTED", 2024)
+            assert df is not None
+            return df
+
+        return _get
+
+    @pytest.mark.parametrize("code", ["A", "D", "R"])
+    def test_cooperative_codes(self, get, code):
+        df = get([("2024-01-09T13:00:00", 2.5, code, "382")])
+        assert df[P.PRCP].isna().all()
+
+    @pytest.mark.parametrize("code", ["A", "R"])
+    def test_accepted_codes_of_other_sources(self, get, code):
+        df = get([("2024-01-09T13:00:00", 2.5, code, "343")])
+        assert df.loc[datetime(2024, 1, 9, 13), P.PRCP] == 2.5
+
+    def test_no_partial_total_if_last_report_failed(self, get):
+        df = get(
+            [
+                ("2024-01-09T13:00:00", 1.0, "5", "343"),
+                ("2024-01-09T13:15:00", 16.5, "5", "343"),
+                ("2024-01-09T13:35:00", 43.2, "5", "343"),
+                ("2024-01-09T13:55:00", 47.2, "6", "343"),
+                ("2024-01-09T14:00:00", None, None, None),
+                ("2024-01-09T14:55:00", 3.0, "5", "343"),
+            ]
+        )
+        assert df.loc[datetime(2024, 1, 9, 13), P.PRCP] == 1.0
+        assert pd.isna(df.loc[datetime(2024, 1, 9, 14), P.PRCP])
+        assert df.loc[datetime(2024, 1, 9, 15), P.PRCP] == 3.0
+
+    def test_total_kept_if_earlier_report_failed(self, get):
+        df = get(
+            [
+                ("2024-01-09T13:15:00", 99.0, "6", "343"),
+                ("2024-01-09T13:55:00", 4.0, "5", "343"),
+            ]
+        )
+        assert df.loc[datetime(2024, 1, 9, 14), P.PRCP] == 4.0
 
 
 class TestIsdLite:

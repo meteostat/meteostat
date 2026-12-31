@@ -35,6 +35,11 @@ COLUMN_NAMES = {
 # which failed one of its quality checks (letters), see table 3 in
 # https://www.ncei.noaa.gov/oa/global-historical-climatology-network/hourly/doc/ghcnh_DOCUMENTATION.pdf
 FAILED_QUALITY_CODES = set("2367abcdefhiklmnoprstuvwxzGKNOQXYZ")
+# Codes with a different meaning in precipitation data of US cooperative stations
+# (C-HPD): accumulated over several hours (A), deleted (D), suspect timing (R).
+# Other sources use A and R for accepted values.
+CHPD_SOURCE_CODE = "382"
+CHPD_FAILED_QUALITY_CODES = set("ADR")
 
 
 def get_ttl(_station: str, year: int) -> int:
@@ -46,6 +51,26 @@ def get_ttl(_station: str, year: int) -> int:
     """
     current_year = datetime.now().year
     return TTL.DAY if current_year - year < 2 else TTL.MONTH
+
+
+def _get_failed_precipitation(
+    df: pd.DataFrame, quality: pd.Series, source: pd.Series
+) -> pd.Series:
+    """
+    Get a mask of the precipitation values to drop
+
+    Precipitation reports within an hour are running totals. If the last one
+    failed, the earlier ones only cover a part of the hour and are dropped, too.
+    """
+    failed = quality.isin(FAILED_QUALITY_CODES) | (
+        source.eq(CHPD_SOURCE_CODE) & quality.isin(CHPD_FAILED_QUALITY_CODES)
+    )
+    # Same bins as in enforce_freq
+    hours = df["DATE"].dt.ceil("h")
+    report_hours = hours[df["precipitation"].notna()]
+    last_report_hours = report_hours[~report_hours.duplicated(keep="last")]
+    failed_hours = last_report_hours[failed[last_report_hours.index]]
+    return failed | hours.isin(failed_hours)
 
 
 @cache_service.cache(get_ttl, "pickle")
@@ -63,20 +88,25 @@ def get_df(station: str, year: int) -> Optional[pd.DataFrame]:
         df = pd.read_csv(  # type: ignore
             url,
             sep="|",
-            usecols=[*COLUMN_NAMES, *quality_columns],
-            dtype=dict.fromkeys(quality_columns, str),
+            usecols=[*COLUMN_NAMES, *quality_columns, "precipitation_Source_Code"],
+            dtype=dict.fromkeys([*quality_columns, "precipitation_Source_Code"], str),
         )
+        df["DATE"] = pd.to_datetime(df["DATE"])
 
         # Drop values which failed NOAA's quality checks
+        precipitation_source = df.pop("precipitation_Source_Code")
         for quality_column, column in quality_columns.items():
-            failed = df.pop(quality_column).isin(FAILED_QUALITY_CODES)
+            quality = df.pop(quality_column)
+            if column == "precipitation":
+                failed = _get_failed_precipitation(df, quality, precipitation_source)
+            else:
+                failed = quality.isin(FAILED_QUALITY_CODES)
             df[column] = df[column].mask(failed)
 
         # Rename columns
         df = df.rename(columns=COLUMN_NAMES)
 
         # Adapt columns
-        df["time"] = pd.to_datetime(df["time"])
         # Wind direction is masked as 999 when winds are calm
         df[Parameter.WDIR] = df[Parameter.WDIR].where(df[Parameter.WDIR] <= 360)
         df[Parameter.WSPD] = df[Parameter.WSPD].apply(ms_to_kmh)
