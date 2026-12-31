@@ -200,9 +200,10 @@ const { data, error, retry } = useAsync(() => {
   return Promise.all([
     fetchSeries('annual', from, options),
     fetchSeries('monthly', from, options),
-    fetchTrends(from, options),
-    fetchTrends(from, { ...options, start: TREND_START, parameters: ['temp'] })
-  ]).then(([annual, monthly, trends, [recentTrend]]) => ({ annual, monthly, trends, recentTrend }));
+    // The other sections don't need them (null: unknown)
+    fetchTrends(from, options).catch(() => null),
+    fetchTrends(from, { ...options, start: TREND_START, parameters: ['temp'] }).catch(() => null)
+  ]).then(([annual, monthly, trends, recent]) => ({ annual, monthly, trends, recentTrend: recent?.[0] }));
 });
 
 /** Whose data is shown: the location or a place's reference station */
@@ -322,7 +323,7 @@ const series = computed(() => {
     ? values.map((v) => ({ ...v, value: v.value === null ? null : v.value / 60 }))
     : values;
 });
-const trend = computed(() => data.value?.trends.find((line) => line.parameter === parameter.value));
+const trend = computed(() => data.value?.trends?.find((line) => line.parameter === parameter.value));
 /** Sunshine is given in minutes, but shown in hours */
 const factor = computed(() => (parameter.value === 'tsun' ? 1 / 60 : 1));
 const LINE_COLORS: Record<Choice, string> = {
@@ -413,8 +414,8 @@ const annualChart = computed(() => {
 
 const trendText = computed(() => {
   const line = trend.value;
-  // Places without a reference station have none, which is explained at the top
-  if (!line) return comparison.value?.station ? t('change.noTrend') : '';
+  if (!data.value?.trends) return '';
+  if (!line) return t(comparison.value?.station ? 'change.noTrend' : 'change.noTrendInterpolated');
   const period = periodLabel([line.start, line.end]);
   const slope = line.slope * factor.value;
   if (!line.significant) return t('change.noClearTrend', { period });

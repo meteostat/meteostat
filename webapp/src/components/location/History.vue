@@ -204,6 +204,7 @@ import KpiRow, { type Kpi } from './KpiRow.vue';
 import Pills from './Pills.vue';
 import Placeholder from './Placeholder.vue';
 import Skeleton from './Skeleton.vue';
+import { periodLabel } from './text';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -547,8 +548,7 @@ const prcpOptions = computed(() => [
 
 /** Height of the charts next to each other */
 const SMALL = 230;
-/** Without the dates of missing data there are no normals */
-const NORMAL_LINE = { borderDash: [5, 4], borderWidth: 1.5, spanGaps: true };
+const NORMAL_LINE = { borderDash: [5, 4], borderWidth: 1.5 };
 
 onMounted(loadIcons);
 
@@ -646,6 +646,9 @@ const charts = computed<ChartConfig[]>(() => {
   const print = (unit: string, digits: number) => (v: number) => `${format.number(v, digits)} ${unit}`;
   const result: ChartConfig[] = [];
 
+  const period = data.value?.meta.normals_period;
+  const normalLabel = period ? `${t('normal')} (${periodLabel([period.start, period.end])})` : t('normal');
+
   /* Temperature: mean, daily range and what is normal */
   if (has('temp') || has('tmax') || has('tmin')) {
     const temp = columnValues(list, 'temp');
@@ -674,9 +677,9 @@ const charts = computed<ChartConfig[]>(() => {
       lines.push([t('$params.dwpt'), dew, print]);
     }
     // The normal of a day says little about its hours
-    const normal = resolution.value === 'hourly' ? [] : rowNormals(list, 'temp');
+    const normal = resolution.value === 'hourly' ? [] : rowNormals(list, 'temp', resolution.value);
     if (normal.some((v) => v !== null)) {
-      datasets.push(line(t('normal'), normal, COLORS.normal, { ...NORMAL_LINE, pointHoverRadius: 0 }));
+      datasets.push(line(normalLabel, normal, COLORS.normal, { ...NORMAL_LINE, pointHoverRadius: 0 }));
       lines.push([t('normal'), normal, print]);
     }
     const coco = resolution.value === 'hourly' && has('coco') ? columnValues(list, 'coco') : null;
@@ -703,7 +706,7 @@ const charts = computed<ChartConfig[]>(() => {
   /* Precipitation: values or the running total */
   if (has('prcp')) {
     const prcp = columnValues(list, 'prcp');
-    const normal = rowNormals(list, 'prcp');
+    const normal = rowNormals(list, 'prcp', resolution.value);
     const hasNormal = normal.some((v) => v !== null);
     const total = prcpMode.value === 'total' && resolution.value !== 'hourly';
     const digits = settings.imperial ? 2 : 1;
@@ -711,17 +714,17 @@ const charts = computed<ChartConfig[]>(() => {
     let datasets: any[];
     let lines: Array<[string, Array<number | null>, (v: number) => string]>;
     if (total) {
-      const [sums, normals] = [
-        accumulate(prcp),
-        hasNormal ? accumulate(normal.map((v, i) => (prcp[i] === null ? null : v))) : null
-      ];
+      // Only comparable if nothing is added without its normal; gaps count for neither
+      const comparable = hasNormal && prcp.every((v, i) => v === null || normal[i] !== null);
+      const expected = normal.map((v, i) => (prcp[i] === null ? null : v));
+      const [sums, normals] = [accumulate(prcp), comparable ? accumulate(expected) : null];
       datasets = [
         line(t('history.accumulated'), sums, COLORS.prcpDark, {
           fill: 'origin',
           backgroundColor: withAlpha(COLORS.prcpDark, 0.14),
           pointBackgroundColor: COLORS.prcpDark
         }),
-        ...(normals ? [line(t('normal'), normals, COLORS.normal, NORMAL_LINE)] : [])
+        ...(normals ? [line(normalLabel, normals, COLORS.normal, NORMAL_LINE)] : [])
       ];
       lines = [[t('history.accumulated'), sums, text], ...(normals ? [[t('normal'), normals, text] as any] : [])];
     } else {
@@ -733,9 +736,9 @@ const charts = computed<ChartConfig[]>(() => {
           : resolution.value === 'monthly'
             ? // Only dots with more months
               list.length <= 120
-              ? [flatMarkers(t('normal'), normal)]
+              ? [flatMarkers(normalLabel, normal)]
               : []
-            : [line(t('normal'), normal, COLORS.normal, NORMAL_LINE)])
+            : [line(normalLabel, normal, COLORS.normal, NORMAL_LINE)])
       ];
       lines = [[t('$meteo.prcp'), prcp, text], ...(withNormal ? [[t('normal'), normal, text] as any] : [])];
     }
