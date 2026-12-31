@@ -555,25 +555,34 @@ class LibraryTimeSeriesSource:
         parameters: list[ms.Parameter],
         model: bool,
         period: tuple[int, int] | None = None,
-        available: Callable[[Any], Any] = lambda stations: stations,
+        available: Callable[[list[str]], list[str]] | None = None,
     ) -> _Loaded | None:
         """
         Climate normals of a period, or of the latest one with enough data
 
-        ``available`` reduces the stations to those which are an option.
+        ``available`` reduces the stations which have normals to those which are
+        an option.
         """
         loaded: list[_Loaded] = []
 
         def fetch(start: int, end: int) -> ms.TimeSeries | None:
-            def normals(stations: Any) -> ms.TimeSeries | None:
-                stations = available(stations)
-                if not stations:
-                    return None
+            def normals(stations: Any) -> ms.TimeSeries:
                 return ms.normals(
                     stations, start, end, parameters=parameters, model=model
                 )
 
-            result = target.load(normals)
+            def limited(stations: list[str]) -> ms.TimeSeries | None:
+                # Most stations have no normals: don't check the others first
+                ts = ms.nearest(normals, stations, limit=len(stations))
+                if ts is None or available is None:
+                    return ts
+                found = [str(station) for station in ts.stations.index]
+                suitable = available(found)
+                if suitable == found:
+                    return ts
+                return normals(suitable) if suitable else None
+
+            result = target.load(normals if available is None else limited)
             if result is None:
                 return None
             loaded.append(result)
