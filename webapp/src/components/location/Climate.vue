@@ -179,7 +179,7 @@ const {
   data: current,
   error,
   retry
-} = useAsync(() => fetchSeries('normals', source.value, { ...options.value, latest: true }));
+} = useAsync(() => fetchSeries('normals', source.value, options.value));
 const period = computed(() => {
   const given = current.value?.meta.period;
   return given ? periodLabel([given.start, given.end]) : '';
