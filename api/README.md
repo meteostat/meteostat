@@ -232,6 +232,8 @@ GET /point/annual
 GET /point/normals
 ```
 
+The stations which a location is computed from change over the years, which can look like warming or cooling. For long-term trends, use the annual data of a single station with a long record instead.
+
 All point endpoints take:
 
 | Parameter   | Description                                                                 |
