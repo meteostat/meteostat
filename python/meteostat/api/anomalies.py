@@ -84,9 +84,16 @@ def anomalies(ts: TimeSeries, normals: TimeSeries) -> Optional[pd.DataFrame]:
                     time[rows],
                     ts.granularity,
                 )
-        result[f"{column}_normal"] = expected.round(1)
         values = pd.to_numeric(df[column]).astype("float64")
-        result[f"{column}_anomaly"] = (values - expected).round(1)
+        # Shares of a month are small numbers, whose rounding errors would
+        # add up in the total of a longer period
+        shares = AGGREGATIONS.get(column) == "sum" and ts.granularity in (
+            Granularity.HOURLY,
+            Granularity.DAILY,
+        )
+        decimals = 3 if shares else 1
+        result[f"{column}_normal"] = expected.round(decimals)
+        result[f"{column}_anomaly"] = (values - expected).round(decimals)
 
     return result
 

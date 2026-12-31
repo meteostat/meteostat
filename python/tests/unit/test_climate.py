@@ -91,6 +91,13 @@ class TestAnomalies:
         assert december == pytest.approx(5, abs=0.3)
         assert df["prcp_normal"].iloc[0] == 1
 
+    def test_shares_of_a_month_add_up(self):
+        index = pd.date_range("2023-01-01", "2023-01-31")
+        ts = _ts(Granularity.DAILY, index, prcp=[0] * 31)
+        df = ms.anomalies(ts, _normals(prcp=[44.0] * 12))
+        assert df is not None
+        assert df["prcp_normal"].sum() == pytest.approx(44, abs=0.05)
+
     def test_hourly_totals(self):
         index = pd.date_range("2023-01-15", periods=2, freq="h", tz="Europe/Berlin")
         ts = _ts(Granularity.HOURLY, index, prcp=[1, 1])
