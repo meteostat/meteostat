@@ -174,26 +174,28 @@ describe('values', () => {
     expect(summarize(rows, 'pres')).toBeNull();
   });
   it('compares only the days with data', () => {
-    const normal = (row: Row, prcp: number | null): Row => ({ ...row, normals: { prcp, temp: 2 } });
-    const compared = [normal(rows[0], 1), normal(rows[1], 1), normal(rows[2], 1), { time: '2026-01-04', prcp: 9 }];
-    expect(rowNormals(compared, 'prcp', 'daily')).toEqual([1, 1, 1, null]);
+    const compared: Row[] = [
+      { ...rows[0], anomalies: { prcp: rows[0].prcp! - 1, temp: rows[0].temp! - 2 } },
+      { ...rows[1], anomalies: { prcp: null, temp: null } },
+      { ...rows[2], anomalies: { prcp: 0, temp: 2 } },
+      { time: '2026-01-04', prcp: 9 }
+    ];
     expect(comparison(compared, 'prcp')).toEqual({ value: 6, normal: 2 });
     expect(comparison(compared, 'temp')).toEqual({ value: 3, normal: 2 });
     expect(comparison(rows, 'temp')).toBeNull();
   });
   it('completes the normals of missing rows', () => {
-    const day = (time: string, temp?: number | null) => ({
-      time,
-      ...(temp === undefined ? {} : { normals: { temp } })
-    });
+    const day = (time: string, normal?: number): Row =>
+      normal === undefined ? { time } : { time, temp: 7.1, anomalies: { temp: 7.1 - normal } };
     const days = [day('2026-01-01', 2), day('2026-01-02'), day('2026-01-03'), day('2026-01-04', 5), day('2026-01-05')];
     expect(rowNormals(days, 'temp', 'daily')).toEqual([2, 3, 4, 5, null]);
     // Unknown normals and long gaps stay open
-    expect(rowNormals([days[0], day('2026-01-02', null), days[3]], 'temp', 'daily')).toEqual([2, null, 5]);
+    expect(rowNormals([days[0], { time: '2026-01-02', temp: 7 }, days[3]], 'temp', 'daily')).toEqual([2, null, 5]);
     const long = [days[0], ...Array.from({ length: 40 }, () => day('2026-02-01')), days[3]];
     expect(rowNormals(long, 'temp', 'daily').filter((v) => v !== null)).toEqual([2, 5]);
-    const months = [day('2025-01', 1), day('2025-02', 3), day('2026-01'), day('2026-02', 3), day('2026-03')];
-    expect(rowNormals(months, 'temp', 'monthly')).toEqual([1, 3, 1, 3, null]);
+    const months = [day('2025-01'), day('2025-02', 3), day('2025-12')];
+    expect(rowNormals(months, 'temp', 'monthly', { temp: [1, 3, ...Array(10).fill(null)] })).toEqual([1, 3, null]);
+    expect(rowNormals(months, 'temp', 'monthly', null)).toEqual([null, null, null]);
     expect(rowNormals([day('2024'), day('2025', 9)], 'temp', 'annual')).toEqual([9, 9]);
   });
   it('accumulates between the first and the last value', () => {
