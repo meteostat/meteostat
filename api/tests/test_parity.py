@@ -86,6 +86,16 @@ CASES = [
         },
         "/point/monthly?lat=50.11&lon=8.68&start=2023-01&end=2023-12",
     ),
+    (
+        "get_weather",
+        {"station": "10637", "granularity": "annual", "start": "2010", "end": "2020"},
+        "/stations/10637/annual?start=2010&end=2020",
+    ),
+    (
+        "get_weather",
+        {"lat": 50.11, "lon": 8.68, "granularity": "annual", "parameters": ["temp"]},
+        "/point/annual?lat=50.11&lon=8.68&parameters=temp",
+    ),
     ("get_climate_normals", {"station": "10637"}, "/stations/10637/normals"),
     (
         "get_climate_normals",

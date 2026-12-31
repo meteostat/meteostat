@@ -118,12 +118,13 @@ class TimeSeriesRequest:
     """
     A time series request
 
-    ``start`` and ``end`` are inclusive. Hourly: aware datetimes. Daily and
-    monthly: dates (monthly: first and last day of the months), which may
-    be None for monthly data (no limit). Normals: years.
+    ``start`` and ``end`` are inclusive. Hourly: aware datetimes. Daily,
+    monthly and annual: dates (monthly and annual: first and last day of the
+    months or years), which may be None for monthly and annual data (no
+    limit). Normals: years.
     """
 
-    granularity: str  # hourly, daily, monthly or normals
+    granularity: str  # hourly, daily, monthly, annual or normals
     parameters: list[str]
     start: datetime | date | int | None = None
     end: datetime | date | int | None = None

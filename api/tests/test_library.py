@@ -62,6 +62,7 @@ def calls(monkeypatch):
     monkeypatch.setattr(ms, "hourly", fake("hourly", _hourly_df()))
     monkeypatch.setattr(ms, "daily", fake("daily"))
     monkeypatch.setattr(ms, "monthly", fake("monthly"))
+    monkeypatch.setattr(ms, "annual", fake("annual"))
 
     def interpolate(ts, point, **kwargs):
         calls.append(("interpolate", (point,), kwargs))
@@ -124,6 +125,24 @@ def test_monthly_without_period(calls):
     LibraryTimeSeriesSource().station("10637", request)
 
     assert calls[0][1][1:] == (None, None)
+
+
+@pytest.mark.parametrize(
+    "start, end, years",
+    [
+        (None, None, (None, None)),
+        (date(1990, 1, 1), None, (1990, None)),
+        (None, date(2000, 12, 31), (None, 2000)),
+    ],
+)
+def test_annual(calls, start, end, years):
+    request = TimeSeriesRequest("annual", ["temp"], start, end, model=False)
+    LibraryTimeSeriesSource().station("10637", request)
+
+    name, args, kwargs = calls[0]
+    assert name == "annual"
+    assert args == ("10637", *years)
+    assert kwargs == {"parameters": [ms.Parameter.TEMP], "model": False}
 
 
 def test_point(calls):

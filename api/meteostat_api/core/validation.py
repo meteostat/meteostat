@@ -181,9 +181,9 @@ class Period:
     """
     A validated date range
 
-    Hourly: aware datetimes in the requested time zone. Daily and monthly:
-    dates (monthly: first day of the start month, last day of the end
-    month). Normals: years. ``None`` means open.
+    Hourly: aware datetimes in the requested time zone. Daily, monthly and
+    annual: dates (monthly and annual: first day of the start month or year,
+    last day of the end month or year). Normals: years. ``None`` means open.
     """
 
     start: datetime | date | int | None
@@ -273,6 +273,17 @@ def _year(value: int | str, name: str) -> int:
     if not YEAR_PATTERN.match(text) or int(text) < 1000:
         raise _invalid(name, value, "a year as YYYY")
     return int(text)
+
+
+def annual_period(start: str | None, end: str | None) -> Period:
+    """
+    Validate the date range of annual data (``end`` inclusive, both optional)
+    """
+    start_date = date(_year(start, "start"), 1, 1) if start else None
+    end_date = date(_year(end, "end"), 12, 31) if end else None
+    if start_date and end_date:
+        _order(start_date, end_date)
+    return Period(start_date, end_date)
 
 
 def normals_period(start: int | str | None, end: int | str | None) -> Period:

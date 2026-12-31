@@ -141,6 +141,23 @@ MonthlyEnd = Annotated[
     ),
 ]
 
+AnnualStart = Annotated[
+    str | None,
+    Query(
+        description="Start year: YYYY (optional, default: first available)",
+        examples=["1961"],
+    ),
+]
+
+AnnualEnd = Annotated[
+    str | None,
+    Query(
+        description="End year (inclusive): YYYY (optional, default: last "
+        "complete year)",
+        examples=["2024"],
+    ),
+]
+
 NormalsStart = Annotated[
     int | None,
     Query(

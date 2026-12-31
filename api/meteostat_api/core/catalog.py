@@ -5,15 +5,15 @@ Meteorological parameters, granularities and unit systems, based on the
 Meteostat Python library's definitions.
 """
 
-import inspect
 from collections.abc import Callable
 from typing import Any
 
-from meteostat import Granularity, normals
+from meteostat import Granularity
 from meteostat import UnitSystem as Units
 from meteostat.api.daily import DEFAULT_PARAMETERS as DAILY_DEFAULTS
 from meteostat.api.hourly import DEFAULT_PARAMETERS as HOURLY_DEFAULTS
 from meteostat.api.monthly import DEFAULT_PARAMETERS as MONTHLY_DEFAULTS
+from meteostat.core.normals import PERIODS
 from meteostat.core.parameters import parameter_service
 from meteostat.core.providers import provider_service
 from meteostat.enumerations import Grade
@@ -26,13 +26,13 @@ PARAMETERS: dict[Granularity, list[str]] = {
     Granularity.HOURLY: [str(p) for p in HOURLY_DEFAULTS],
     Granularity.DAILY: [str(p) for p in DAILY_DEFAULTS],
     Granularity.MONTHLY: [str(p) for p in MONTHLY_DEFAULTS],
-    # Climate normals are computed from monthly data
+    # Annual data and climate normals are computed from monthly data
+    Granularity.ANNUAL: [str(p) for p in MONTHLY_DEFAULTS],
     Granularity.NORMALS: [str(p) for p in MONTHLY_DEFAULTS],
 }
 
-# The library's default reference period of climate normals
-_NORMALS = inspect.signature(normals).parameters
-DEFAULT_NORMALS_PERIOD = (int(_NORMALS["start"].default), int(_NORMALS["end"].default))
+# The current reference period of climate normals
+DEFAULT_NORMALS_PERIOD: tuple[int, int] = PERIODS[0]
 
 # Unit labels in other unit systems, by metric unit. Units which aren't
 # listed are the same in all unit systems. Matches the library's conversions

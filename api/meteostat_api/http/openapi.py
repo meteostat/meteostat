@@ -14,9 +14,9 @@ from fastapi.routing import APIRoute
 
 DESCRIPTION = """\
 Historical weather and climate data from [Meteostat](https://meteostat.net):
-weather stations, hourly, daily and monthly data and climate normals, for
-weather stations and for any location (computed from nearby weather
-stations).
+weather stations, hourly, daily, monthly and annual data and climate
+normals, for weather stations and for any location (computed from nearby
+weather stations).
 
 - Successful responses are JSON objects with `meta` and `data`.
 - Errors use RFC 9457 problem details (`application/problem+json`): `400`
