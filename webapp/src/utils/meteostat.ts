@@ -31,10 +31,12 @@ export type Parameter =
 export type Row = { time: string } & Partial<Record<Parameter, number | null>> & {
     /** Providers of each value, separated by spaces (option `sources`) */
     sources?: Partial<Record<Parameter, string>> | null;
-    /** What is normal at this time, and the difference from it (option `normals`) */
-    normals?: Partial<Record<Parameter, number | null>> | null;
+    /** Differences from what is normal at this time (option `anomalies`) */
     anomalies?: Partial<Record<Parameter, number | null>> | null;
   };
+
+/** Climate normals of each month, January to December */
+export type Normals = Partial<Record<Parameter, Array<number | null>>>;
 
 export interface License {
   name: string;
@@ -47,8 +49,9 @@ export interface SeriesMeta {
   licenses: License[];
   /** Points: the weather stations the data was interpolated from, nearest first */
   stations?: Array<{ id: string; name: string; distance: number }>;
-  /** The reference period which the data are compared with (option `normals`) */
-  normals_period?: { start: number; end: number };
+  /** What the anomalies refer to, and the reference period; null without normals (option `anomalies`) */
+  normals?: Normals | null;
+  normals_period?: { start: number; end: number } | null;
   /** Normals */
   period?: { start: number; end: number };
   completeness?: number;
@@ -81,7 +84,7 @@ export interface SeriesOptions {
   /** Include the providers of each value */
   sources?: boolean;
   /** Compare the values with the climate normals */
-  normals?: boolean;
+  anomalies?: boolean;
   /** Hourly data only */
   timezone?: string | null;
 }
@@ -127,7 +130,7 @@ export function seriesUrl(endpoint: SeriesEndpoint | 'trends', source: Source, o
   if (options.imperial) query.set('units', 'imperial');
   if (options.model === false) query.set('model', 'false');
   if (options.sources) query.set('sources', 'true');
-  if (options.normals) query.set('normals', 'true');
+  if (options.anomalies) query.set('anomalies', 'true');
   const path = source.station ? `/stations/${encodeURIComponent(source.station)}/${endpoint}` : `/point/${endpoint}`;
   const search = query.toString();
   return `${API}${path}${search ? `?${search}` : ''}`;

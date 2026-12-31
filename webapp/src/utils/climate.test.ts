@@ -16,7 +16,7 @@ import {
   warmingStripes,
   yearValues
 } from './climate';
-import type { Row } from './meteostat';
+import type { Row, SeriesMeta } from './meteostat';
 
 const annual = (from: number, to: number, value: (year: number) => number | null): Row[] =>
   Array.from({ length: to - from + 1 }, (_, i) => ({ time: String(from + i), temp: value(from + i) }));
@@ -50,11 +50,14 @@ describe('months', () => {
   it('compares the last months with the normals, across years and with gaps', () => {
     const rows = monthly(2025, 2026, (y, m) => (y === 2026 && m === 2 ? null : 12))
       .slice(0, 15)
-      .map((row) => ({ ...row, normals: { temp: 10 }, anomalies: { temp: row.temp == null ? null : 2 } }));
-    const result = recentMonths(rows, 'temp', '2026-04', 6);
+      .map((row) => ({ ...row, anomalies: { temp: row.temp == null ? null : 2 } }));
+    const meta = { normals: { temp: [11, 13, ...Array(10).fill(10)] } } as SeriesMeta;
+    const result = recentMonths({ data: rows, meta }, 'temp', '2026-04', 6);
     expect(result.map((m) => m.time)).toEqual(['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04']);
     expect(result.map((m) => m.anomaly)).toEqual([2, 2, 2, null, 2, null]);
     expect(result[0].percent).toBe(120);
+    expect(result.map((m) => m.normal)).toEqual([10, 10, 11, 13, 10, 10]);
+    expect(recentMonths({ data: rows, meta: { ...meta, normals: null } }, 'temp', '2026-04', 1)[0].normal).toBeNull();
   });
 
   it('sums or averages years only if complete', () => {
