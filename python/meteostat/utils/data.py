@@ -116,22 +116,28 @@ def squash_df(df: pd.DataFrame, sources: bool = False) -> pd.DataFrame:
     return df[order_source_columns(df.columns)] if sources else df
 
 
-def fill_df(
-    df: pd.DataFrame, start: datetime, end: datetime, freq: str
-) -> pd.DataFrame:
+def expected_times(start: datetime, end: datetime, freq: str) -> pd.DatetimeIndex:
     """
-    Fill a DataFrame with a complete date range for each station
+    Get the timestamps of a complete time series between two dates (inclusive)
     """
     # Rows sit on full hours, days or months, but the start may lie in between
     # (e.g. midnight in India is 18:30 UTC): count from midnight, so that the
     # range matches the existing rows
     start = pd.Timestamp(start)
     times = pd.date_range(start=start.normalize(), end=end, freq=freq)
+    return times[times >= start]
 
+
+def fill_df(
+    df: pd.DataFrame, start: datetime, end: datetime, freq: str
+) -> pd.DataFrame:
+    """
+    Fill a DataFrame with a complete date range for each station
+    """
     try:
         iterables = [
             df.index.get_level_values("station").unique(),
-            times[times >= start],
+            expected_times(start, end, freq),
         ]
         names = ["station", "time"]
         if "source" in df.index.names:
