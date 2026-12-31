@@ -71,6 +71,16 @@ Anomalies = Annotated[
     ),
 ]
 
+Trends = Annotated[
+    bool,
+    Field(
+        description="Annual data of a station only: add `meta.trends`, the linear "
+        "trend of each parameter with at least 30 years of data in the period "
+        "(change per decade, values of the trend line in the first and last year, "
+        "statistical significance)"
+    ),
+]
+
 HourlyTimezone = Annotated[
     str | None,
     Field(

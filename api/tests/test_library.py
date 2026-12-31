@@ -14,7 +14,7 @@ from meteostat_api.sources import (
     PointRequest,
     TimeSeriesRequest,
 )
-from meteostat_api.sources.library import LibraryClimateSource, LibraryTimeSeriesSource
+from meteostat_api.sources.library import LibraryTimeSeriesSource
 from tests import data
 
 BERLIN = timezone(timedelta(hours=1))
@@ -259,15 +259,17 @@ def test_point_comparison_adjusts_normals(requests, monkeypatch):
 
 
 def test_trends(requests):
-    request = TimeSeriesRequest("annual", ["temp", "prcp"])
-    result = LibraryClimateSource().trends("10637", request)
-    trends = result.trends
+    source = LibraryTimeSeriesSource()
+    request = TimeSeriesRequest("annual", ["temp", "prcp"], trends=True)
+    result = source.station("10637", request)
 
-    assert result.df is not None and "temp_source" in result.df.columns
-    assert set(trends) == {"temp", "prcp"}
-    assert trends["temp"].slope > 0
-    short = TimeSeriesRequest("annual", ["temp"], date(2010, 1, 1))
-    assert LibraryClimateSource().trends("10637", short).trends == {}
+    assert result.df is not None and result.trends is not None
+    assert set(result.trends) == {"temp", "prcp"}
+    assert result.trends["temp"].slope > 0
+    short = TimeSeriesRequest("annual", ["temp"], date(2010, 1, 1), trends=True)
+    assert source.station("10637", short).trends == {}
+    plain = TimeSeriesRequest("annual", ["temp"])
+    assert source.station("10637", plain).trends is None
 
 
 def test_default_normals_period():

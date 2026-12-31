@@ -18,6 +18,11 @@ CASES = [
         "/stations/10637/monthly?start=2020-01&anomalies=true",
     ),
     (
+        "get_weather",
+        {"station": "10637", "granularity": "annual", "trends": True},
+        "/stations/10637/annual?trends=true",
+    ),
+    (
         "get_climate_normals",
         {"station": "10637", "start": 1991, "end": 2010},
         "/stations/10637/normals?start=1991&end=2010",

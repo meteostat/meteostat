@@ -134,12 +134,20 @@ def point_timeseries(
     timezone: str | None = None,
     sources: bool | None = None,
     anomalies: bool | None = None,
+    trends: bool | None = None,
 ) -> PointTimeSeriesResponse:
     """
     Get hourly, daily, monthly or annual data for a point, interpolated from
     nearby stations
     """
     granularity = timeseries.parse_granularity(granularity)
+    if trends:
+        # The stations which contribute change over time
+        raise ValidationError.param(
+            "trends",
+            "'trends' is only supported for weather stations. Use a single station "
+            "with a long record instead of a location",
+        )
     location = point(lat, lon, elevation)
     opts = timeseries.options(
         context,

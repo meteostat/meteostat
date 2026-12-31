@@ -30,7 +30,6 @@ from meteostat_api.sources.base import (
     StationRecord,
     TimeSeriesData,
     TimeSeriesRequest,
-    TrendsData,
 )
 
 logger = logging.getLogger("meteostat_api")
@@ -546,7 +545,13 @@ class LibraryTimeSeriesSource:
             stations=self._stations(target, loaded),
             normals_period=climate[0] if climate else None,
             normals=climate[1] if climate else None,
+            trends=self._trends(loaded.ts, request) if request.trends else None,
         )
+
+    @staticmethod
+    def _trends(ts: ms.TimeSeries, request: TimeSeriesRequest) -> dict[str, ms.Trend]:
+        trends = {p: ms.trend(ts, p) for p in request.parameters}
+        return {p: trend for p, trend in trends.items() if trend is not None}
 
     def _load(self, target: Target, request: TimeSeriesRequest) -> _Loaded | None:
         def series(stations: Any) -> ms.TimeSeries:
@@ -900,18 +905,3 @@ def _with_dew_point(fetch: Fetch) -> Fetch:
         return fetch(suitable) if suitable else None
 
     return complete
-
-
-class LibraryClimateSource:
-    """
-    Trends through ``ms.trend()``
-    """
-
-    def trends(self, station_id: str, request: TimeSeriesRequest) -> TrendsData:
-        ts = LibraryTimeSeriesSource._series(station_id, request)
-        trends = {
-            p: trend
-            for p in request.parameters
-            if (trend := ms.trend(ts, p)) is not None
-        }
-        return TrendsData(trends, ts.fetch(sources=True) if trends else None)

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import meteostat as ms
 import pandas as pd
 
 from meteostat_api.core import caching, catalog, validation
@@ -24,6 +25,7 @@ from meteostat_api.core.models import (
     Period,
     TimeSeriesMeta,
     TimeSeriesResponse,
+    Trend,
 )
 from meteostat_api.core.stations import require_station
 from meteostat_api.core.validation import ListValue
@@ -39,6 +41,9 @@ SERIES = (
 
 # Decimal places of returned values (after unit conversion)
 DECIMALS = 3
+
+# Trends are small numbers, e.g. inches per decade
+TREND_DECIMALS = 4
 
 
 def parse_granularity(value: Granularity | str | None) -> Granularity:
@@ -70,6 +75,7 @@ class Options:
     timezone: str
     sources: bool
     anomalies: bool
+    trends: bool
     request: TimeSeriesRequest
 
 
@@ -84,6 +90,7 @@ def options(
     timezone: str | None = None,
     sources: bool | None = None,
     anomalies: bool | None = None,
+    trends: bool | None = None,
 ) -> Options:
     """
     Validate the arguments of a time series request
@@ -93,6 +100,10 @@ def options(
     system = validation.units(units)
     include_model = model is not False
     include_sources = bool(sources)
+    if trends and granularity is not Granularity.ANNUAL:
+        raise ValidationError.param(
+            "trends", "'trends' is only supported for annual data"
+        )
     if granularity is Granularity.HOURLY:
         tz = validation.timezone(timezone)
         period = validation.hourly_period(start, end, tz, settings.hourly_max_days)
@@ -116,6 +127,7 @@ def options(
         timezone=tz,
         sources=include_sources,
         anomalies=bool(anomalies),
+        trends=bool(trends),
         request=TimeSeriesRequest(
             granularity=str(granularity),
             parameters=selected,
@@ -123,6 +135,7 @@ def options(
             end=period.end,
             model=include_model,
             anomalies=bool(anomalies),
+            trends=bool(trends),
         ),
     )
 
@@ -283,6 +296,30 @@ def _years(period: tuple[int, int] | None) -> Period | None:
     return Period(start=period[0], end=period[1]) if period else None
 
 
+def _trends(trends: dict[str, ms.Trend], opts: Options) -> dict[str, Trend]:
+    """
+    Trends in the requested units
+    """
+    result = {}
+    for parameter in opts.parameters:
+        trend = trends.get(parameter)
+        if trend is None:
+            continue
+        # Differences are converted by a factor, as unit conversions are rounded
+        factor = catalog.scale(parameter, opts.granularity, opts.units)
+        convert = catalog.converter(parameter, opts.granularity, opts.units)
+        offset = convert(0) if convert else 0
+        result[parameter] = Trend(
+            start=trend.start,
+            end=trend.end,
+            slope=round(trend.slope * factor, TREND_DECIMALS),
+            start_value=round(trend.start_value * factor + offset, TREND_DECIMALS),
+            end_value=round(trend.end_value * factor + offset, TREND_DECIMALS),
+            significant=trend.significant,
+        )
+    return result
+
+
 def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
     """
     Build a time series response from source data
@@ -303,6 +340,8 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
         details.normals_period = (
             _years(data.normals_period) if details.normals else None
         )
+    if opts.trends:
+        details.trends = _trends(data.trends or {}, opts)
     return TimeSeriesResponse(
         meta=details,
         data=rows(
@@ -329,6 +368,7 @@ def station_timeseries(
     timezone: str | None = None,
     sources: bool | None = None,
     anomalies: bool | None = None,
+    trends: bool | None = None,
 ) -> TimeSeriesResponse:
     """
     Get a weather station's hourly, daily, monthly or annual data
@@ -346,6 +386,7 @@ def station_timeseries(
         timezone,
         sources,
         anomalies,
+        trends,
     )
     data = context.sources.timeseries.station(record.id, opts.request)
     return response(opts, data)

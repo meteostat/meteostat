@@ -23,6 +23,7 @@ from meteostat_api.http.params import (
     DailyStart,
     ElevationQuery,
     HiddenTimezoneQuery,
+    HiddenTrendsQuery,
     HourlyEnd,
     HourlyStart,
     LatQuery,
@@ -59,6 +60,7 @@ def point_hourly(
     model: ModelQuery = None,
     sources: SourcesQuery = None,
     anomalies: AnomaliesQuery = None,
+    trends: HiddenTrendsQuery = None,
 ) -> Response:
     """
     Get hourly data for a point
@@ -86,6 +88,7 @@ def point_hourly(
             timezone,
             sources,
             anomalies,
+            trends,
         ),
     )
 
@@ -106,6 +109,7 @@ def point_daily(
     model: ModelQuery = None,
     sources: SourcesQuery = None,
     anomalies: AnomaliesQuery = None,
+    trends: HiddenTrendsQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -132,6 +136,7 @@ def point_daily(
             timezone,
             sources,
             anomalies,
+            trends,
         ),
     )
 
@@ -152,6 +157,7 @@ def point_monthly(
     model: ModelQuery = None,
     sources: SourcesQuery = None,
     anomalies: AnomaliesQuery = None,
+    trends: HiddenTrendsQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -178,6 +184,7 @@ def point_monthly(
             timezone,
             sources,
             anomalies,
+            trends,
         ),
     )
 
@@ -198,6 +205,7 @@ def point_annual(
     model: ModelQuery = None,
     sources: SourcesQuery = None,
     anomalies: AnomaliesQuery = None,
+    trends: HiddenTrendsQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -229,6 +237,7 @@ def point_annual(
             timezone,
             sources,
             anomalies,
+            trends,
         ),
     )
 

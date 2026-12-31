@@ -17,6 +17,7 @@ from meteostat_api.http.params import (
     DailyEnd,
     DailyStart,
     HiddenTimezoneQuery,
+    HiddenTrendsQuery,
     HourlyEnd,
     HourlyStart,
     ModelQuery,
@@ -28,6 +29,7 @@ from meteostat_api.http.params import (
     SourcesQuery,
     StationPath,
     TimezoneQuery,
+    TrendsQuery,
     UnitsQuery,
 )
 from meteostat_api.http.responses import respond
@@ -53,6 +55,7 @@ def station_hourly(
     model: ModelQuery = None,
     sources: SourcesQuery = None,
     anomalies: AnomaliesQuery = None,
+    trends: HiddenTrendsQuery = None,
 ) -> Response:
     """
     Get a weather station's hourly data
@@ -74,6 +77,7 @@ def station_hourly(
             timezone,
             sources,
             anomalies,
+            trends,
         ),
     )
 
@@ -92,6 +96,7 @@ def station_daily(
     model: ModelQuery = None,
     sources: SourcesQuery = None,
     anomalies: AnomaliesQuery = None,
+    trends: HiddenTrendsQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -110,6 +115,7 @@ def station_daily(
             timezone,
             sources,
             anomalies,
+            trends,
         ),
     )
 
@@ -128,6 +134,7 @@ def station_monthly(
     model: ModelQuery = None,
     sources: SourcesQuery = None,
     anomalies: AnomaliesQuery = None,
+    trends: HiddenTrendsQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -146,6 +153,7 @@ def station_monthly(
             timezone,
             sources,
             anomalies,
+            trends,
         ),
     )
 
@@ -164,6 +172,7 @@ def station_annual(
     model: ModelQuery = None,
     sources: SourcesQuery = None,
     anomalies: AnomaliesQuery = None,
+    trends: TrendsQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -187,6 +196,7 @@ def station_annual(
             timezone,
             sources,
             anomalies,
+            trends,
         ),
     )
 
