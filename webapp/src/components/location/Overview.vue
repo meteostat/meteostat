@@ -170,7 +170,7 @@ import {
   yearValues,
   type MonthAnomaly
 } from '~/utils/climate';
-import { fetchSeries, type Parameter } from '~/utils/meteostat';
+import { fetchAnnual, fetchSeries, type Parameter } from '~/utils/meteostat';
 import Attribution from './Attribution.vue';
 import ChartDownload from './ChartDownload.vue';
 import {
@@ -223,9 +223,10 @@ const historyData = useAsync(() => {
   const from = comparison.value;
   if (!from) return null;
   const options = climateOptions(from, settings);
-  return Promise.all([fetchSeries('monthly', from, options), fetchSeries('annual', from, options)]).then(
-    ([monthly, annual]) => ({ monthly, annual })
-  );
+  return Promise.all([fetchSeries('monthly', from, options), fetchAnnual(from, options)]).then(([monthly, annual]) => ({
+    monthly,
+    annual
+  }));
 });
 const history = historyData.data;
 const historyError = historyData.error;

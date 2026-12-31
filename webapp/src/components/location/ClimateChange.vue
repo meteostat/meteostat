@@ -172,7 +172,7 @@ import {
   yearValues,
   type Period
 } from '~/utils/climate';
-import { fetchSeries, fetchTrends, type Parameter, type Trend } from '~/utils/meteostat';
+import { fetchAnnual, fetchSeries, type Parameter, type Trend } from '~/utils/meteostat';
 import Attribution from './Attribution.vue';
 import ChartDownload from './ChartDownload.vue';
 import { COLORS, INTERACTION, monthAxis, temperatureIcon, tooltip, valueAxis, withAlpha, yearAxis } from './chart';
@@ -198,12 +198,11 @@ const { data, error, retry } = useAsync(() => {
   if (!from) return null;
   const options = climateOptions(from, settings);
   return Promise.all([
-    fetchSeries('annual', from, options),
+    fetchAnnual(from, options),
     fetchSeries('monthly', from, options),
-    // The other sections don't need them (null: unknown)
-    fetchTrends(from, options).catch(() => null),
-    fetchTrends(from, { ...options, start: TREND_START, parameters: ['temp'] }).catch(() => null)
-  ]).then(([annual, monthly, trends, recent]) => ({ annual, monthly, trends, recentTrend: recent?.[0] }));
+    // Only for a key figure, which is left out without it
+    from.station ? fetchAnnual(from, { ...options, start: TREND_START, parameters: ['temp'] }).catch(() => null) : null
+  ]).then(([annual, monthly, recent]) => ({ annual, monthly, recentTrend: recent?.meta.trends?.temp }));
 });
 
 /** Whose data is shown: the location or a place's reference station */
@@ -323,7 +322,7 @@ const series = computed(() => {
     ? values.map((v) => ({ ...v, value: v.value === null ? null : v.value / 60 }))
     : values;
 });
-const trend = computed(() => data.value?.trends?.find((line) => line.parameter === parameter.value));
+const trend = computed(() => data.value?.annual.meta.trends?.[parameter.value]);
 /** Sunshine is given in minutes, but shown in hours */
 const factor = computed(() => (parameter.value === 'tsun' ? 1 / 60 : 1));
 const LINE_COLORS: Record<Choice, string> = {
@@ -414,7 +413,7 @@ const annualChart = computed(() => {
 
 const trendText = computed(() => {
   const line = trend.value;
-  if (!data.value?.trends) return '';
+  if (!data.value) return '';
   if (!line) return t(comparison.value?.station ? 'change.noTrend' : 'change.noTrendInterpolated');
   const period = periodLabel([line.start, line.end]);
   const slope = line.slope * factor.value;
