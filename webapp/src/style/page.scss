@@ -1,0 +1,35 @@
+/* Pages with data (stations and places): background, width and header */
+
+// A light wash behind the name and the key figures, like on the home page; the charts below are on white
+.page-background {
+  // Positions in pixels: the height of the page changes with its content
+  background:
+    radial-gradient(1000px 420px at 85% -120px, rgba(var(--ms-primary-rgb), 0.13), transparent 70%),
+    radial-gradient(800px 360px at 0% -120px, rgba(124, 77, 204, 0.06), transparent 70%),
+    linear-gradient(#f4f8fc, #fff 480px);
+}
+
+.page-body {
+  // Charts and lines of text get too long on wide screens
+  max-width: 1180px;
+  padding-top: 1.5rem;
+  padding-bottom: 2rem;
+
+  @media (max-width: 575.98px) {
+    padding-top: 1rem;
+  }
+}
+
+.page-header {
+  margin-bottom: 1.25rem;
+
+  h1 {
+    margin: 0;
+    color: var(--ms-ink);
+    font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.1rem);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+}

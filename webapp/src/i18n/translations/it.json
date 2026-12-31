@@ -56,7 +56,11 @@
     "pres": "Pressione atmosferica",
     "tsun": "Durata del soleggiamento",
     "coco": "Codice condizione meteo",
-    "date": "Data"
+    "date": "Data",
+    "snwd": "Altezza della neve",
+    "cldc": "Copertura nuvolosa",
+    "txmn": "Temperatura più bassa",
+    "txmx": "Temperatura più alta"
   },
   "total": "Totale"
 }

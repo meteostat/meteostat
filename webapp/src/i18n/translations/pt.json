@@ -57,6 +57,10 @@
     "pres": "Pressão atmosférica",
     "tsun": "Horas de sol",
     "coco": "Código de condição meteorológica",
-    "snow": "Altura da neve"
+    "snow": "Altura da neve",
+    "snwd": "Altura da neve",
+    "cldc": "Nebulosidade",
+    "txmn": "Temperatura mais baixa",
+    "txmx": "Temperatura mais alta"
   }
 }

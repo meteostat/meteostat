@@ -57,6 +57,10 @@
     "wpgt": "Spitzenböe",
     "pres": "Luftdruck",
     "tsun": "Sonnenscheindauer",
-    "coco": "Wetterzustand (Code)"
+    "coco": "Wetterzustand (Code)",
+    "snwd": "Schneehöhe",
+    "cldc": "Bewölkung",
+    "txmn": "Tiefste Temperatur",
+    "txmx": "Höchste Temperatur"
   }
 }

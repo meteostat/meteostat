@@ -56,7 +56,11 @@
     "wpgt": "Maximale windstoot",
     "pres": "Luchtdruk",
     "tsun": "Zonneschijnduur",
-    "coco": "Weercode"
+    "coco": "Weercode",
+    "snwd": "Sneeuwhoogte",
+    "cldc": "Bewolking",
+    "txmn": "Laagste temperatuur",
+    "txmx": "Hoogste temperatuur"
   },
   "min": "Min."
 }

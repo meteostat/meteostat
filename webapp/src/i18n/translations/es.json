@@ -57,6 +57,10 @@
     "wpgt": "Racha máxima",
     "pres": "Presión atmosférica",
     "tsun": "Horas de sol",
-    "coco": "Código de condición meteorológica"
+    "coco": "Código de condición meteorológica",
+    "snwd": "Espesor de nieve",
+    "cldc": "Nubosidad",
+    "txmn": "Temperatura más baja",
+    "txmx": "Temperatura más alta"
   }
 }
