@@ -213,7 +213,10 @@ def hourly_period(
     # repeat when the clocks go back
     start_utc, end_utc = start_dt.astimezone(UTC), end_dt.astimezone(UTC)
     _order(start_utc, end_utc)
-    if end_utc - start_utc > timedelta(days=max_days):
+    # Whole days count as such, also if the clocks go back in between (one hour more)
+    whole_days = DATE_PATTERN.match(start.strip()) and DATE_PATTERN.match(end.strip())
+    length = end_dt - start_dt if whole_days else end_utc - start_utc
+    if length > timedelta(days=max_days):
         raise ValidationError.param(
             "end", f"The date range must not exceed {max_days} days for hourly data"
         )
