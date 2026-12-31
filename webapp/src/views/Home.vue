@@ -12,10 +12,10 @@
               <icon :icon="['fas', 'map-marker-alt']" />
               {{ t('myLocation') }}
             </button>
-            <button type="button" class="btn btn-light home-btn" @click="findStations()">
+            <router-link class="btn btn-light home-btn" :to="$lp('/stations')">
               <icon :icon="['fas', 'search']" />
               {{ t('findStations') }}
-            </button>
+            </router-link>
           </div>
           <div v-if="goldSponsors.length" class="home-sponsors">
             <span class="home-sponsors-label">{{ t('sponsoredBy') }}</span>
@@ -249,7 +249,7 @@ export default defineComponent({
               this.$router.push(this.$lp(`/place/${place.id}`));
             } catch {
               // Lookup failed: fall back to the search
-              this.findStations();
+              this.focusSearch();
             } finally {
               this.$loaded('myLocation');
             }
@@ -257,14 +257,14 @@ export default defineComponent({
           // Permission denied, position unavailable or timed out: let the user search instead
           () => {
             this.$loaded('myLocation');
-            this.findStations();
+            this.focusSearch();
           },
           { timeout: 15_000, maximumAge: 600_000 }
         );
       }
     },
 
-    findStations() {
+    focusSearch() {
       document.getElementById('search')?.focus();
     }
   }

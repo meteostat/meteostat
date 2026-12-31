@@ -5,7 +5,7 @@
       <div class="container-fluid">
         <router-link class="navbar-brand" :to="$lp('/')">
           <img src="/assets/images/logo.svg" class="logo" width="32" height="32" alt="">
-          <span class="wordmark d-none d-lg-inline">Meteostat</span>
+          <span class="wordmark d-none d-xl-inline">Meteostat</span>
         </router-link>
         <div class="search ms-lg-3">
           <span class="search-icon">
@@ -99,6 +99,9 @@
             </router-link>
             <router-link class="nav-item" :to="$lp('/maps')">
               <span class="nav-link">{{ t('maps') }}</span>
+            </router-link>
+            <router-link class="nav-item" :to="$lp('/stations')">
+              <span class="nav-link">{{ t('stations') }}</span>
             </router-link>
             <router-link class="nav-item" to="/docs">
               <span class="nav-link">{{ t('documentation') }}</span>
@@ -343,9 +346,11 @@ $navbar-height: 60px;
     min-width: 300px;
   }
 
-  // Fixed width on desktop, so the links don't shift between pages with and without "Settings"
+  // Fixed width on desktop, so the links don't shift between pages with and without "Settings";
+  // it only shrinks where long labels need the space
   @include media-breakpoint-up(lg) {
-    flex: 0 0 340px;
+    flex: 0 1 340px;
+    min-width: 150px;
   }
 
   @include media-breakpoint-up(xl) {
@@ -521,6 +526,7 @@ $navbar-height: 60px;
 /* Links */
 .navbar-collapse {
   @include media-breakpoint-up(lg) {
+    flex-shrink: 0;
     align-items: stretch;
     margin-left: 1.25rem;
   }
@@ -547,6 +553,7 @@ $navbar-height: 60px;
     color: var(--ms-muted);
     font-size: 0.925rem;
     font-weight: 500;
+    white-space: nowrap;
     transition: color 0.15s;
   }
 
@@ -655,42 +662,42 @@ $navbar-height: 60px;
   "en": {
     "$searchPlaceholder": "Station or Place",
     "places": "Places",
-    "stations": "Weather Stations"
+    "stations": "Stations"
   },
   "de": {
     "$searchPlaceholder": "Wetterstation oder Ort",
     "places": "Orte",
-    "stations": "Wetterstationen"
+    "stations": "Stationen"
   },
   "it": {
     "$searchPlaceholder": "Stazione o luogo",
     "places": "Luoghi",
-    "stations": "Stazioni meteo"
+    "stations": "Stazioni"
   },
   "es": {
     "$searchPlaceholder": "Estación o lugar",
     "places": "Lugares",
-    "stations": "Estaciones meteorológicas"
+    "stations": "Estaciones"
   },
   "nl": {
     "$searchPlaceholder": "Station of plaats",
     "places": "Plaatsen",
-    "stations": "Weerstations"
+    "stations": "Stations"
   },
   "fr": {
     "$searchPlaceholder": "Station ou lieu",
     "places": "Lieux",
-    "stations": "Stations météo"
+    "stations": "Stations"
   },
   "pt": {
     "$searchPlaceholder": "Estação ou local",
     "places": "Locais",
-    "stations": "Estações meteorológicas"
+    "stations": "Estações"
   },
   "ru": {
     "$searchPlaceholder": "Станция или место",
     "places": "Места",
-    "stations": "Метеостанции"
+    "stations": "Станции"
   }
 }
 </i18n>

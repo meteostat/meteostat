@@ -70,7 +70,9 @@ import {
   faSliders,
   faList,
   faMountain,
-  faGlobe
+  faGlobe,
+  faSignal,
+  faClockRotateLeft
 } from '@fortawesome/free-solid-svg-icons';
 import {
   faPatreon,
@@ -155,7 +157,9 @@ library.add(
   faLinkedin,
   faLinkedinIn,
   faFacebookF,
-  faArrowRight
+  faArrowRight,
+  faSignal,
+  faClockRotateLeft
 );
 
 declare module 'vue' {

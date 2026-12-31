@@ -22,6 +22,8 @@ import {
   appDescription,
   locationTitle,
   locationDescription,
+  stationsTitle,
+  stationsDescription,
   mapsTitle,
   mapsDescription,
   localizedUrl,
@@ -267,6 +269,13 @@ async function resolvePage(locale: string, path: string, url: URL): Promise<Resp
   if (TRANSLATED_STATIC_PAGES.has(path)) return defaultPage(locale, path, true);
   if (path === '/maps') {
     return { ...defaultPage(locale, path, true), title: mapsTitle(locale), description: mapsDescription(locale) };
+  }
+  if (path === '/stations') {
+    return {
+      ...defaultPage(locale, path, true),
+      title: stationsTitle(locale),
+      description: stationsDescription(locale)
+    };
   }
   if (LEGAL_PAGES[path]) return redirect(new URL(LEGAL_PAGES[path], url), 301);
   if (MOVED_PAGES[path]) return redirect(new URL(`/${locale}${MOVED_PAGES[path]}${url.search}`, url), 301);
