@@ -78,7 +78,7 @@ def test_no_data(ids):
 
 
 def test_accepts_nearby_stations():
-    stations = pd.DataFrame({"distance": [1.0, 2.0]}, index=["1", "2"])
+    stations = pd.DataFrame({"distance": [1.0, 2.0]}, index=pd.Index(["1", "2"]))
     ts = ms.nearest(Source({"1": 1.0, "2": 2.0}), stations)
     assert ts is not None
     assert list(ts.stations.index) == ["1", "2"]
