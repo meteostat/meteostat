@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.6.0](https://github.com/meteostat/meteostat/compare/v2.5.0...v2.6.0) (2026-12-31)
+
+
+### Features
+
+* **python:** add annual time series ([#434](https://github.com/meteostat/meteostat/issues/434)) ([e111590](https://github.com/meteostat/meteostat/commit/e111590bfd5f839d871ca92055145be38ee10850))
+* **python:** add functions for climate analysis ([#443](https://github.com/meteostat/meteostat/issues/443)) ([b884de2](https://github.com/meteostat/meteostat/commit/b884de279c5b0a934a969c17fbff0f51a574b2ef))
+* **python:** add nearest() and dew_point() ([#442](https://github.com/meteostat/meteostat/issues/442)) ([5292e31](https://github.com/meteostat/meteostat/commit/5292e314b83d4b8975570bcc85eb7639afbd453e))
+* **python:** interpolate snow depth conditionally ([#427](https://github.com/meteostat/meteostat/issues/427)) ([720f559](https://github.com/meteostat/meteostat/commit/720f559d354504ff789ac014ea82c1ffb1367aba))
+
+
+### Bug Fixes
+
+* **python:** drop GHCNh values that failed NOAA quality checks ([#432](https://github.com/meteostat/meteostat/issues/432)) ([80e17cb](https://github.com/meteostat/meteostat/commit/80e17cbb3613f4674b74a45767b96033bf90ffa3))
+* **python:** interpolate series with a time zone in UTC ([#431](https://github.com/meteostat/meteostat/issues/431)) ([d1ca70c](https://github.com/meteostat/meteostat/commit/d1ca70c2991631b7841b4672818264dca4112ded))
+
+
+### Performance Improvements
+
+* **python:** speed up the validation of values ([#445](https://github.com/meteostat/meteostat/issues/445)) ([9af606c](https://github.com/meteostat/meteostat/commit/9af606ceefaac4aae3d604273500d289bfac557f))
+
 ## [2.5.0](https://github.com/meteostat/meteostat/compare/v2.4.2...v2.5.0) (2026-12-30)
 
 
