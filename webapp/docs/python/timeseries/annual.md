@@ -60,7 +60,7 @@ Annual data is aggregated from [monthly data](./monthly.md):
 | `txmn`, `txmx` | Lowest or highest value of the year |
 | `prcp`, `tsun` | Total of the year |
 
-A year only has a value for a parameter if all twelve months do. The current year is not included until it is over.
+A year only has a value for a parameter if all twelve months do. The current year is not included until it is over and the data of December is complete, about a week later. Parameters without annual data, such as wind speed, are left out.
 
 ## 🌥 Default Parameters {#default-parameters}
 
