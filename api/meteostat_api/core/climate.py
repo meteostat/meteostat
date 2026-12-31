@@ -5,16 +5,17 @@ Climate analysis: trends of annual data and stations with long records
 from meteostat_api.core import caching, catalog, timeseries
 from meteostat_api.core.catalog import Granularity
 from meteostat_api.core.context import Context
+from meteostat_api.core.meta import data_meta, providers_of
 from meteostat_api.core.models import (
     EmptyMeta,
     ReferenceStationResponse,
     Trend,
-    TrendsMeta,
     TrendsResponse,
 )
 from meteostat_api.core.points import point
 from meteostat_api.core.stations import require_station, to_station
 from meteostat_api.core.validation import ListValue
+from meteostat_api.sources import TrendsData
 
 # Trends are small numbers, e.g. inches per decade
 DECIMALS = 4
@@ -37,10 +38,10 @@ def station_trends(
     opts = timeseries.options(
         context, Granularity.ANNUAL, start, end, parameters, units, model
     )
-    trends = context.sources.climate.trends(record.id, opts.request)
+    result = context.sources.climate.trends(record.id, opts.request)
     data = []
     for parameter in opts.parameters:
-        trend = trends.get(parameter)
+        trend = result.trends.get(parameter)
         if trend is None:
             continue
         # Differences are converted by a factor, as unit conversions are rounded
@@ -58,14 +59,23 @@ def station_trends(
                 significant=trend.significant,
             )
         )
+    included = [trend.parameter for trend in data]
     return TrendsResponse(
-        meta=TrendsMeta(
-            units=catalog.units_of(
-                [t.parameter for t in data], Granularity.ANNUAL, opts.units
-            )
+        meta=data_meta(
+            included, Granularity.ANNUAL, opts.units, _providers(result, included)
         ),
         data=data,
     ).cache(caching.NORMALS)
+
+
+def _providers(result: TrendsData, parameters: list[str]) -> list[str]:
+    """
+    The providers of the parameters with a trend
+    """
+    if result.df is None:
+        return []
+    columns = [f"{p}_source" for p in parameters]
+    return providers_of(result.df[[c for c in columns if c in result.df.columns]])
 
 
 def _reference_station(
@@ -96,7 +106,9 @@ def station_reference(context: Context, station: str) -> ReferenceStationRespons
     """
     record = require_station(context, station)
     if record.latitude is None or record.longitude is None:
-        return ReferenceStationResponse(meta=EmptyMeta(), data=None)
+        return ReferenceStationResponse(meta=EmptyMeta(), data=None).cache(
+            caching.NORMALS
+        )
     return _reference_station(
         context, record.latitude, record.longitude, record.elevation, record.id
     )

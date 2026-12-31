@@ -390,7 +390,8 @@ class NormalsMeta(DataMeta):
     )
     climate: str | None = Field(
         description="Köppen-Geiger climate class (Peel et al., 2007), null "
-        "without temperature and precipitation for all months",
+        "without temperature and precipitation for all months (both have to be "
+        "requested)",
         examples=["Cfb"],
     )
 
@@ -499,17 +500,7 @@ class Trend(Model):
     )
     significant: bool = Field(
         description="Whether the trend is distinguishable from random variations "
-        "(95 %, taking autocorrelation into account)"
-    )
-
-
-class TrendsMeta(Model):
-    """
-    Meta data of trends
-    """
-
-    units: dict[str, str] = Field(
-        description="Unit of each parameter with a trend", examples=[{"temp": "°C"}]
+        "(about 95 %, taking autocorrelation into account)"
     )
 
 
@@ -518,7 +509,7 @@ class TrendsResponse(Response):
     Linear trends of a weather station's annual data
     """
 
-    meta: TrendsMeta
+    meta: DataMeta
     data: list[Trend]
 
 

@@ -231,7 +231,7 @@ Plus `parameters`, `units` and `model`. One row per month.
 
 - **Default period:** the default reference period of the Meteostat Python library (currently 1991–2020).
 - **Custom periods:** `start` and `end` together, at least `MS_API_NORMALS_MIN_YEARS` long. Shorter periods return no data.
-- **`meta`:** includes the `period` actually used and its `completeness` (share of available monthly values in percent), and `climate`, the Köppen–Geiger climate class (`null` without temperature and precipitation for all months).
+- **`meta`:** includes the `period` actually used and its `completeness` (share of available monthly values in percent), and `climate`, the Köppen–Geiger climate class (`null` without temperature and precipitation for all months, both have to be requested).
 
 #### Trends
 
@@ -243,7 +243,11 @@ The linear trends of a station's annual data. Takes `start` and `end` (`YYYY`), 
 
 ```json
 {
-  "meta": { "units": { "temp": "°C" } },
+  "meta": {
+    "units": { "temp": "°C" },
+    "attribution": "Meteostat, Deutscher Wetterdienst",
+    "licenses": [{ "name": "CC BY 4.0", "url": "https://creativecommons.org/licenses/by/4.0/", "commercial": true }]
+  },
   "data": [
     { "parameter": "temp", "start": 1970, "end": 2025, "slope": 0.46, "start_value": 9.4, "end_value": 11.9, "significant": true }
   ]
@@ -251,7 +255,7 @@ The linear trends of a station's annual data. Takes `start` and `end` (`YYYY`), 
 ```
 
 - `slope` is the change per decade, `start_value` and `end_value` are the values of the trend line in the first and last year.
-- `significant` tells whether the trend is distinguishable from random variations (95 %), see [`ms.trend()`](https://meteostat.net/docs/python/api/meteostat.trend).
+- `significant` tells whether the trend is distinguishable from random variations (about 95 %), see [`ms.trend()`](https://meteostat.net/docs/python/api/meteostat.trend).
 
 #### Reference Station
 
@@ -287,6 +291,7 @@ The other parameters match the corresponding station endpoints.
 - **Stations:** the stations within `MS_API_POINT_RADIUS` are checked nearest first, as many at a time as are still needed, until `MS_API_POINT_STATIONS` of them have data for the requested period. At most `MS_API_POINT_CANDIDATES` stations are checked. Fewer stations are used if there aren't enough within the radius. If none has data, `data` is empty. This works the same for all point endpoints.
 - The stations are interpolated using the library's [interpolation](https://meteostat.net/docs/python/interpolation), with the settings from the [configuration](#configuration).
 - `meta.stations` lists the stations used, with their distance in meters.
+- With `normals=true`, the climate normals come from the nearest stations which have both normals and data. If these are others than those of the data, the normals are adjusted by the difference between them (see [`ms.anomalies()`](https://meteostat.net/docs/python/api/meteostat.anomalies)). Precipitation and sunshine duration need at least a year of data for this: for shorter periods, their normals are less reliable in the mountains.
 
 #### Reference Station
 
@@ -372,6 +377,8 @@ Neither the HTTP routes nor the MCP tools call the Meteostat Python library dire
 | `TimeSeriesSource`  | Hourly, daily, monthly, annual data and climate normals |
 | `ClimateSource`     | Trends and stations with long records              |
 
+A `TimeSeriesSource` gets `start` and `end` as `None` for the latest climate normals (`latest=true`) and returns the period it chose as `normals_period`.
+
 The default implementations use the library. The `StationSource` keeps the library's stations and inventory DataFrames in memory and reloads them in the background when the library's TTLs (`MS_STATIONS_PARQUET_TTL`, `MS_INVENTORY_PARQUET_TTL`) expire. Extensions can replace any of them when creating the app:
 
 ```python
@@ -436,7 +443,7 @@ Install additional dependencies with `pip install` before switching to the image
 
 ## Development
 
-The Meteostat API lives in the `api/` folder of the [Meteostat monorepo](https://github.com/meteostat/meteostat). It requires Python 3.11 or later and Meteostat Python 2.3 or later.
+The Meteostat API lives in the `api/` folder of the [Meteostat monorepo](https://github.com/meteostat/meteostat). It requires Python 3.11 or later and the version of Meteostat Python given in `pyproject.toml`.
 
 ```sh
 cd api

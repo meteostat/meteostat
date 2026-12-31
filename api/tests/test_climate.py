@@ -6,13 +6,14 @@ stations
 from dataclasses import replace
 
 import meteostat as ms
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
 from meteostat_api import create_app
 from meteostat_api.core import catalog
 from meteostat_api.core.catalog import Granularity, Units
-from meteostat_api.sources import Sources, TimeSeriesData
+from meteostat_api.sources import Sources, TimeSeriesData, TrendsData
 from tests.conftest import wait_until_ready
 from tests.fakes import FakeTimeSeriesSource, station_source
 
@@ -49,7 +50,8 @@ class FakeClimateSource:
 
     def trends(self, station_id, request):
         self.calls.append((station_id, request))
-        return {"temp": TREND}
+        df = pd.DataFrame({"temp_source": ["dwd_monthly"], "prcp_source": ["ghcnd"]})
+        return TrendsData({"temp": TREND}, df)
 
     def reference_station(self, latitude, longitude, elevation, radius, exclude=None):
         self.calls.append((latitude, longitude, elevation, radius, exclude))
@@ -169,20 +171,21 @@ def test_dew_point_has_to_be_requested(client):
 def test_trends(client, climate):
     body = client.get("/stations/10637/trends?start=1970&parameters=temp,prcp").json()
 
-    assert body == {
-        "meta": {"units": {"temp": "°C"}},
-        "data": [
-            {
-                "parameter": "temp",
-                "start": 1970,
-                "end": 2020,
-                "slope": 0.5,
-                "start_value": 9.0,
-                "end_value": 11.5,
-                "significant": True,
-            }
-        ],
-    }
+    assert body["meta"]["units"] == {"temp": "°C"}
+    # Without the providers of parameters which have no trend
+    assert body["meta"]["attribution"] == "Meteostat, Deutscher Wetterdienst"
+    assert len(body["meta"]["licenses"]) == 1
+    assert body["data"] == [
+        {
+            "parameter": "temp",
+            "start": 1970,
+            "end": 2020,
+            "slope": 0.5,
+            "start_value": 9.0,
+            "end_value": 11.5,
+            "significant": True,
+        }
+    ]
     station, request = climate.calls[0]
     assert station == "10637"
     assert request.start.year == 1970

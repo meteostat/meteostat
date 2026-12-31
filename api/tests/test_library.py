@@ -204,14 +204,64 @@ def test_compare_point_with_normals(requests):
     assert result.stations == ["10637", "10640"]
 
 
+def test_point_normals_keep_to_their_stations(requests, monkeypatch):
+    # Monthly data of the closest station, but too little for normals
+    monthly = []
+    original = ms.monthly
+
+    def record(stations, *args, **options):
+        monthly.append(stations)
+        return original(stations, *args, **options)
+
+    monkeypatch.setattr(ms, "monthly", record)
+    point = PointRequest(**FRANKFURT, stations=["D1424", "10637"])
+    request = TimeSeriesRequest("normals", ["temp", "prcp"])
+    result = LibraryTimeSeriesSource().point(point, request)
+    assert monthly == [result.stations]
+
+
+def test_point_comparison_adjusts_normals(requests, monkeypatch):
+    # The closest station has no normals, and is 10 degrees warmer
+    original_normals, original_monthly = ms.normals, ms.monthly
+
+    def normals(stations, *args, **options):
+        others = [s for s in stations if s != "D1424"]
+        return original_normals(others, *args, **options) if others else None
+
+    def monthly(stations, *args, **options):
+        ts = original_monthly(stations, *args, **options)
+        if ts._df is not None and "D1424" in stations:
+            rows = ts._df.index.get_level_values("station") == "D1424"
+            ts._df.loc[rows, "temp"] += 10
+        return ts
+
+    request = TimeSeriesRequest(
+        "monthly", ["temp"], date(2023, 1, 1), date(2023, 12, 31), normals=True
+    )
+    source = LibraryTimeSeriesSource()
+    stations = ["D1424", "10637"]
+    point = PointRequest(**FRANKFURT, stations=stations)
+    before = source.point(point, request).df
+    monkeypatch.setattr(ms, "normals", normals)
+    monkeypatch.setattr(ms, "monthly", monthly)
+    after = source.point(point, request).df
+    assert before is not None and after is not None
+    assert after["temp"].mean() > before["temp"].mean() + 3
+    assert after["temp_anomaly"].mean() == pytest.approx(
+        before["temp_anomaly"].mean(), abs=1
+    )
+
+
 def test_trends(requests):
     request = TimeSeriesRequest("annual", ["temp", "prcp"])
-    trends = LibraryClimateSource().trends("10637", request)
+    result = LibraryClimateSource().trends("10637", request)
+    trends = result.trends
 
+    assert result.df is not None and "temp_source" in result.df.columns
     assert set(trends) == {"temp", "prcp"}
     assert trends["temp"].slope > 0
     short = TimeSeriesRequest("annual", ["temp"], date(2010, 1, 1))
-    assert LibraryClimateSource().trends("10637", short) == {}
+    assert LibraryClimateSource().trends("10637", short).trends == {}
 
 
 def test_reference_station(requests, monkeypatch):

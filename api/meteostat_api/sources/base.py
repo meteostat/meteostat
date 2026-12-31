@@ -211,16 +211,28 @@ class TimeSeriesSource(Protocol):
         ...
 
 
+@dataclass
+class TrendsData:
+    """
+    Linear trends of a station's annual data
+    """
+
+    # In metric units, by parameter (only those with enough data)
+    trends: dict[str, Trend]
+    # The annual data with its ``<parameter>_source`` columns, which tell the
+    # providers to attribute
+    df: pd.DataFrame | None = None
+
+
 @runtime_checkable
 class ClimateSource(Protocol):
     """
     Climate analysis: trends and stations with long records
     """
 
-    def trends(self, station_id: str, request: TimeSeriesRequest) -> dict[str, Trend]:
+    def trends(self, station_id: str, request: TimeSeriesRequest) -> TrendsData:
         """
-        Get the linear trends of a station's annual data in metric units, by
-        parameter (only those with enough data)
+        Get the linear trends of a station's annual data
         """
         ...
 

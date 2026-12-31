@@ -23,6 +23,7 @@ from meteostat_api.sources.base import (
     TimeSeriesData,
     TimeSeriesRequest,
     TimeSeriesSource,
+    TrendsData,
 )
 
 
@@ -70,4 +71,5 @@ __all__ = [
     "TimeSeriesData",
     "TimeSeriesRequest",
     "TimeSeriesSource",
+    "TrendsData",
 ]
