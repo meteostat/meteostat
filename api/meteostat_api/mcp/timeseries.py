@@ -59,7 +59,10 @@ def register(mcp: FastMCP, context: Context) -> None:
           {settings.daily_max_days} days.
         - monthly: start/end as YYYY-MM, optional.
         - annual: start/end as YYYY, optional. Complete years only, so use
-          monthly data for the current year. Suited for long-term trends.
+          monthly data for the current year. For long-term trends, use a
+          single station with a long record, not lat/lon: the stations which
+          a location is computed from change over the years, which looks like
+          warming or cooling.
 
         Returns `meta` (units, attribution, licenses) and `data`: one row per
         hour/day/month/year with data (periods without any data are left out;
@@ -87,10 +90,10 @@ def register(mcp: FastMCP, context: Context) -> None:
         lon: Lon = None,
         elevation: Elevation = None,
         start: Annotated[
-            str | None, Field(description="Start of the period (see formats)")
+            str | int | None, Field(description="Start of the period (see formats)")
         ] = None,
         end: Annotated[
-            str | None, Field(description="End of the period, inclusive")
+            str | int | None, Field(description="End of the period, inclusive")
         ] = None,
         parameters: WeatherParameters = None,  # type: ignore[valid-type]
         units: Units = "metric",
@@ -100,6 +103,9 @@ def register(mcp: FastMCP, context: Context) -> None:
         normals: Normals = False,
         context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
+        # Years are often sent as numbers
+        start = None if start is None else str(start)
+        end = None if end is None else str(end)
         if points.is_point(station, lat, lon, elevation):
             return result(
                 points.point_timeseries(

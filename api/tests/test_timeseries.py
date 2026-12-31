@@ -307,6 +307,32 @@ async def test_mcp_get_weather(client, mcp_client):
     assert result.structured_content == http
 
 
+@pytest.mark.parametrize("place", [{"station": "10637"}, {"lat": 50, "lon": 8.6}])
+async def test_mcp_get_weather_years_as_numbers(mcp_client, place):
+    results = [
+        await mcp_client.call_tool(
+            "get_weather",
+            {**place, "granularity": "annual", "start": start, "end": end},
+        )
+        for start, end in [(2010, 2012), ("2010", "2012")]
+    ]
+
+    assert results[0].structured_content == results[1].structured_content
+    assert [row["time"] for row in results[0].structured_content["data"]] == [
+        "2010",
+        "2011",
+        "2012",
+    ]
+
+
+async def test_mcp_get_weather_number_as_date(mcp_client):
+    with pytest.raises(ToolError, match="YYYY-MM-DD"):
+        await mcp_client.call_tool(
+            "get_weather",
+            {"station": "10637", "granularity": "daily", "start": 2010, "end": 2012},
+        )
+
+
 async def test_mcp_get_weather_invalid_granularity(mcp_client):
     with pytest.raises(ToolError, match="Invalid granularity 'yearly'"):
         await mcp_client.call_tool(
