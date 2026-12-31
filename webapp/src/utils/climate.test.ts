@@ -3,21 +3,18 @@ import {
   annualValue,
   baselinePeriod,
   decades,
-  koppen,
   lastCompleteMonth,
-  linearTrend,
   monthlyMeans,
   movingAverage,
   normalValues,
   rankOf,
-  recentAnomalies,
+  recentMonths,
   recentChange,
   STRIPES_NO_DATA,
   STRIPES_PALETTE,
   trimIsolated,
   warmingStripes,
-  yearValues,
-  normalPeriods
+  yearValues
 } from './climate';
 import type { Row } from './meteostat';
 
@@ -36,8 +33,6 @@ const monthly = (from: number, to: number, value: (year: number, month: number) 
   return rows;
 };
 
-const NORMALS = Array(12).fill(10);
-
 describe('months', () => {
   it('finds the latest complete month', () => {
     expect(lastCompleteMonth(new Date(2026, 11, 30))).toBe('2026-11');
@@ -53,8 +48,10 @@ describe('months', () => {
   });
 
   it('compares the last months with the normals, across years and with gaps', () => {
-    const rows = monthly(2025, 2026, (y, m) => (y === 2026 && m === 2 ? null : 12)).slice(0, 15);
-    const result = recentAnomalies(rows, NORMALS, 'temp', '2026-04', 6);
+    const rows = monthly(2025, 2026, (y, m) => (y === 2026 && m === 2 ? null : 12))
+      .slice(0, 15)
+      .map((row) => ({ ...row, normals: { temp: 10 }, anomalies: { temp: row.temp == null ? null : 2 } }));
+    const result = recentMonths(rows, 'temp', '2026-04', 6);
     expect(result.map((m) => m.time)).toEqual(['2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04']);
     expect(result.map((m) => m.anomaly)).toEqual([2, 2, 2, null, 2, null]);
     expect(result[0].percent).toBe(120);
@@ -145,34 +142,6 @@ describe('years', () => {
     ).toBeNull();
   });
 
-  it('calculates trends', () => {
-    const noise = (year: number) => Math.sin(year * 7.3) * 0.5;
-    const warming = linearTrend(
-      yearValues(
-        annual(1950, 2025, (y) => 10 + (y - 1950) * 0.03 + noise(y)),
-        'temp'
-      )
-    );
-    expect(warming?.perDecade).toBeCloseTo(0.3, 1);
-    expect(warming?.significant).toBe(true);
-    expect(warming?.at(1950)).toBeCloseTo(10, 0);
-    const flat = linearTrend(
-      yearValues(
-        annual(1950, 2025, (y) => 10 + noise(y)),
-        'temp'
-      )
-    );
-    expect(flat?.significant).toBe(false);
-    expect(
-      linearTrend(
-        yearValues(
-          annual(2000, 2025, (y) => y),
-          'temp'
-        )
-      )
-    ).toBeNull();
-  });
-
   it('smooths with gaps at the edges', () => {
     const smooth = movingAverage(
       yearValues(
@@ -237,98 +206,5 @@ describe('warming stripes', () => {
     expect(stripes.find((s) => s.year === 2000)?.color).toBe(STRIPES_NO_DATA);
     expect(STRIPES_PALETTE.indexOf(stripes[0].color)).toBeGreaterThan(7);
     expect(warmingStripes(values, [1900, 1930])).toEqual([]);
-  });
-});
-
-describe('climate classification', () => {
-  // Normals 1991–2020 (rounded) of well-known climates
-  const cases: Array<[string, string, number[], number[], number]> = [
-    [
-      'Frankfurt',
-      'Cfb',
-      [2, 3, 7, 11, 15, 19, 21, 20, 16, 11, 6, 3],
-      [44, 39, 39, 37, 60, 55, 64, 61, 48, 50, 47, 55],
-      50
-    ],
-    [
-      'Singapore',
-      'Af',
-      [27, 27, 28, 28, 29, 29, 28, 28, 28, 28, 27, 27],
-      [222, 105, 151, 164, 164, 136, 145, 143, 127, 168, 253, 334],
-      1
-    ],
-    [
-      'Mumbai',
-      'Aw',
-      [24, 25, 27, 29, 30, 29, 28, 27, 28, 29, 28, 26],
-      [0, 0, 0, 0, 10, 540, 800, 500, 340, 80, 10, 5],
-      19
-    ],
-    ['Cairo', 'BWh', [14, 15, 18, 22, 25, 28, 29, 29, 27, 24, 20, 15], [5, 4, 4, 1, 0, 0, 0, 0, 0, 1, 4, 6], 30],
-    ['Denver', 'BSk', [0, 1, 5, 9, 14, 20, 24, 23, 18, 11, 5, 0], [10, 11, 23, 43, 55, 43, 53, 41, 34, 25, 16, 9], 40],
-    [
-      'San Francisco',
-      'Csb',
-      [11, 12, 13, 13, 14, 15, 15, 16, 17, 16, 13, 11],
-      [112, 105, 78, 41, 17, 5, 1, 2, 2, 24, 60, 126],
-      38
-    ],
-    [
-      'Moscow',
-      'Dfb',
-      [-6, -6, -1, 7, 13, 17, 20, 18, 12, 6, 0, -5],
-      [53, 44, 39, 37, 61, 78, 84, 78, 66, 70, 52, 51],
-      56
-    ],
-    [
-      'Beijing',
-      'Dwa',
-      [-3, 1, 8, 15, 21, 25, 27, 26, 21, 14, 5, -1],
-      [2, 6, 9, 24, 36, 71, 175, 140, 62, 29, 13, 2],
-      40
-    ],
-    ['Nuuk', 'ET', [-8, -8, -8, -3, 1, 5, 7, 7, 4, 0, -3, -6], [60, 50, 50, 50, 50, 60, 80, 90, 90, 70, 70, 60], 64],
-    ['Vostok', 'EF', [-32, -44, -58, -65, -66, -65, -67, -68, -66, -57, -43, -32], Array(12).fill(2), -78],
-    [
-      'Sydney',
-      'Cfa',
-      [23, 23, 22, 19, 16, 14, 13, 14, 17, 19, 20, 22],
-      [91, 131, 117, 114, 100, 142, 80, 75, 63, 67, 90, 73],
-      -34
-    ],
-    [
-      'Santiago',
-      'Csb',
-      [21, 20, 18, 15, 12, 9, 9, 10, 12, 15, 17, 20],
-      [0, 1, 3, 15, 50, 90, 60, 50, 25, 12, 6, 3],
-      -33
-    ]
-  ];
-
-  it.each(cases)('%s: %s', (_, expected, temp, prcp, latitude) => {
-    expect(koppen(temp, prcp, latitude)).toBe(expected);
-  });
-
-  it('needs all months', () => {
-    expect(koppen([...Array(11).fill(1), null], Array(12).fill(1), 0)).toBeNull();
-  });
-});
-
-describe('normalPeriods', () => {
-  const rows = (first: number, last: number, key = 'temp') =>
-    Array.from({ length: last - first + 1 }, (_, i) => ({ time: String(first + i), [key]: 10 })) as any[];
-  it('goes back to older periods for closed stations', () => {
-    expect(normalPeriods(rows(1961, 2025))[0]).toEqual([1991, 2020]);
-    expect(normalPeriods(rows(1961, 2010))).toEqual([
-      [1981, 2010],
-      [1971, 2000],
-      [1961, 1990]
-    ]);
-    // 25 of 30 years aren't enough for normals, so the next one is needed as well
-    expect(normalPeriods(rows(1961, 1995, 'prcp'))).toEqual([
-      [1971, 2000],
-      [1961, 1990]
-    ]);
-    expect(normalPeriods(rows(2005, 2025))).toEqual([]);
   });
 });

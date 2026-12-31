@@ -56,7 +56,15 @@ jobs:
               for p in DEFAULT_PARAMETERS
           ]
           providers = [
-              {"id": p.id, "name": p.name, "granularity": p.granularity, "parameters": p.parameters}
+              {
+                  "id": p.id,
+                  "name": p.name,
+                  "granularity": p.granularity,
+                  # Quality: 4 record, 3 observation, 2 analysis, 1 forecast;
+                  # none for data sets merged from several providers
+                  "grade": p.grade,
+                  "parameters": p.parameters,
+              }
               for p in DEFAULT_PROVIDERS
           ]
 

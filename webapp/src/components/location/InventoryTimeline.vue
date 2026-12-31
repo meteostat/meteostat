@@ -28,8 +28,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import rawProviders from '~/data/providers.json';
-import { coverage, dayNumber, granularityOf, isModel, type InventoryRow } from '~/utils/inventory';
+import { coverage, dayNumber, granularityOf, isModel, providerName, type InventoryRow } from '~/utils/inventory';
 import { useFormat } from './format';
 import { compareParameters, useParameterName } from './parameters';
 
@@ -70,8 +69,6 @@ const bars = (rows: InventoryRow[]) =>
       opacity: (0.2 + 0.8 * (Math.min(100, completeness) / 100)).toFixed(2)
     }));
 
-const NAMES = Object.fromEntries((rawProviders as Array<{ id: string; name: string }>).map((p) => [p.id, p.name]));
-
 const parameters = computed(() =>
   [...new Set(props.rows.map((row) => row.parameter))].sort(compareParameters).map((parameter) => {
     const rows = props.rows.filter((row) => row.parameter === parameter);
@@ -88,7 +85,7 @@ const parameters = computed(() =>
       details: rows
         .map(
           (row) =>
-            `${NAMES[row.provider] ?? row.provider}: ${format.day(row.start)} – ${format.day(row.end)} (${format.percent(row.completeness)})`
+            `${providerName(row.provider)}: ${format.day(row.start)} – ${format.day(row.end)} (${format.percent(row.completeness)})`
         )
         .join('\n')
     };

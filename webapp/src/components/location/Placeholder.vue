@@ -59,7 +59,7 @@ const LINES = [22, 40, 58].map(
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
 import { tabPath, type LocationTab } from '~/seo/tabs';
-import type { ReferenceStation } from '~/utils/reference';
+import type { ReferenceStation } from './context';
 import { useFormat } from './format';
 
 /** Takes the place of a visual without enough data and says what it would need */

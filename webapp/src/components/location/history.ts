@@ -16,9 +16,8 @@ import {
   subMonths,
   subYears
 } from 'date-fns';
-import { mean, sum } from '~/utils/climate';
+import { isTotal, mean, sum } from '~/utils/climate';
 import type { Parameter, Row } from '~/utils/meteostat';
-import { dailyNormal } from './chart';
 
 export type Resolution = 'hourly' | 'daily' | 'monthly' | 'annual';
 export const RESOLUTIONS: Resolution[] = ['hourly', 'daily', 'monthly', 'annual'];
@@ -145,13 +144,6 @@ export function nextRange(range: DateRange, resolution: Resolution, today = new 
 
 /* Rows ------------------------------------------------------------------------- */
 
-/** Dew point (Magnus formula) from temperature and relative humidity, both in °C */
-export function dewPoint(temp: number, rhum: number): number | null {
-  if (rhum <= 0) return null;
-  const gamma = Math.log(Math.min(rhum, 100) / 100) + (17.625 * temp) / (243.04 + temp);
-  return (243.04 * gamma) / (17.625 - gamma);
-}
-
 /** Hourly times are local with an offset (2026-07-01T14:00:00+02:00): only the local time is shown */
 const label = (time: string, resolution: Resolution) => (resolution === 'hourly' ? time.slice(0, 16) : time);
 const offset = (time: string) => time.slice(19);
@@ -227,40 +219,18 @@ export function summarize(rows: Row[], parameter: Parameter): Summary | null {
   };
 }
 
-const daysInMonth = (time: string) => new Date(Number(time.slice(0, 4)), Number(time.slice(5, 7)), 0).getDate();
-
-/** Climate normal for each row: a mean, or for totals the share of the hour, day, month or year */
-export function rowNormals(
-  rows: Row[],
-  normals: Array<number | null>,
-  resolution: Resolution,
-  total: boolean
-): Array<number | null> {
-  if (resolution === 'annual') {
-    const known = normals.filter((value): value is number => value !== null);
-    const year = known.length === 12 ? (total ? sum(known) : mean(known)) : null;
-    return rows.map(() => year);
-  }
-  return rows.map(({ time }) => {
-    const month = normals[Number(time.slice(5, 7)) - 1] ?? null;
-    if (month === null || resolution === 'monthly') return month;
-    if (total) return month / daysInMonth(time) / (resolution === 'hourly' ? 24 : 1);
-    return dailyNormal(normals, time.slice(0, 10));
-  });
-}
+/** What is normal for each row; null for rows added by `fillGaps` */
+export const rowNormals = (rows: Row[], parameter: Parameter): Array<number | null> =>
+  rows.map((row) => row.normals?.[parameter] ?? null);
 
 /** Mean or total of the rows with data and what is normal for just these rows */
-export function comparison(
-  rows: Row[],
-  parameter: Parameter,
-  expected: Array<number | null>,
-  total: boolean
-): { value: number; normal: number } | null {
-  const pairs = rows.flatMap((row, i) =>
-    row[parameter] == null || expected[i] == null ? [] : [[row[parameter]!, expected[i]!]]
-  );
+export function comparison(rows: Row[], parameter: Parameter): { value: number; normal: number } | null {
+  const pairs = rows.flatMap((row) => {
+    const [value, normal] = [row[parameter], row.normals?.[parameter]];
+    return value == null || normal == null ? [] : [[value, normal]];
+  });
   if (!pairs.length) return null;
-  const combine = total ? sum : mean;
+  const combine = isTotal(parameter) ? sum : mean;
   return { value: combine(pairs.map(([v]) => v)), normal: combine(pairs.map(([, n]) => n)) };
 }
 

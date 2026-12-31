@@ -1,8 +1,23 @@
 import { computed, inject, onScopeDispose, ref, watch, type ComputedRef, type InjectionKey, type Ref } from 'vue';
-import { NORMAL_PERIODS, normalPeriods, type Period } from '~/utils/climate';
-import { fetchSeries, type Series, type SeriesOptions, type Source } from '~/utils/meteostat';
-import { findReference, type ReferenceStation } from '~/utils/reference';
+import { fetchReference, stationLabel, type SeriesOptions, type Source } from '~/utils/meteostat';
 import type { LocationTab } from '~/seo/tabs';
+
+/**
+ * A nearby station for comparisons over time. Which stations a place's data is interpolated from
+ * changes over the decades, and these changes look like warming or cooling. The Meteostat API
+ * chooses a single station with a long record instead.
+ */
+export interface ReferenceStation {
+  id: string;
+  name: string;
+  /** Distance in meters */
+  distance: number;
+}
+
+export async function findReference(source: Source, locale: string): Promise<ReferenceStation | null> {
+  const station = await fetchReference(source);
+  return station && { id: station.id, name: stationLabel(station, locale), distance: station.distance ?? 0 };
+}
 
 /** What the tabs of a station or place page know about their location (provided by LocationPage) */
 export interface LocationContext {
@@ -14,8 +29,7 @@ export interface LocationContext {
   /** The data shown: the station, or the place itself (interpolated) or its selected station */
   source: ComputedRef<Source>;
   /**
-   * The data for comparisons over time (src/utils/reference.ts): the same station, or a place's
-   * reference station. Null while it's determined.
+   * The data for comparisons over time: the same station, or a place's reference station. Null while it's determined.
    */
   comparison: ComputedRef<Source | null>;
   /** The reference station of a place, if its own data isn't used for comparisons */
@@ -103,32 +117,9 @@ export function useAlternative(needed: () => boolean, locale: string): Ref<Refer
     needed,
     async (value) => {
       if (type !== 'station' || !value || alternative.value) return;
-      alternative.value = await findReference(
-        { ...source.value, station: null },
-        locale,
-        new Date(),
-        source.value.station
-      ).catch(() => null);
+      alternative.value = await findReference(source.value, locale).catch(() => null);
     },
     { immediate: true }
   );
   return alternative;
-}
-
-/** Climate normals of the latest period with enough data: closed stations have none for the current one */
-export async function fetchLatestNormals(
-  source: Source,
-  options: Pick<SeriesOptions, 'imperial' | 'model'>
-): Promise<Series> {
-  const load = ([start, end]: Period) => fetchSeries('normals', source, { ...options, start, end });
-  const hasData = ({ data }: Series) => data.some((row) => row.temp != null || row.prcp != null);
-  const current = await load(NORMAL_PERIODS[0]);
-  if (hasData(current)) return current;
-  const annual = await fetchSeries('annual', source, { ...options, parameters: ['temp', 'prcp'] });
-  for (const period of normalPeriods(annual.data)) {
-    if (period === NORMAL_PERIODS[0]) continue;
-    const normals = await load(period);
-    if (hasData(normals)) return normals;
-  }
-  return current;
 }

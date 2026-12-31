@@ -13,7 +13,7 @@
         id="normals"
         first
         :title="t('climate.normals')"
-        :subtitle="t('averages', { period: periodLabel(period) }).replace(/\.$/, '')"
+        :subtitle="t('averages', { period: period }).replace(/\.$/, '')"
       >
         <KpiRow :items="kpis" class="mt-4" />
       </Section>
@@ -22,7 +22,7 @@
         <template v-if="hasTemp" #tools>
           <ChartDownload
             :title="t('$meteo.temp')"
-            :period="periodLabel(period)"
+            :period="period"
             :chart="{ type: 'line', ...temperature }"
             :series="[current]"
           />
@@ -30,7 +30,7 @@
         <Placeholder
           v-if="!hasTemp"
           visuals="lines"
-          :text="t('missing.normals', { period: periodLabel(period) })"
+          :text="t('missing.normals', { period: period })"
           :height="260"
           :alternative="alternative"
           tab="climate"
@@ -52,16 +52,12 @@
           <template v-if="has('prcp')" #tools>
             <ChartDownload
               :title="t('$meteo.prcp')"
-              :period="periodLabel(period)"
+              :period="period"
               :chart="{ type: 'bar', ...bars('prcp') }"
               :series="[current]"
             />
           </template>
-          <Placeholder
-            v-if="!has('prcp')"
-            visuals="precipitation"
-            :text="t('missing.normals', { period: periodLabel(period) })"
-          />
+          <Placeholder v-if="!has('prcp')" visuals="precipitation" :text="t('missing.normals', { period: period })" />
           <Chart
             v-else
             type="bar"
@@ -75,7 +71,7 @@
           <template #tools>
             <ChartDownload
               :title="t('$meteo.sunshine')"
-              :period="periodLabel(period)"
+              :period="period"
               :chart="{ type: 'bar', ...bars('tsun') }"
               :series="[current]"
             />
@@ -99,7 +95,7 @@
         <template v-if="hasData" #actions>
           <ExportMenu :rows="current.data" :parameters="ROWS.filter(has)" :meta="current.meta" resolution="normals" />
         </template>
-        <Placeholder v-if="!hasData" visuals="table" :text="t('missing.normals', { period: periodLabel(period) })" />
+        <Placeholder v-if="!hasData" visuals="table" :text="t('missing.normals', { period: period })" />
         <template v-else>
           <div class="table-responsive climate-table">
             <table>
@@ -147,9 +143,8 @@ import Ad from '~/components/Ad.vue';
 import Chart from '~/components/charts/Chart.vue';
 import LoadError from '~/components/alerts/LoadError.vue';
 import Section from '~/components/dashboard/Section.vue';
-import { annualValue, isTotal, koppen, normalValues, NORMAL_PERIODS, type Period } from '~/utils/climate';
+import { annualValue, isTotal, normalValues } from '~/utils/climate';
 import { fetchSeries, type Parameter } from '~/utils/meteostat';
-import { toCelsius, toMillimeters } from '~/utils/units';
 import Attribution from './Attribution.vue';
 import ChartDownload from './ChartDownload.vue';
 import {
@@ -163,7 +158,7 @@ import {
   valueAxis,
   withAlpha
 } from './chart';
-import { climateOptions, fetchLatestNormals, useAlternative, useAsync, useLocation } from './context';
+import { climateOptions, useAlternative, useAsync, useLocation } from './context';
 import ExportMenu from './ExportMenu.vue';
 import { useFormat } from './format';
 import KpiRow, { type Kpi } from './KpiRow.vue';
@@ -175,15 +170,19 @@ import { climateText, periodLabel } from './text';
 const { t } = useI18n();
 const format = useFormat();
 const { settings } = format;
-const { source, comparison, latitude } = useLocation();
+const { source, comparison } = useLocation();
 const options = computed(() => climateOptions(source.value, settings));
 
 /* Normals -------------------------------------------------------------------- */
 
-const { data: current, error, retry } = useAsync(() => fetchLatestNormals(source.value, options.value));
-const period = computed<Period>(() => {
+const {
+  data: current,
+  error,
+  retry
+} = useAsync(() => fetchSeries('normals', source.value, { ...options.value, latest: true }));
+const period = computed(() => {
   const given = current.value?.meta.period;
-  return given ? [given.start, given.end] : NORMAL_PERIODS[0];
+  return given ? periodLabel([given.start, given.end]) : '';
 });
 
 /* Records -------------------------------------------------------------------- */
@@ -224,9 +223,7 @@ const kpis = computed<Kpi[]>(() => {
       }
     ];
   };
-  const metric = (parameter: Parameter, convert: (v: number | null) => number | null) =>
-    settings.imperial ? values(parameter).map(convert) : values(parameter);
-  const climate = koppen(metric('temp', toCelsius), metric('prcp', toMillimeters), latitude);
+  const climate = current.value?.meta.climate;
   return [
     ...tile(t('climate.annualTemp'), 'temp', format.temp),
     ...tile(t('climate.annualPrcp'), 'prcp', format.prcp),
@@ -409,7 +406,7 @@ const table = computed(() =>
 const tableNote = computed(() =>
   [
     // Otherwise given at the top
-    kpis.value.length ? '' : t('averages', { period: periodLabel(period.value) }),
+    kpis.value.length ? '' : t('averages', { period: period.value }),
     current.value?.meta.completeness != null
       ? t('climate.completeness', { value: format.percent(current.value.meta.completeness) })
       : ''
