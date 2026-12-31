@@ -69,7 +69,7 @@ class Options:
     model: bool
     timezone: str
     sources: bool
-    normals: bool
+    anomalies: bool
     request: TimeSeriesRequest
 
 
@@ -83,7 +83,7 @@ def options(
     model: bool | None = None,
     timezone: str | None = None,
     sources: bool | None = None,
-    normals: bool | None = None,
+    anomalies: bool | None = None,
 ) -> Options:
     """
     Validate the arguments of a time series request
@@ -115,14 +115,14 @@ def options(
         model=include_model,
         timezone=tz,
         sources=include_sources,
-        normals=bool(normals),
+        anomalies=bool(anomalies),
         request=TimeSeriesRequest(
             granularity=str(granularity),
             parameters=selected,
             start=period.start,
             end=period.end,
             model=include_model,
-            normals=bool(normals),
+            anomalies=bool(anomalies),
         ),
     )
 
@@ -188,7 +188,7 @@ def rows(
     units: Units,
     tz: str = "UTC",
     sources: bool = False,
-    normals: bool = False,
+    anomalies: bool = False,
 ) -> list[DataRow]:
     """
     Convert a metric DataFrame (with source columns) to data rows in a unit
@@ -204,22 +204,15 @@ def rows(
         p: df[f"{p}_source"].tolist() if f"{p}_source" in df.columns else None
         for p in parameters
     }
-    compared = {}
-    if normals:
+    differences: dict[str, list[Any]] = {}
+    if anomalies:
         for p in parameters:
-            if f"{p}_normal" in df.columns:
+            if f"{p}_anomaly" in df.columns:
+                # Not converted like the values: differences have no offset,
+                # e.g. between °C and °F, and daily ones of totals are small
                 factor = catalog.scale(p, granularity, units)
-                convert = catalog.converter(p, granularity, units)
-                offset = convert(0) if convert else 0
-                # Not converted like the values, which are rounded: daily and
-                # hourly normals of totals are small. Differences have no
-                # offset, e.g. between °C and °F.
-                normal = df[f"{p}_normal"] * factor + offset
                 anomaly = df[f"{p}_anomaly"] * factor
-                compared[p] = (
-                    normal.round(DECIMALS).tolist(),
-                    anomaly.round(DECIMALS).tolist(),
-                )
+                differences[p] = anomaly.round(DECIMALS).tolist()
     result = []
     for i, index in enumerate(df.index):
         values: dict[str, Any] = {"time": time(index)}
@@ -233,13 +226,8 @@ def rows(
                 source = _clean(source_column[i])
                 if source:
                     origin[parameter] = str(source)
-        if normals:
-            values["normals"] = {
-                p: _clean(normal[i]) for p, (normal, _) in compared.items()
-            }
-            values["anomalies"] = {
-                p: _clean(anomaly[i]) for p, (_, anomaly) in compared.items()
-            }
+        if anomalies:
+            values["anomalies"] = {p: _clean(v[i]) for p, v in differences.items()}
         if sources:
             values["sources"] = origin
         result.append(DataRow(**values))
@@ -248,11 +236,11 @@ def rows(
 
 def _selected(df: pd.DataFrame | None, parameters: list[str]) -> pd.DataFrame | None:
     """
-    Only the requested parameters with their sources and normals
+    Only the requested parameters with their sources and anomalies
     """
     if df is None or df.empty:
         return None
-    suffixes = ("", "_source", "_normal", "_anomaly", "_normal_source")
+    suffixes = ("", "_source", "_anomaly")
     columns = [f"{p}{suffix}" for p in parameters for suffix in suffixes]
     columns = [c for c in columns if c in df.columns]
     return df[columns]
@@ -263,12 +251,32 @@ def meta(
     granularity: Granularity,
     parameters: list[str],
     units: Units,
+    normals: pd.DataFrame | None = None,
 ) -> TimeSeriesMeta:
     """
-    Meta data of a time series: units and the contributing providers
+    Meta data of a time series: units and the contributing providers, also of
+    the climate normals it's compared with
     """
-    base = data_meta(parameters, granularity, units, providers_of(df))
+    providers = sorted({*providers_of(df), *providers_of(normals)})
+    base = data_meta(parameters, granularity, units, providers)
     return TimeSeriesMeta(**base.model_dump())
+
+
+def _monthly_normals(
+    df: pd.DataFrame | None, parameters: list[str], units: Units
+) -> dict[str, list[float | None]] | None:
+    """
+    Climate normals of the parameters which have any, January to December
+    """
+    if df is None:
+        return None
+    df = df.reindex(range(1, 13))
+    result = {}
+    for p in parameters:
+        if p in df.columns and df[p].notna().any():
+            convert = _value_converter(p, Granularity.NORMALS, units)
+            result[p] = [convert(value) for value in df[p].tolist()]
+    return result or None
 
 
 def _years(period: tuple[int, int] | None) -> Period | None:
@@ -288,9 +296,13 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
     # Years are for climate normals only
     assert not isinstance(end, int)
     max_age = caching.timeseries(opts.granularity, end)
-    details = meta(df, opts.granularity, opts.parameters, opts.units)
-    if opts.normals:
-        details.normals_period = _years(data.normals_period)
+    normals = data.normals if df is not None else None
+    details = meta(df, opts.granularity, opts.parameters, opts.units, normals)
+    if opts.anomalies:
+        details.normals = _monthly_normals(normals, opts.parameters, opts.units)
+        details.normals_period = (
+            _years(data.normals_period) if details.normals else None
+        )
     return TimeSeriesResponse(
         meta=details,
         data=rows(
@@ -300,7 +312,7 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
             opts.units,
             opts.timezone,
             opts.sources,
-            opts.normals,
+            opts.anomalies,
         ),
     ).cache(max_age)
 
@@ -316,7 +328,7 @@ def station_timeseries(
     model: bool | None = None,
     timezone: str | None = None,
     sources: bool | None = None,
-    normals: bool | None = None,
+    anomalies: bool | None = None,
 ) -> TimeSeriesResponse:
     """
     Get a weather station's hourly, daily, monthly or annual data
@@ -333,7 +345,7 @@ def station_timeseries(
         model,
         timezone,
         sources,
-        normals,
+        anomalies,
     )
     data = context.sources.timeseries.station(record.id, opts.request)
     return response(opts, data)

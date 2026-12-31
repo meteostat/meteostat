@@ -31,16 +31,17 @@ class ComparingSource(FakeTimeSeriesSource):
             return TimeSeriesData(
                 result.df, result.completeness, normals_period=period, climate="Cfb"
             )
-        if not request.normals:
+        if not request.anomalies:
             return result
         df = result.df
-        df["temp_normal"] = 10.0
         df["temp_anomaly"] = (df["temp"] - 10).astype("Float64")
-        df["temp_normal_source"] = "climat"
-        return TimeSeriesData(df, normals_period=(1981, 2010))
+        normals = pd.DataFrame(
+            {"temp": 10.0, "temp_source": "gsa_monthly"}, index=range(1, 13)
+        )
+        return TimeSeriesData(df, normals_period=(1981, 2010), normals=normals)
 
     def point(self, point, request):
-        return super().point(point, replace(request, normals=False))
+        return super().point(point, replace(request, anomalies=False))
 
 
 class FakeClimateSource:
@@ -70,51 +71,55 @@ def client(climate):
         yield client
 
 
-def test_normals_of_a_time_series(client):
+def test_anomalies(client):
     url = "/stations/10637/monthly?start=2023-07&end=2023-07&parameters=temp,prcp"
-    body = client.get(f"{url}&normals=true&sources=true").json()
+    body = client.get(f"{url}&anomalies=true&sources=true").json()
     row = body["data"][0]
 
     assert body["meta"]["normals_period"] == {"start": 1981, "end": 2010}
-    assert row["normals"] == {"temp": 10}
-    assert row["anomalies"]["temp"] == pytest.approx(row["temp"] - 10)
+    assert body["meta"]["normals"] == {"temp": [10] * 12}
+    assert row["anomalies"] == {"temp": pytest.approx(row["temp"] - 10)}
     assert list(row) == [
         "time",
         "temp",
         "prcp",
-        "normals",
         "anomalies",
         "sources",
     ]
     # The providers of the normals are attributed as well
-    assert body["meta"]["attribution"]
-
     without = client.get(url).json()
-    assert "normals" not in without["data"][0]
-    assert "normals_period" not in without["meta"]
+    assert "GeoSphere" in body["meta"]["attribution"]
+    assert "GeoSphere" not in without["meta"]["attribution"]
+    assert "anomalies" not in without["data"][0]
+    assert not {"normals", "normals_period"} & set(without["meta"])
 
 
 def test_anomalies_are_converted_without_offset(client):
     url = "/stations/10637/monthly?start=2023-07&end=2023-07&parameters=temp"
-    metric = client.get(f"{url}&normals=true").json()["data"][0]
-    imperial = client.get(f"{url}&normals=true&units=imperial").json()["data"][0]
+    metric = client.get(f"{url}&anomalies=true").json()["data"][0]
+    body = client.get(f"{url}&anomalies=true&units=imperial").json()
+    imperial = body["data"][0]
 
-    assert imperial["normals"]["temp"] == 50
+    assert body["meta"]["normals"]["temp"] == [50] * 12
     assert imperial["anomalies"]["temp"] == pytest.approx(
         metric["anomalies"]["temp"] * 1.8, abs=0.002
     )
 
 
-def test_normals_keep_their_precision(client, monkeypatch):
+def test_anomalies_keep_their_precision(client, monkeypatch):
     def fetch(self, station_id, request):
         df = FakeTimeSeriesSource._fetch(self, station_id, request).df
-        df["prcp_normal"], df["prcp_anomaly"] = 1.419, -1.419
-        return TimeSeriesData(df, normals_period=(1991, 2020))
+        df["prcp_anomaly"] = -1.419
+        normals = pd.DataFrame({"prcp": [44.0, None] * 6}, index=range(1, 13))
+        return TimeSeriesData(df, normals_period=(1991, 2020), normals=normals)
 
     monkeypatch.setattr(ComparingSource, "_fetch", fetch)
     url = "/stations/10637/daily?start=2024-01-01&end=2024-01-01&parameters=prcp"
-    row = client.get(f"{url}&normals=true&units=imperial").json()["data"][0]
-    assert row["normals"]["prcp"] == pytest.approx(0.056)
+    body = client.get(f"{url}&anomalies=true&units=imperial").json()
+    assert body["data"][0]["anomalies"]["prcp"] == pytest.approx(-0.056)
+    january, february = body["meta"]["normals"]["prcp"][:2]
+    assert january == pytest.approx(1.732, abs=0.01)
+    assert february is None
 
 
 def test_source_without_comparisons():
@@ -124,10 +129,11 @@ def test_source_without_comparisons():
     )
     with TestClient(app) as client:
         wait_until_ready(client)
-        url = "/stations/10637/monthly?start=2023-07&end=2023-07&normals=true"
+        url = "/stations/10637/monthly?start=2023-07&end=2023-07&anomalies=true"
         body = client.get(url).json()
         assert body["meta"]["normals_period"] is None
-        assert body["data"][0]["normals"] == {}
+        assert body["meta"]["normals"] is None
+        assert body["data"][0]["anomalies"] == {}
         normals = client.get("/stations/10637/normals").json()
         assert normals["meta"]["period"] == {"start": 1991, "end": 2020}
         assert normals["meta"]["climate"] is None
@@ -136,9 +142,10 @@ def test_source_without_comparisons():
 def test_point_normals(client):
     point = "lat=50.11&lon=8.68"
     body = client.get(
-        f"/point/monthly?{point}&start=2023-07&end=2023-07&normals=true"
+        f"/point/monthly?{point}&start=2023-07&end=2023-07&anomalies=true"
     ).json()
     # The fake doesn't compare points
+    assert body["meta"]["normals"] is None
     assert body["meta"]["normals_period"] is None
     assert body["meta"]["stations"]
     without = client.get(f"/point/monthly?{point}&start=2023-07&end=2023-07").json()

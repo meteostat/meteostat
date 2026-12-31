@@ -19,6 +19,7 @@ import meteostat as ms
 import numpy as np
 import pandas as pd
 from meteostat.api.monthly import DEFAULT_PARAMETERS as NORMALS_DEFAULTS
+from meteostat.core.aggregation import AGGREGATIONS
 from meteostat.core.normals import PERIODS, find_latest
 
 from meteostat_api.sources.base import (
@@ -534,14 +535,17 @@ class LibraryTimeSeriesSource:
         if loaded is None:
             return TimeSeriesData(df=None)
         df = loaded.ts.fetch(sources=True)
-        period = None
-        if df is not None and request.normals:
-            period = self._compare(df, loaded, target, request)
+        climate = None
+        if df is not None and request.anomalies:
+            climate = self._compare(df, loaded, target, request)
         if request.granularity == "hourly":
             _add_dew_point(df)
             df = _utc_index(df)
         return TimeSeriesData(
-            df=df, stations=self._stations(target, loaded), normals_period=period
+            df=df,
+            stations=self._stations(target, loaded),
+            normals_period=climate[0] if climate else None,
+            normals=climate[1] if climate else None,
         )
 
     def _load(self, target: Target, request: TimeSeriesRequest) -> _Loaded | None:
@@ -657,10 +661,10 @@ class LibraryTimeSeriesSource:
         loaded: _Loaded,
         target: Target,
         request: TimeSeriesRequest,
-    ) -> tuple[int, int] | None:
+    ) -> tuple[tuple[int, int], pd.DataFrame] | None:
         """
-        Add the latest climate normals and the differences from them, and
-        return their period
+        Add the differences from the latest climate normals, and return their
+        period and the normals
         """
         parameters: list[ms.Parameter] = [
             p for p in NORMALS_PARAMETERS if p in request.parameters
@@ -683,16 +687,18 @@ class LibraryTimeSeriesSource:
         )
         climate = normals.ts.fetch(sources=True)
         assert compared is not None and climate is not None
+        if "station" in climate.index.names:
+            climate = climate.droplevel("station")
+        climate = climate.reindex(range(1, 13))
+        if reference is not None:
+            _adjust(climate, compared, ms.anomalies(loaded.ts, normals.ts))
+        columns = []
         for parameter in parameters:
-            if f"{parameter}_normal" not in compared.columns:
+            if f"{parameter}_anomaly" not in compared.columns:
                 continue
-            for column in (f"{parameter}_normal", f"{parameter}_anomaly"):
-                df[column] = compared[column]
-            sources = climate[f"{parameter}_source"].dropna()
-            df[f"{parameter}_normal_source"] = " ".join(
-                dict.fromkeys(" ".join(sources).split())
-            )
-        return _period(normals.ts)
+            df[f"{parameter}_anomaly"] = compared[f"{parameter}_anomaly"]
+            columns += [parameter, f"{parameter}_source"]
+        return _period(normals.ts), climate[columns]
 
     def _point_normals(
         self,
@@ -740,6 +746,36 @@ class LibraryTimeSeriesSource:
         ):
             return found, None
         return found, point.combine(_by_stations(selection, series))
+
+
+def _adjust(
+    climate: pd.DataFrame, compared: pd.DataFrame, original: pd.DataFrame | None
+) -> None:
+    """
+    Applies the adjustment of the normals in ``compared`` to the monthly
+    climate normals, so that both are consistent
+
+    ``original`` is the same comparison without an adjustment. In
+    ``ms.anomalies()``, it's one ratio (totals) or difference for all rows.
+    """
+    assert original is not None
+    for parameter in climate.columns:
+        column = f"{parameter}_normal"
+        if column not in compared.columns:
+            continue
+        adjusted, before = compared[column], original[column]
+        known = adjusted.notna() & before.notna()
+        if not known.any():
+            # Nothing tells what's normal in comparison with this data
+            climate[parameter] = None
+            continue
+        values = climate[parameter].astype("float64")
+        if AGGREGATIONS.get(parameter) == "sum":
+            total = before[known].sum()
+            values *= adjusted[known].sum() / total if total else 1
+        else:
+            values += (adjusted[known] - before[known]).mean()
+        climate[parameter] = values.round(1)
 
 
 def _find_latest(

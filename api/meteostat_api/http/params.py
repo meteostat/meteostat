@@ -60,12 +60,14 @@ SourcesQuery = Annotated[
     ),
 ]
 
-NormalsQuery = Annotated[
+AnomaliesQuery = Annotated[
     bool | None,
     Query(
-        description="If `true`, each row includes the objects `normals` and "
-        "`anomalies`, which compare the values with the climate normals of the "
-        "latest reference period with enough data (`meta.normals_period`)"
+        description="If `true`, each row includes the object `anomalies`, the "
+        "differences from the climate normals of the latest reference period with "
+        "enough data. `meta.normals` has the normals of each month. They don't "
+        "include the diurnal cycle: hourly temperatures are usually above normal "
+        "in the afternoon and below at night."
     ),
 ]
 

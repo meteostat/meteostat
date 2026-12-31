@@ -133,7 +133,7 @@ def point_timeseries(
     model: bool | None = None,
     timezone: str | None = None,
     sources: bool | None = None,
-    normals: bool | None = None,
+    anomalies: bool | None = None,
 ) -> PointTimeSeriesResponse:
     """
     Get hourly, daily, monthly or annual data for a point, interpolated from
@@ -151,7 +151,7 @@ def point_timeseries(
         model,
         timezone,
         sources,
-        normals,
+        anomalies,
     )
     stations = _nearby(context, location)
     data = TimeSeriesData(df=None)

@@ -61,12 +61,13 @@ Sources = Annotated[
     ),
 ]
 
-Normals = Annotated[
+Anomalies = Annotated[
     bool,
     Field(
-        description="Add the objects `normals` and `anomalies` to each row, which "
-        "compare the values with the climate normals (`meta.normals_period`), "
-        "e.g. to tell whether a month was unusually warm or wet"
+        description="Add the object `anomalies` to each row, the differences from "
+        "the climate normals (`meta.normals`, January to December), e.g. to tell "
+        "whether a month was unusually warm or wet. Not suited for single hours, "
+        "as the normals don't include the diurnal cycle"
     ),
 ]
 

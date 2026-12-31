@@ -16,12 +16,12 @@ from meteostat_api.core.models import NormalsResult, TimeSeriesResult
 from meteostat_api.mcp.dependencies import context_dependency
 from meteostat_api.mcp.errors import map_errors
 from meteostat_api.mcp.params import (
+    Anomalies,
     Elevation,
     HourlyTimezone,
     Lat,
     Lon,
     Model,
-    Normals,
     OptionalStationId,
     Sources,
     Units,
@@ -100,7 +100,7 @@ def register(mcp: FastMCP, context: Context) -> None:
         timezone: HourlyTimezone = None,
         model: Model = True,
         sources: Sources = False,
-        normals: Normals = False,
+        anomalies: Anomalies = False,
         context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
         # Years are often sent as numbers
@@ -121,7 +121,7 @@ def register(mcp: FastMCP, context: Context) -> None:
                     model,
                     timezone,
                     sources,
-                    normals,
+                    anomalies,
                 )
             )
         return result(
@@ -136,7 +136,7 @@ def register(mcp: FastMCP, context: Context) -> None:
                 model,
                 timezone,
                 sources,
-                normals,
+                anomalies,
             )
         )
 

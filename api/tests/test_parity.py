@@ -13,9 +13,9 @@ CASES = [
             "station": "10637",
             "granularity": "monthly",
             "start": "2020-01",
-            "normals": True,
+            "anomalies": True,
         },
-        "/stations/10637/monthly?start=2020-01&normals=true",
+        "/stations/10637/monthly?start=2020-01&anomalies=true",
     ),
     (
         "get_climate_normals",

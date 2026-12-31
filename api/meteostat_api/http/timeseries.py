@@ -13,6 +13,7 @@ from meteostat_api.http.errors import ERROR_RESPONSES, NOT_FOUND_RESPONSE
 from meteostat_api.http.params import (
     AnnualEnd,
     AnnualStart,
+    AnomaliesQuery,
     DailyEnd,
     DailyStart,
     HiddenTimezoneQuery,
@@ -22,7 +23,6 @@ from meteostat_api.http.params import (
     MonthlyEnd,
     MonthlyStart,
     NormalsEnd,
-    NormalsQuery,
     NormalsStart,
     ParametersQuery,
     SourcesQuery,
@@ -52,7 +52,7 @@ def station_hourly(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
-    normals: NormalsQuery = None,
+    anomalies: AnomaliesQuery = None,
 ) -> Response:
     """
     Get a weather station's hourly data
@@ -73,7 +73,7 @@ def station_hourly(
             model,
             timezone,
             sources,
-            normals,
+            anomalies,
         ),
     )
 
@@ -91,7 +91,7 @@ def station_daily(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
-    normals: NormalsQuery = None,
+    anomalies: AnomaliesQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -109,7 +109,7 @@ def station_daily(
             model,
             timezone,
             sources,
-            normals,
+            anomalies,
         ),
     )
 
@@ -127,7 +127,7 @@ def station_monthly(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
-    normals: NormalsQuery = None,
+    anomalies: AnomaliesQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -145,7 +145,7 @@ def station_monthly(
             model,
             timezone,
             sources,
-            normals,
+            anomalies,
         ),
     )
 
@@ -163,7 +163,7 @@ def station_annual(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
-    normals: NormalsQuery = None,
+    anomalies: AnomaliesQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -186,7 +186,7 @@ def station_annual(
             model,
             timezone,
             sources,
-            normals,
+            anomalies,
         ),
     )
 
