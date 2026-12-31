@@ -24,6 +24,8 @@ CANDIDATES = 10
 # Years needed for trends, counted from 1900
 MIN_YEARS = 30
 FIRST_YEAR = 1900
+# Longer records aren't better: a closer station is worth more by then
+MAX_YEARS = 80
 # Years needed within the current reference period (80 %), for anomalies
 REFERENCE_PERIOD = (1991, 2020)
 MIN_REFERENCE_YEARS = 24
@@ -48,9 +50,9 @@ def reference_station(
 
     The station has at least 30 years of measured temperatures, covers the
     current reference period (1991-2020) and is still active. Its elevation
-    differs by at most 500 m from the point's. Of several stations, the one
-    with the longest record is preferred, but distance counts as well: 2 km
-    make up for a year of data.
+    differs by at most 500 m from the point's. Of several stations, those with
+    a longer record are preferred, up to 80 years. Distance counts as well:
+    2 km make up for a year of data.
 
     Parameters
     ----------
@@ -92,7 +94,7 @@ def reference_station(
             or ((years >= first) & (years <= last)).sum() < MIN_REFERENCE_YEARS
         ):
             continue
-        score = len(years) - distance / DISTANCE_PER_YEAR
+        score = min(len(years), MAX_YEARS) - distance / DISTANCE_PER_YEAR
         if score > best_score:
             best, best_score = str(station_id), score
 

@@ -98,11 +98,18 @@ def test_radius():
 
 
 def test_distance_makes_up_for_years(stations):
-    # 20 more years, but 56 km further away
-    stations["FAR00"] = (60000, 577, 1931, LAST, "ghcnd")
+    # 20 more years are worth 40 km
+    stations["AIRPO"] = (4000, 579, LAST - 49, LAST, "ghcnd")
+    stations["FAR00"] = (50000, 577, LAST - 69, LAST, "ghcnd")
     assert _id() == "AIRPO"
-    stations["FAR00"] = (24000, 577, 1931, LAST, "ghcnd")
+    stations["FAR00"] = (40000, 577, LAST - 69, LAST, "ghcnd")
     assert _id() == "FAR00"
+
+
+def test_very_long_records_are_no_advantage(stations):
+    stations["AIRPO"] = (4000, 579, LAST - 87, LAST, "ghcnd")
+    stations["FAR00"] = (23000, 577, 1900, LAST, "ghcnd")
+    assert _id() == "AIRPO"
 
 
 def test_needs_the_current_reference_period(stations):
