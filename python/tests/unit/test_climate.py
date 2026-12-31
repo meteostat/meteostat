@@ -143,6 +143,18 @@ class TestAnomalies:
         assert df is not None
         assert df["prcp_normal"].tolist() == [80, 80]
 
+    @pytest.mark.parametrize("missing,normal", [(1, 1), (36, 1), (40, 2)])
+    def test_ratios_of_totals_allow_gaps(self, missing, normal, caplog):
+        index = pd.date_range("2023-01-01", periods=365)
+        prcp = [None] * missing + [1] * (365 - missing)
+        ts = _ts(Granularity.DAILY, index, prcp=prcp)
+        reference = _ts(Granularity.DAILY, index, prcp=[2] * 365)
+        normals = _normals(prcp=[31 * 2] * 12)
+        df = ms.anomalies(ts, normals, reference=reference)
+        assert df is not None
+        assert df["prcp_normal"].iloc[-1] == normal
+        assert ("can't be adjusted" in caplog.text) == (normal == 2)
+
     def test_no_anomalies_without_common_data(self):
         ts = _annual([2020], [7])
         normals = _normals(temp=[1] * 12)
@@ -217,6 +229,20 @@ class TestTrend:
         assert trend.start == 1950
         assert trend.slope == pytest.approx(0)
 
+    def test_ignores_isolated_years_after_the_record(self):
+        years = [*range(1900, 1935), 2020]
+        trend = ms.trend(_annual(years, [10.0] * 35 + [20.0]))
+        assert trend is not None
+        assert (trend.start, trend.end) == (1900, 1934)
+        assert trend.slope == pytest.approx(0)
+        assert trend.significant is False
+
+    def test_keeps_recent_years_after_a_gap(self):
+        years = [*range(1950, 2000), *range(2010, 2026)]
+        trend = ms.trend(_annual(years, [10.0] * 66))
+        assert trend is not None
+        assert (trend.start, trend.end) == (1950, 2025)
+
     def test_missing_parameter(self):
         assert ms.trend(_annual(self.YEARS, self.NOISE), "prcp") is None
 
@@ -229,61 +255,82 @@ class TestTrend:
 
 
 class TestLatestNormals:
-    def test_goes_back_to_the_latest_period_with_data(self):
+    BOTH = ("temp", "prcp")
+
+    @staticmethod
+    def _find(fetch, parameters=BOTH):
+        """The first year of the period, and all periods which were checked"""
         periods = []
+        found = {}
 
-        def fetch(start, end):
-            periods.append((start, end))
-            # The absolute maximum doesn't count: it has a value in any case
+        def record(start, end):
+            assert end == start + 29
+            periods.append(start)
+            columns = fetch(start)
+            ts = _normals(**columns) if columns else None
+            found[id(ts)] = start
+            return ts
+
+        ts = find_latest(record, parameters)
+        return (found[id(ts)] if ts is not None else None), periods
+
+    def test_goes_back_to_the_latest_period_with_data(self):
+        def fetch(start):
             temp = [1.0 if start <= 1971 else None] * 12
-            return _normals(temp=temp, txmx=[30.0] * 12)
+            return dict(temp=temp, txmx=[30.0] * 12)
 
-        ts = find_latest(fetch)
-        assert ts is not None
-        assert periods == [(1991, 2020), (1981, 2010), (1971, 2000)]
-
-    def test_other_parameters_count_if_requested_alone(self):
-        assert find_latest(lambda s, e: _normals(pres=[1000] * 12)) is not None
+        assert self._find(fetch) == (1971, [1991, 1981, 1971])
 
     def test_prefers_complete_years(self):
-        def fetch(start, end, temp=True):
+        def fetch(start):
             months = 12 if start <= 1981 else 6
-            values = [1.0] * months + [None] * (12 - months)
-            return _normals(temp=values if temp else [None] * 12, prcp=[50] * 12)
+            return dict(temp=[1.0] * months + [None] * (12 - months))
 
-        ts = find_latest(fetch)
-        assert ts is not None and ts.start is not None
-        df = ts.fetch()
-        assert df is not None and df["temp"].notna().all()
-        # Parameters without any normals don't matter
-        periods = []
+        assert self._find(fetch)[0] == 1981
 
-        def without_temp(start, end):
-            periods.append(start)
-            return fetch(start, end, temp=False)
+    def test_gaps_in_precipitation_do_not_matter(self):
+        def fetch(start):
+            return dict(temp=[1.0] * 12, prcp=[None if start > 1951 else 1] + [1] * 11)
 
-        assert find_latest(without_temp) is not None
-        assert periods == [1991]
+        assert self._find(fetch) == (1991, [1991])
 
-    def test_goes_on_if_only_others_have_normals(self):
-        # Parameters without any normals aren't part of the data
-        def fetch(start, end):
-            if start > 1981:
-                return _normals(pres=[1000] * 12)
-            return _normals(temp=[1] * 12, pres=[1000] * 12)
+    def test_precipitation_decides_without_temperature(self):
+        def fetch(start):
+            return dict(temp=[None] * 12, prcp=[50 if start <= 1981 else None] * 12)
 
-        ts = find_latest(fetch)
-        assert ts is not None
-        df = ts.fetch()
-        assert df is not None and "temp" in df.columns
+        assert self._find(fetch)[0] == 1981
+
+    def test_other_parameters_do_not_replace_temperature(self):
+        def fetch(start):
+            pres = dict(pres=[1000] * 12)
+            return pres if start > 1981 else dict(temp=[1] * 12, **pres)
+
+        assert self._find(fetch, ("temp", "pres"))[0] == 1981
+
+    def test_other_parameters_have_to_be_complete(self):
+        def fetch(start):
+            months = 12 if start <= 1961 else 6
+            tmax = [1.0] * months + [None] * (12 - months)
+            return dict(tmax=tmax, txmx=[30.0] * 12)
+
+        assert self._find(fetch, ("txmx", "tmax"))[0] == 1961
+
+    def test_absolute_extremes_do_not_decide(self):
+        def fetch(start):
+            columns = dict(txmx=[30.0] * 12)
+            return columns if start > 1961 else dict(tmax=[1] * 12, **columns)
+
+        assert self._find(fetch, ("tmax", "txmx"))[0] == 1961
+        # Unless there's nothing else
+        assert self._find(fetch, ("txmx",)) == (1991, [1991])
 
     def test_incomplete_normals_are_better_than_none(self):
-        ts = find_latest(lambda s, e: _normals(temp=[1.0] * 6 + [None] * 6))
-        assert ts is not None
+        assert self._find(lambda s: dict(temp=[1.0] * 6 + [None] * 6))[0] == 1991
+        assert self._find(lambda s: dict(pres=[1000] * 12))[0] == 1991
 
     def test_none(self):
-        periods = []
-        assert find_latest(lambda s, e: periods.append(s)) is None
+        start, periods = self._find(lambda s: None)
+        assert start is None
         assert periods[-1] == 1881
 
 
@@ -379,6 +426,16 @@ class TestKoppen:
     )
     def test_classes(self, expected, temp, prcp, latitude):
         assert ms.koppen(_normals(latitude, temp=temp, prcp=prcp)) == expected
+
+    def test_summer_is_the_warmer_half_year(self):
+        # At 4° N: October to March is warmer, most rain falls in the other half
+        temp = [28, 28, 28, 26, 26, 26, 26, 26, 26, 28, 28, 28]
+        prcp = [30, 29, 29, 88, 88, 87, 87, 87, 88, 29, 29, 29]
+        assert ms.koppen(_normals(4, temp=temp, prcp=prcp)) == "Aw"
+        # Without a difference, the latitude decides
+        temp = [27] * 12
+        assert ms.koppen(_normals(4, temp=temp, prcp=prcp)) == "BSh"
+        assert ms.koppen(_normals(-4, temp=temp, prcp=prcp)) == "Aw"
 
     def test_needs_all_months(self):
         normals = _normals(temp=[None] + [1] * 11, prcp=[1] * 12)

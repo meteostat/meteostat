@@ -49,10 +49,10 @@ def koppen(normals: TimeSeries) -> Optional[str]:
     if np.isnan(temp).any() or np.isnan(prcp).any():
         return None
 
-    return _classify(temp, prcp, float(normals.stations["latitude"].iloc[0]) >= 0)
+    return _classify(temp, prcp, float(normals.stations["latitude"].iloc[0]))
 
 
-def _classify(temp: np.ndarray, prcp: np.ndarray, northern: bool) -> str:
+def _classify(temp: np.ndarray, prcp: np.ndarray, latitude: float) -> str:
     """
     Climate class of twelve monthly temperatures (°C) and precipitation
     totals (mm)
@@ -63,8 +63,12 @@ def _classify(temp: np.ndarray, prcp: np.ndarray, northern: bool) -> str:
     if hottest < 10:
         return "ET" if hottest > 0 else "EF"
 
-    # Summer is April to September on the northern hemisphere
-    is_summer = np.isin(np.arange(1, 13), range(4, 10)) == northern
+    # Summer is the warmer half-year: April to September or October to March
+    april_september = np.isin(np.arange(1, 13), range(4, 10))
+    difference = temp[april_september].mean() - temp[~april_september].mean()
+    if np.isclose(difference, 0):
+        difference = 1 if latitude >= 0 else -1
+    is_summer = april_september if difference > 0 else ~april_september
     summer, winter = prcp[is_summer], prcp[~is_summer]
     total = prcp.sum()
 

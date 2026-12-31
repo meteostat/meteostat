@@ -12,12 +12,15 @@ import pandas as pd
 
 from meteostat.api.timeseries import TimeSeries
 from meteostat.core.aggregation import AGGREGATIONS
+from meteostat.core.logger import logger
 from meteostat.enumerations import Granularity, Parameter
 
 # An absolute extreme of a single month or year can't be compared with the
 # absolute extreme of a whole reference period
 EXCLUDED = (Parameter.TXMN, Parameter.TXMX)
 
+# How much of a year is needed to compare the totals of different stations
+MIN_COVERAGE = 0.9
 ROWS_PER_YEAR = {
     Granularity.HOURLY: 365 * 24,
     Granularity.DAILY: 365,
@@ -56,7 +59,8 @@ def anomalies(
         between both groups of stations (e.g. a valley and a summit) would
         look like an anomaly. The normals are adjusted by the mean difference
         between ``ts`` and ``reference``, and those of totals by their ratio
-        if there's at least a year of data.
+        if there's about a year of data (90 %). Otherwise, the normals of
+        totals aren't adjusted, and a warning is logged.
 
     Returns
     -------
@@ -140,9 +144,14 @@ def _adjust(
 
     if AGGREGATIONS.get(column) == "sum":
         # The ratio of a few days or months says little
-        enough = known.sum() >= ROWS_PER_YEAR[granularity]
+        enough = known.sum() >= MIN_COVERAGE * ROWS_PER_YEAR[granularity]
         total = float(other[known].sum())
         if not enough or total <= 0:
+            logger.warning(
+                "The normals of '%s' come from other stations than the data and "
+                "can't be adjusted: this needs about a year of data",
+                column,
+            )
             return expected
         return expected * float(values[known].sum()) / total
 

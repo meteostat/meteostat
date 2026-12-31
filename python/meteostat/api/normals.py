@@ -16,7 +16,7 @@ from meteostat.api.timeseries import TimeSeries
 from meteostat.typing import Station
 from meteostat.api.point import Point
 from meteostat.utils.data import aggregate_sources_by
-from meteostat.utils.parsers import parse_time, parse_year
+from meteostat.utils.parsers import parse_year
 
 
 def normals(
@@ -41,8 +41,9 @@ def normals(
         Start year for the data query. Without ``start`` and ``end``, the
         latest reference period with enough data is used: 1991-2020 or, e.g.
         for closed stations, an earlier one (in steps of ten years, down to
-        1881-1910). The period is the same for all stations. Defaults to 1991
-        if only ``end`` is given.
+        1881-1910). The period is the same for all stations, and temperature
+        decides whether there's enough data (if requested and available).
+        Defaults to 1991 if only ``end`` is given.
     end : int, optional
         End year for the data query. Defaults to 2020 if only ``start`` is
         given.
@@ -69,7 +70,7 @@ def normals(
     if providers is None:
         providers = [Provider.MONTHLY]
 
-    def fetch(start: int, end: int) -> tuple[TimeSeries, Optional[pd.DataFrame]]:
+    def calculate(start: int, end: int) -> TimeSeries:
         ts = monthly(
             station,
             parse_year(start),
@@ -78,54 +79,31 @@ def normals(
             providers=providers,
             model=model,
         )
-        return ts, ts.fetch(sources=True)
-
-    def calculate(
-        data: tuple[TimeSeries, Optional[pd.DataFrame]], start: int, end: int
-    ) -> TimeSeries:
-        return _aggregate(*data, start, end, parameters, max_missing)
+        return _aggregate(ts, start, end, parameters, max_missing)
 
     default_start, default_end = PERIODS[0]
-    if start is not None or end is not None:
-        start = default_start if start is None else start
-        end = default_end if end is None else end
-        return calculate(fetch(start, end), start, end)
+    if start is None and end is None:
+        latest = find_latest(calculate, parameters)
+        if latest is not None:
+            return latest
 
-    current = calculate(fetch(*PERIODS[0]), *PERIODS[0])
-    earlier: Optional[tuple[TimeSeries, Optional[pd.DataFrame]]] = None
-
-    def period(start: int, end: int) -> TimeSeries:
-        nonlocal earlier
-        if (start, end) == PERIODS[0]:
-            return current
-        # Load the data of all earlier periods at once
-        if earlier is None:
-            earlier = fetch(PERIODS[-1][0], PERIODS[1][1])
-        return calculate(earlier, start, end)
-
-    latest = find_latest(period)
-    if latest is None or latest.start is None or latest.end is None:
-        return current
-    if latest is current:
-        return current
-    years = (latest.start.year, latest.end.year)
-    return calculate(fetch(*years), *years)
+    return calculate(
+        default_start if start is None else start,
+        default_end if end is None else end,
+    )
 
 
 def _aggregate(
     ts: TimeSeries,
-    df: Optional[pd.DataFrame],
     start: int,
     end: int,
     parameters: List[Parameter],
     max_missing: int,
 ) -> TimeSeries:
     """
-    Calculate the climate normals of a period from monthly data
+    Calculate climate normals from the monthly data between two years
     """
-    if df is not None:
-        years_of = pd.Series(df.index.get_level_values("time")).dt.year
-        df = df[years_of.between(start, end).to_numpy()].copy()
+    df = ts.fetch(sources=True)
 
     # Process data if available
     if df is not None and not df.empty:
@@ -179,7 +157,7 @@ def _aggregate(
         granularity=Granularity.NORMALS,
         stations=ts.stations,
         df=df,
-        start=parse_time(parse_year(start)),
-        end=parse_time(parse_year(end, True), is_end=True),
+        start=ts.start,
+        end=ts.end,
         multi_station=ts._multi_station,
     )

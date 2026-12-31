@@ -53,7 +53,8 @@ def trend(
     2000, https://doi.org/10.1029/1999JD901105). The test aims at 95 %, but is
     less strict for short records with a strong autocorrelation.
 
-    A few isolated years long before the actual record are ignored.
+    A few isolated years long before or after the actual record are
+    ignored.
 
     Trends are only meaningful for a single weather station: which stations
     contribute to interpolated data changes over time.
@@ -81,9 +82,11 @@ def trend(
 
     values = df[parameter].dropna().astype("float64")
     years = pd.Series(values.index.get_level_values("time")).dt.year.to_numpy()
-    first = _record_start(years)
-    x = years[first:].astype("float64")
-    y = values.to_numpy()[first:]
+    # The end first: the start of the record depends on it
+    last = len(years) - _record_start(-years[::-1])
+    first = _record_start(years[:last])
+    x = years[first:last].astype("float64")
+    y = values.to_numpy()[first:last]
     n = len(x)
     if n < MIN_YEARS:
         return None

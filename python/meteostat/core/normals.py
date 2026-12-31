@@ -4,7 +4,7 @@ Reference Periods of Climate Normals
 Finds the latest reference period for which there are climate normals.
 """
 
-from typing import Callable, Optional
+from typing import Callable, Optional, Sequence
 
 import pandas as pd
 
@@ -16,24 +16,38 @@ from meteostat.enumerations import Parameter
 # stations have any.
 PERIODS = [(start, start + 29) for start in range(1991, 1880, -10)]
 
-# The main climate elements, which decide whether a period has enough data
+# The main climate elements, the most important one first
 MAIN_PARAMETERS = (Parameter.TEMP, Parameter.PRCP)
+
+# Absolute extremes have a value even if there are too few years
+EXTREMES = (Parameter.TXMN, Parameter.TXMX)
 
 
 def find_latest(
     fetch: Callable[[int, int], Optional[TimeSeries]],
+    parameters: Sequence[Parameter | str],
 ) -> Optional[TimeSeries]:
     """
     Get the climate normals of the latest reference period with enough data
 
-    Goes back in steps of ten years until temperature and precipitation have
-    normals for all months, as far as they have any (of several stations, one
-    is enough). If there's no such period, it's the latest one with some of
-    these normals, or with those of any other parameter. None if there are no
-    normals since 1881.
+    Goes back in steps of ten years until there are normals for all months (of
+    several stations, one is enough). This is decided by a single parameter,
+    as a gap in another one shouldn't lead to much older normals: temperature,
+    or precipitation if a period has no temperature normals. If neither is
+    requested, it's the first of ``parameters`` with normals, and the absolute
+    extremes only if there's nothing else.
+
+    If there's no such period, it's the latest one with some of these normals,
+    or with those of any other parameter. None if there are no normals since
+    1881.
 
     ``fetch`` returns the climate normals between two years.
     """
+    deciding = (
+        [p for p in MAIN_PARAMETERS if p in parameters]
+        or [p for p in parameters if p not in EXTREMES]
+        or list(parameters)
+    )
     partial: Optional[TimeSeries] = None
     other: Optional[TimeSeries] = None
     for start, end in PERIODS:
@@ -41,23 +55,24 @@ def find_latest(
         df = ts.fetch() if ts is not None else None
         if df is None or df.empty:
             continue
-        counts = [_months(df[c]) for c in MAIN_PARAMETERS if c in df.columns]
-        counts = [count for count in counts if not count.empty]
-        if counts and all((count == 12).any() for count in counts):
+        months = next(
+            (m for p in deciding if p in df.columns and (m := _months(df[p]))), 0
+        )
+        if months == 12:
             return ts
         # A station which closed within a period may lack a few months only
-        if counts:
+        if months:
             partial = ts if partial is None else partial
         elif df.notna().any(axis=None):
             other = ts if other is None else other
     return other if partial is None else partial
 
 
-def _months(values: pd.Series) -> pd.Series:
+def _months(values: pd.Series) -> int:
     """
-    Number of months with a value, for each station which has any
+    Number of months with a value, of the station with the most
     """
     values = values.dropna()
-    if "station" in values.index.names:
-        return values.groupby(level="station").count()
-    return pd.Series([len(values)] if len(values) else [], dtype="int64")
+    if "station" in values.index.names and not values.empty:
+        return int(values.groupby(level="station").count().max())
+    return len(values)

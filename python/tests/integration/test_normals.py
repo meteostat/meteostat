@@ -256,7 +256,7 @@ def test_normals_of_a_closed_station(mocker, df_monthly, mock_stations_database)
     expected = ms.normals("10637", 1971, 2000)
     pd.testing.assert_frame_equal(ts.fetch(sources=True), expected.fetch(sources=True))
     assert (ts.start, ts.end) == (expected.start, expected.end)
-    # Not once for each period
+    # 1991-2020, 1981-2010 and 1971-2000
     assert calls == 3
     # An explicit period is never replaced
     assert "temp" not in ms.normals("10637", 1991, 2020).fetch().columns
@@ -280,3 +280,20 @@ def test_normals_without_any_data(mocker, empty_dataframe, mock_stations_databas
     ts = ms.normals("10637")
     assert ts.empty
     assert (ts.start.year, ts.end.year) == (1991, 2020)
+
+
+def test_normals_default_period_with_daily_data(mocker, mock_stations_database):
+    """Requests of daily data are limited to 30 years: one for each period"""
+    index = pd.MultiIndex.from_product(
+        [pd.date_range("1955-01-01", "1995-12-31"), ["dwd_daily"]],
+        names=["time", "source"],
+    )
+    df = pd.DataFrame({"temp": 10.0, "prcp": 1.0}, index=index)
+    mocker.patch("meteostat.providers.meteostat.daily.fetch", return_value=df)
+    ts = ms.normals(
+        "10637",
+        parameters=[ms.Parameter.TEMP, ms.Parameter.PRCP],
+        providers=[ms.Provider.MONTHLY_DERIVED],
+    )
+    assert (ts.start.year, ts.end.year) == (1961, 1990)
+    assert ts.fetch()["temp"].tolist() == [10.0] * 12
