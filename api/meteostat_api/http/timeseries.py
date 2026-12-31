@@ -18,7 +18,6 @@ from meteostat_api.http.params import (
     HiddenTimezoneQuery,
     HourlyEnd,
     HourlyStart,
-    LatestQuery,
     ModelQuery,
     MonthlyEnd,
     MonthlyStart,
@@ -204,7 +203,6 @@ def station_normals(
     parameters: ParametersQuery = None,
     units: UnitsQuery = None,
     model: ModelQuery = None,
-    latest: LatestQuery = None,
 ) -> Response:
     """
     Get a weather station's climate normals
@@ -216,6 +214,6 @@ def station_normals(
     """
     return respond(
         timeseries.station_normals(
-            context, station, start, end, parameters, units, model, latest
+            context, station, start, end, parameters, units, model
         ),
     )

@@ -125,11 +125,6 @@ CASES = [
 ]
 
 ERRORS = [
-    (
-        "get_climate_normals",
-        {"station": "10637", "start": 1991, "end": 2010, "latest": True},
-        "/stations/10637/normals?start=1991&end=2010&latest=true",
-    ),
     ("list_parameters", {"units": "kelvin"}, "/parameters?units=kelvin"),
     ("find_stations", {"radius": 100}, "/stations?radius=100"),
     (

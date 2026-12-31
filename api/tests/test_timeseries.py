@@ -251,7 +251,8 @@ def test_normals(client, sources):
     assert body["meta"]["completeness"] == 100
     assert [row["time"] for row in body["data"]] == list(range(1, 13))
     assert body["data"][0] == {"time": 1, "temp": 2.3, "prcp": 44.0}
-    assert (_last_request(sources).start, _last_request(sources).end) == (1991, 2020)
+    # The source chooses the latest period with enough data
+    assert (_last_request(sources).start, _last_request(sources).end) == (None, None)
 
 
 def test_normals_custom_period(client, sources):

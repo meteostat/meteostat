@@ -69,15 +69,6 @@ NormalsQuery = Annotated[
     ),
 ]
 
-LatestQuery = Annotated[
-    bool | None,
-    Query(
-        description="If `true`, use the latest reference period with enough data, "
-        "e.g. for closed stations, instead of the current one; can't be combined "
-        "with `start` and `end`"
-    ),
-]
-
 # Hourly only, but accepted (and rejected) by the other granularities, so
 # that HTTP and MCP report the same error
 HiddenTimezoneQuery = Annotated[str | None, Query(include_in_schema=False)]
@@ -180,8 +171,8 @@ NormalsStart = Annotated[
     int | None,
     Query(
         description="Start year (optional, together with `end`; default: the "
-        "library's reference period, currently "
-        f"{DEFAULT_NORMALS_PERIOD[0]}-{DEFAULT_NORMALS_PERIOD[1]})",
+        "latest reference period with enough data, "
+        f"{DEFAULT_NORMALS_PERIOD[0]}-{DEFAULT_NORMALS_PERIOD[1]} or an earlier one)",
         examples=[1961],
     ),
 ]

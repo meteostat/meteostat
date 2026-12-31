@@ -9,7 +9,12 @@ import pytest
 from meteostat.utils.data import reshape_by_source
 
 from meteostat_api.core import catalog
-from meteostat_api.sources import Interpolation, PointRequest, TimeSeriesRequest
+from meteostat_api.sources import (
+    Interpolation,
+    PointRequest,
+    TimeSeriesRequest,
+    library,
+)
 from meteostat_api.sources.library import LibraryClimateSource, LibraryTimeSeriesSource
 from tests import data
 
@@ -269,9 +274,9 @@ def test_reference_station(requests, monkeypatch):
 
     def find(point, radius, exclude):
         calls.append((point.latitude, point.elevation, radius, exclude))
-        return ms.Station(id="10637") if exclude is None else None
+        return "10637" if exclude is None else None
 
-    monkeypatch.setattr(ms, "reference_station", find)
+    monkeypatch.setattr(library, "find_reference_station", find)
     source = LibraryClimateSource()
 
     assert source.reference_station(50.1, 8.7, 112, 100000) == "10637"

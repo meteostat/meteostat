@@ -24,7 +24,6 @@ from meteostat_api.http.params import (
     HiddenTimezoneQuery,
     HourlyEnd,
     HourlyStart,
-    LatestQuery,
     LatQuery,
     LonQuery,
     ModelQuery,
@@ -248,7 +247,6 @@ def point_normals(
     parameters: ParametersQuery = None,
     units: UnitsQuery = None,
     model: ModelQuery = None,
-    latest: LatestQuery = None,
 ) -> Response:
     """
     Get climate normals for a point
@@ -264,6 +262,6 @@ def point_normals(
     """
     return respond(
         points.point_normals(
-            context, lat, lon, elevation, start, end, parameters, units, model, latest
+            context, lat, lon, elevation, start, end, parameters, units, model
         ),
     )

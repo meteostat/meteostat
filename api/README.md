@@ -225,11 +225,10 @@ GET /stations/{id}/normals
 | --------- | ----------- |
 | `start`   | Start year  |
 | `end`     | End year    |
-| `latest`  | If `true`, use the latest reference period with enough data (from 1991–2020 back to 1881–1910), e.g. for closed stations. Can't be combined with `start` and `end`. |
 
 Plus `parameters`, `units` and `model`. One row per month.
 
-- **Default period:** the default reference period of the Meteostat Python library (currently 1991–2020).
+- **Default period:** the latest reference period with enough data, as in the Meteostat Python library: 1991–2020 or, e.g. for closed stations, an earlier one (down to 1881–1910).
 - **Custom periods:** `start` and `end` together, at least `MS_API_NORMALS_MIN_YEARS` long. Shorter periods return no data.
 - **`meta`:** includes the `period` actually used and its `completeness` (share of available monthly values in percent), and `climate`, the Köppen–Geiger climate class (`null` without temperature and precipitation for all months, both have to be requested).
 
@@ -299,7 +298,7 @@ The other parameters match the corresponding station endpoints.
 GET /point/reference
 ```
 
-Which stations contribute to interpolated data changes over the decades, which looks like warming or cooling. This endpoint finds the station whose data should be used for trends, records and other comparisons over time instead. `data` is a station (including `distance`), or `null` if there is none within `MS_API_POINT_RADIUS`. See [`ms.reference_station()`](https://meteostat.net/docs/python/api/meteostat.reference_station) for the criteria. Takes `lat`, `lon` and `elevation`.
+Which stations contribute to interpolated data changes over the decades, which looks like warming or cooling. This endpoint finds the station whose data should be used for trends, records and other comparisons over time instead. `data` is a station (including `distance`), or `null` if there is none within `MS_API_POINT_RADIUS`. It's the closest station which has at least 30 years of measured temperatures, covers 1991–2020 (24 years or more), is still active, and is at most 500 m higher or lower (100 m of elevation difference count as 10 km). Takes `lat`, `lon` and `elevation`.
 
 ### Meta Information
 
@@ -377,7 +376,7 @@ Neither the HTTP routes nor the MCP tools call the Meteostat Python library dire
 | `TimeSeriesSource`  | Hourly, daily, monthly, annual data and climate normals |
 | `ClimateSource`     | Trends and stations with long records              |
 
-A `TimeSeriesSource` gets `start` and `end` as `None` for the latest climate normals (`latest=true`) and returns the period it chose as `normals_period`.
+A `TimeSeriesSource` gets `start` and `end` as `None` for climate normals without a period and returns the period it chose as `normals_period`.
 
 The default implementations use the library. The `StationSource` keeps the library's stations and inventory DataFrames in memory and reloads them in the background when the library's TTLs (`MS_STATIONS_PARQUET_TTL`, `MS_INVENTORY_PARQUET_TTL`) expire. Extensions can replace any of them when creating the app:
 

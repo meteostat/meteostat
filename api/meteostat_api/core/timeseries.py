@@ -348,7 +348,7 @@ class NormalsOptions:
     parameters: list[str]
     units: Units
     request: TimeSeriesRequest
-    # The requested period, None for the default or the latest one
+    # The requested period, None for the latest one with enough data
     period: tuple[int, int] | None
 
 
@@ -358,7 +358,6 @@ def normals_options(
     parameters: ListValue = None,
     units: str | None = None,
     model: bool | None = None,
-    latest: bool | None = None,
 ) -> NormalsOptions:
     """
     Validate the arguments of a climate normals request
@@ -371,11 +370,8 @@ def normals_options(
         if period.start is not None
         else None
     )
-    if latest and requested:
-        raise ValidationError.param(
-            "latest", "'latest' can't be combined with 'start' and 'end'"
-        )
-    used = requested or ((None, None) if latest else catalog.DEFAULT_NORMALS_PERIOD)
+    # None: the latest reference period with enough data
+    used = requested or (None, None)
     return NormalsOptions(
         parameters=selected,
         units=system,
@@ -432,18 +428,16 @@ def station_normals(
     parameters: ListValue = None,
     units: str | None = None,
     model: bool | None = None,
-    latest: bool | None = None,
 ) -> NormalsResponse:
     """
     Get a weather station's climate normals
 
-    Without ``start`` and ``end``, the library's default reference period
-    applies, or with ``latest`` the latest one with enough data. Periods
-    shorter than ``MS_API_NORMALS_MIN_YEARS`` return no
+    Without ``start`` and ``end``, the latest reference period with enough
+    data applies. Periods shorter than ``MS_API_NORMALS_MIN_YEARS`` return no
     data.
     """
     record = require_station(context, station)
-    opts = normals_options(start, end, parameters, units, model, latest)
+    opts = normals_options(start, end, parameters, units, model)
     if too_short(context, opts.period):
         return normals_response(opts, None)
     data = context.sources.timeseries.station(record.id, opts.request)

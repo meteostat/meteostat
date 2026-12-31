@@ -141,8 +141,8 @@ def register(mcp: FastMCP, context: Context) -> None:
         Get climate normals (long-term monthly averages) for a weather
         station or any location (lat/lon, optionally elevation; computed
         from nearby weather stations): one row per month (`time` 1-12).
-        Without start/end, the standard reference period
-        {normals_start}-{normals_end} is used. Custom periods are given as
+        Without start/end, the latest reference period with enough data is
+        used: {normals_start}-{normals_end} or an earlier one. Custom periods are given as
         years and must span at least {settings.normals_min_years} years,
         otherwise no data is returned. `meta.period` is the period
         used, `meta.completeness` the share of available monthly values in
@@ -164,13 +164,6 @@ def register(mcp: FastMCP, context: Context) -> None:
         parameters: NormalsParameters = None,  # type: ignore[valid-type]
         units: Units = "metric",
         model: Model = True,
-        latest: Annotated[
-            bool,
-            Field(
-                description="Use the latest reference period with enough data, "
-                "e.g. for closed stations (without start/end)"
-            ),
-        ] = False,
         context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
         if points.is_point(station, lat, lon, elevation):
@@ -185,11 +178,10 @@ def register(mcp: FastMCP, context: Context) -> None:
                     parameters,
                     units,
                     model,
-                    latest,
                 )
             )
         return result(
             timeseries.station_normals(
-                context, station or "", start, end, parameters, units, model, latest
+                context, station or "", start, end, parameters, units, model
             )
         )

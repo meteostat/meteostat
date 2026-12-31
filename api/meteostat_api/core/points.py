@@ -180,13 +180,12 @@ def point_normals(
     parameters: ListValue = None,
     units: str | None = None,
     model: bool | None = None,
-    latest: bool | None = None,
 ) -> PointNormalsResponse:
     """
     Get climate normals for a point, interpolated from nearby stations
     """
     location = point(lat, lon, elevation)
-    opts = timeseries.normals_options(start, end, parameters, units, model, latest)
+    opts = timeseries.normals_options(start, end, parameters, units, model)
     stations = _nearby(context, location)
     data = None
     if stations and not timeseries.too_short(context, opts.period):

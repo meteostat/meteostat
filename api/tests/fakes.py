@@ -97,7 +97,7 @@ class FakeTimeSeriesSource:
     def _fetch(self, station_id: str, request: TimeSeriesRequest) -> TimeSeriesData:
         granularity = request.granularity
         if granularity == "normals":
-            period = (request.start, request.end)
+            period = (request.start or 1991, request.end or 2020)
             monthly = data.timeseries("monthly", station_id)
             if monthly is None:
                 return TimeSeriesData(df=None, completeness=0)

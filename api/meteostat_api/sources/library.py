@@ -19,6 +19,7 @@ import meteostat as ms
 import numpy as np
 import pandas as pd
 from meteostat.api.monthly import DEFAULT_PARAMETERS as NORMALS_DEFAULTS
+from meteostat.core.normals import find_latest
 
 from meteostat_api.sources.base import (
     InventoryRecord,
@@ -30,6 +31,7 @@ from meteostat_api.sources.base import (
     TimeSeriesRequest,
     TrendsData,
 )
+from meteostat_api.sources.reference import find_reference_station
 
 logger = logging.getLogger("meteostat_api")
 
@@ -588,7 +590,7 @@ class LibraryTimeSeriesSource:
             loaded.append(result)
             return result.ts
 
-        ts = fetch(*period) if period else ms.latest_normals(fetch)
+        ts = fetch(*period) if period else find_latest(fetch)
         return next((result for result in loaded if result.ts is ts), None)
 
     def _normals_data(
@@ -700,8 +702,7 @@ def _with_data(series: Fetch) -> Callable[[list[str]], list[str]]:
 
 class LibraryClimateSource:
     """
-    Trends through ``ms.trend()``, stations with long records through
-    ``ms.reference_station()``
+    Trends through ``ms.trend()``, and stations with long records
     """
 
     def trends(self, station_id: str, request: TimeSeriesRequest) -> TrendsData:
@@ -721,7 +722,6 @@ class LibraryClimateSource:
         radius: int,
         exclude: str | None = None,
     ) -> str | None:
-        station = ms.reference_station(
+        return find_reference_station(
             ms.Point(latitude, longitude, elevation), radius=radius, exclude=exclude
         )
-        return station.id if station is not None else None

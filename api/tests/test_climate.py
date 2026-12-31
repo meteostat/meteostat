@@ -154,12 +154,6 @@ def test_climate_class(client):
     assert client.get("/stations/10637/normals").json()["meta"]["climate"] == "Cfb"
 
 
-def test_latest_normals_conflict_with_a_period(client):
-    response = client.get("/stations/10637/normals?latest=true&start=1961&end=1990")
-    assert response.status_code == 400
-    assert response.json()["invalid_params"][0]["name"] == "latest"
-
-
 def test_dew_point_has_to_be_requested(client):
     url = "/stations/10637/hourly?start=2024-01-01&end=2024-01-01"
     assert "dwpt" not in client.get(url).json()["data"][0]
