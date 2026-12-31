@@ -11,6 +11,7 @@ export const API: string = import.meta.env?.VITE_API || 'https://api.meteostat.n
 export type SeriesEndpoint = 'hourly' | 'daily' | 'monthly' | 'annual' | 'normals';
 export type Parameter =
   | 'temp'
+  | 'dwpt'
   | 'tmin'
   | 'tmax'
   | 'txmn'
@@ -30,6 +31,9 @@ export type Parameter =
 export type Row = { time: string } & Partial<Record<Parameter, number | null>> & {
     /** Providers of each value, separated by spaces (option `sources`) */
     sources?: Partial<Record<Parameter, string>> | null;
+    /** What is normal at this time, and the difference from it (option `normals`) */
+    normals?: Partial<Record<Parameter, number | null>> | null;
+    anomalies?: Partial<Record<Parameter, number | null>> | null;
   };
 
 export interface License {
@@ -46,6 +50,8 @@ export interface SeriesMeta {
   /** Normals */
   period?: { start: number; end: number };
   completeness?: number;
+  /** Normals: Köppen–Geiger climate class, e.g. "Cfb" */
+  climate?: string | null;
 }
 
 export interface Series {
@@ -72,6 +78,10 @@ export interface SeriesOptions {
   model?: boolean;
   /** Include the providers of each value */
   sources?: boolean;
+  /** Compare the values with the climate normals */
+  normals?: boolean;
+  /** Normals of the latest period with enough data */
+  latest?: boolean;
   /** Hourly data only */
   timezone?: string | null;
 }
@@ -96,15 +106,26 @@ export interface Station {
 export const stationLabel = (station: Pick<Station, 'name' | 'names'>, locale: string): string =>
   station.names?.[locale] || station.name;
 
-export function seriesUrl(endpoint: SeriesEndpoint, source: Source, options: SeriesOptions = {}): string {
+/** Coordinates of a place; stations are part of the path */
+function locationQuery(source: Source): URLSearchParams {
   const query = new URLSearchParams();
-  if (!source.station) {
-    query.set('lat', String(source.lat));
-    query.set('lon', String(source.lon));
-    if (typeof source.elevation === 'number' && Number.isFinite(source.elevation)) {
-      query.set('elevation', String(Math.round(source.elevation)));
-    }
+  if (source.station) return query;
+  query.set('lat', String(source.lat));
+  query.set('lon', String(source.lon));
+  if (typeof source.elevation === 'number' && Number.isFinite(source.elevation)) {
+    query.set('elevation', String(Math.round(source.elevation)));
   }
+  return query;
+}
+
+function locationUrl(source: Source, endpoint: string, query: URLSearchParams): string {
+  const path = source.station ? `/stations/${encodeURIComponent(source.station)}/${endpoint}` : `/point/${endpoint}`;
+  const search = query.toString();
+  return `${API}${path}${search ? `?${search}` : ''}`;
+}
+
+export function seriesUrl(endpoint: SeriesEndpoint | 'trends', source: Source, options: SeriesOptions = {}): string {
+  const query = locationQuery(source);
   if (options.start !== undefined) query.set('start', String(options.start));
   if (options.end !== undefined) query.set('end', String(options.end));
   if (options.parameters) query.set('parameters', options.parameters.join(','));
@@ -112,9 +133,9 @@ export function seriesUrl(endpoint: SeriesEndpoint, source: Source, options: Ser
   if (options.imperial) query.set('units', 'imperial');
   if (options.model === false) query.set('model', 'false');
   if (options.sources) query.set('sources', 'true');
-  const path = source.station ? `/stations/${encodeURIComponent(source.station)}/${endpoint}` : `/point/${endpoint}`;
-  const search = query.toString();
-  return `${API}${path}${search ? `?${search}` : ''}`;
+  if (options.normals) query.set('normals', 'true');
+  if (options.latest) query.set('latest', 'true');
+  return locationUrl(source, endpoint, query);
 }
 
 /** Interpolating the full history of ten stations takes a few seconds */
@@ -221,10 +242,36 @@ export async function fetchInventory(id: string): Promise<InventoryRow[]> {
   return (await cachedJson<{ data: InventoryRow[] }>(`${API}/stations/${encodeURIComponent(id)}/inventory`)).data;
 }
 
-/** Names of the data sources by ID */
-export async function fetchProviderNames(): Promise<Record<string, string>> {
-  const { data } = await cachedJson<{ data: Array<{ id: string; name: string }> }>(`${API}/providers`);
-  return Object.fromEntries(data.map(({ id, name }) => [id, name]));
+/** Linear trend of a station's annual values, from the first to the last year with data */
+export interface Trend {
+  parameter: Parameter;
+  start: number;
+  end: number;
+  /** Change per decade */
+  slope: number;
+  /** Values of the trend line in the first and last year */
+  start_value: number;
+  end_value: number;
+  /** Whether it is distinguishable from random variations */
+  significant: boolean;
+}
+
+/**
+ * Trends of all parameters with enough data. None for places: the stations which their data is
+ * interpolated from change over time.
+ */
+export async function fetchTrends(
+  source: Source,
+  options: Pick<SeriesOptions, 'start' | 'parameters' | 'imperial' | 'model'>,
+  signal?: AbortSignal
+): Promise<Trend[]> {
+  if (!source.station) return [];
+  return (await cachedJson<{ data: Trend[] }>(seriesUrl('trends', source, options), signal)).data;
+}
+
+/** The nearby station with a long record for comparisons over time, null if there is none */
+export async function fetchReference(source: Source): Promise<Station | null> {
+  return (await cachedJson<{ data: Station | null }>(locationUrl(source, 'reference', locationQuery(source)))).data;
 }
 
 /** The nearest weather stations of a location, ordered by distance */

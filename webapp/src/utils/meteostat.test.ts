@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { API, cachedJson, isStationId, seriesUrl, stationLabel } from './meteostat';
+import { API, cachedJson, fetchReference, fetchTrends, isStationId, seriesUrl, stationLabel } from './meteostat';
 
 const POINT = { station: null, lat: 52.52, lon: 13.405, elevation: 34.4 };
 
@@ -39,6 +39,38 @@ describe('seriesUrl', () => {
     expect(seriesUrl('annual', { ...POINT, station: '10382' }, { imperial: false, model: true })).toBe(
       `${API}/stations/10382/annual`
     );
+  });
+});
+
+describe('climate analysis', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const answer = (data: unknown) => {
+    const fetch = vi.fn(async (_url: string) => new Response(JSON.stringify({ data })));
+    vi.stubGlobal('fetch', fetch);
+    return fetch;
+  };
+
+  it('compares with the normals on request', () => {
+    expect(seriesUrl('monthly', { ...POINT, station: '10382' }, { normals: true })).toContain('monthly?normals=true');
+    expect(seriesUrl('normals', { ...POINT, station: '10382' }, { latest: true })).toContain('normals?latest=true');
+  });
+
+  it('looks up trends for stations only', async () => {
+    const fetch = answer([{ parameter: 'temp' }]);
+    expect(await fetchTrends(POINT, {})).toEqual([]);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await fetchTrends({ ...POINT, station: '10382' }, { start: 1970, parameters: ['temp'] })).toHaveLength(1);
+    expect(fetch.mock.calls[0][0]).toBe(`${API}/stations/10382/trends?start=1970&parameters=temp`);
+  });
+
+  it('looks up the reference station of places and stations', async () => {
+    const fetch = answer(null);
+    expect(await fetchReference(POINT)).toBeNull();
+    await fetchReference({ ...POINT, station: '10383' });
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      `${API}/point/reference?lat=52.52&lon=13.405&elevation=34`,
+      `${API}/stations/10383/reference`
+    ]);
   });
 });
 
