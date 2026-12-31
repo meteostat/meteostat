@@ -17,7 +17,7 @@ import {
   subYears
 } from 'date-fns';
 import { isTotal, mean, sum } from '~/utils/climate';
-import type { Parameter, Row } from '~/utils/meteostat';
+import type { Normals, Parameter, Row } from '~/utils/meteostat';
 
 export type Resolution = 'hourly' | 'daily' | 'monthly' | 'annual';
 export const RESOLUTIONS: Resolution[] = ['hourly', 'daily', 'monthly', 'annual'];
@@ -222,23 +222,36 @@ export function summarize(rows: Row[], parameter: Parameter): Summary | null {
 /** Longest gap in days or hours whose normals are interpolated: within a month they change evenly */
 const MAX_NORMAL_GAP = 31;
 
+/** What is normal for a value; null if it isn't compared */
+function normalOf(row: Row, parameter: Parameter): number | null {
+  const [value, anomaly] = [row[parameter], row.anomalies?.[parameter]];
+  // Without the noise of binary fractions
+  return value == null || anomaly == null ? null : Math.round((value - anomaly) * 1000) / 1000;
+}
+
 /**
- * What is normal for each row. Rows added by `fillGaps` have no normals of their own: months and
- * years take those of another year, days are interpolated within short gaps.
+ * What is normal for each row, also for those without a value: months have their own normals,
+ * years the same as any other year, days are interpolated within short gaps
  */
-export function rowNormals(rows: Row[], parameter: Parameter, resolution: Resolution): Array<number | null> {
-  const values = rows.map((row) => row.normals?.[parameter] ?? null);
-  const isAdded = (i: number) => rows[i].normals == null;
-  if (resolution === 'monthly' || resolution === 'annual') {
-    // The normals of a year are the same in every year
-    const key = (row: Row) => (resolution === 'monthly' ? row.time.slice(5, 7) : '');
-    const known = new Map(rows.flatMap((row, i) => (values[i] === null ? [] : [[key(row), values[i]] as const])));
-    return values.map((value, i) => (isAdded(i) ? (known.get(key(rows[i])) ?? null) : value));
+export function rowNormals(
+  rows: Row[],
+  parameter: Parameter,
+  resolution: Resolution,
+  normals?: Normals | null
+): Array<number | null> {
+  if (resolution === 'monthly') {
+    return rows.map((row) => normals?.[parameter]?.[Number(row.time.slice(5, 7)) - 1] ?? null);
   }
+  const values = rows.map((row) => normalOf(row, parameter));
+  if (resolution === 'annual') {
+    const known = values.find((value) => value !== null) ?? null;
+    return values.map(() => known);
+  }
+  const isMissing = (i: number) => rows[i][parameter] == null;
   for (let i = 1; i < rows.length; i++) {
-    if (!isAdded(i) || values[i - 1] === null) continue;
+    if (!isMissing(i) || values[i - 1] === null) continue;
     let end = i;
-    while (end < rows.length && isAdded(end)) end++;
+    while (end < rows.length && isMissing(end)) end++;
     const [before, after] = [values[i - 1]!, values[end] ?? null];
     if (after !== null && end - i <= MAX_NORMAL_GAP) {
       const length = end - i + 1;
@@ -252,8 +265,8 @@ export function rowNormals(rows: Row[], parameter: Parameter, resolution: Resolu
 /** Mean or total of the rows with data and what is normal for just these rows */
 export function comparison(rows: Row[], parameter: Parameter): { value: number; normal: number } | null {
   const pairs = rows.flatMap((row) => {
-    const [value, normal] = [row[parameter], row.normals?.[parameter]];
-    return value == null || normal == null ? [] : [[value, normal]];
+    const normal = normalOf(row, parameter);
+    return normal === null ? [] : [[row[parameter]!, normal]];
   });
   if (!pairs.length) return null;
   const combine = isTotal(parameter) ? sum : mean;

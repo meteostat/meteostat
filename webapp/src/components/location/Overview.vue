@@ -211,13 +211,11 @@ const monthlyData = useAsync(() => {
   const options = climateOptions(source.value, settings);
   const last = parseISO(`${lastCompleteMonth()}-01`);
   const start = formatDate(subMonths(last, 11 + MAX_DELAY), 'yyyy-MM');
-  return fetchSeries('monthly', source.value, { ...options, start, end: lastCompleteMonth(), normals: true });
+  return fetchSeries('monthly', source.value, { ...options, start, end: lastCompleteMonth(), anomalies: true });
 });
 const monthly = monthlyData.data;
 const monthlyError = monthlyData.error;
-const normalsData = useAsync(() =>
-  fetchSeries('normals', source.value, climateOptions(source.value, settings))
-);
+const normalsData = useAsync(() => fetchSeries('normals', source.value, climateOptions(source.value, settings)));
 const normals = normalsData.data;
 
 /* Warming stripes and records: a place's reference station */
@@ -241,13 +239,12 @@ const retry = () => requests.forEach((request) => request.error.value && request
 /** The latest month with a temperature or precipitation (YYYY-MM) */
 const end = computed<string | null>(() => {
   if (!monthly.value) return null;
-  const rows = monthly.value.data;
-  const candidates = recentMonths(rows, 'temp', lastCompleteMonth(), MAX_DELAY);
-  const prcp = recentMonths(rows, 'prcp', lastCompleteMonth(), MAX_DELAY);
+  const candidates = recentMonths(monthly.value, 'temp', lastCompleteMonth(), MAX_DELAY);
+  const prcp = recentMonths(monthly.value, 'prcp', lastCompleteMonth(), MAX_DELAY);
   return candidates.filter((m, i) => m.value !== null || prcp[i].value !== null).at(-1)?.time ?? null;
 });
 const monthsOf = (parameter: Parameter): MonthAnomaly[] =>
-  monthly.value && end.value ? recentMonths(monthly.value.data, parameter, end.value) : [];
+  monthly.value && end.value ? recentMonths(monthly.value, parameter, end.value) : [];
 const tempMonths = computed(() => monthsOf('temp'));
 const prcpMonths = computed(() => monthsOf('prcp'));
 /** The chart shows differences, so it needs normals as well */
