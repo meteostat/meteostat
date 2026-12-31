@@ -296,4 +296,6 @@ def test_normals_default_period_with_daily_data(mocker, mock_stations_database):
         providers=[ms.Provider.MONTHLY_DERIVED],
     )
     assert (ts.start.year, ts.end.year) == (1961, 1990)
-    assert ts.fetch()["temp"].tolist() == [10.0] * 12
+    df = ts.fetch()
+    assert df is not None
+    assert df["temp"].tolist() == [10.0] * 12
