@@ -59,6 +59,11 @@ onBeforeUnmount(() => query?.removeEventListener('change', update));
   }
 }
 
+/* Replaced by the note for visitors with an ad blocker (Ad.vue) */
+.docs-ad:has(.support-note) .docs-ad-label {
+  display: none;
+}
+
 /* No ad delivered: hide the label and the reserved space too */
 .docs-ad:has(ins[data-ad-status='unfilled']) {
   display: none;
