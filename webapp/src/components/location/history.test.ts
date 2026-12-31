@@ -8,7 +8,6 @@ import {
   comparison,
   compassIndex,
   defaultRange,
-  dewPoint,
   fillGaps,
   isAllowed,
   nextRange,
@@ -175,18 +174,15 @@ describe('values', () => {
     expect(summarize(rows, 'pres')).toBeNull();
   });
   it('compares only the days with data', () => {
-    const normals = Array(12).fill(31);
-    const expected = rowNormals(rows, normals, 'daily', true);
-    expect(expected).toEqual([1, 1, 1]);
-    expect(comparison(rows, 'prcp', expected, true)).toEqual({ value: 6, normal: 2 });
+    const normal = (row: Row, prcp: number | null): Row => ({ ...row, normals: { prcp, temp: 2 } });
+    const compared = [normal(rows[0], 1), normal(rows[1], 1), normal(rows[2], 1), { time: '2026-01-04', prcp: 9 }];
+    expect(rowNormals(compared, 'prcp')).toEqual([1, 1, 1, null]);
+    expect(comparison(compared, 'prcp')).toEqual({ value: 6, normal: 2 });
+    expect(comparison(compared, 'temp')).toEqual({ value: 3, normal: 2 });
+    expect(comparison(rows, 'temp')).toBeNull();
   });
   it('accumulates between the first and the last value', () => {
     expect(accumulate([null, 1, null, 2, null])).toEqual([null, 1, 1, 3, null]);
-  });
-  it('computes the dew point', () => {
-    expect(dewPoint(20, 100)).toBeCloseTo(20, 5);
-    expect(dewPoint(20, 50)).toBeCloseTo(9.3, 1);
-    expect(dewPoint(20, 0)).toBeNull();
   });
   it('finds the most common wind direction', () => {
     expect(commonDirection([350, 10, 180], [5, 5, 30])).toBe(0);
@@ -231,13 +227,6 @@ describe('annual values', () => {
   it('leaves out the current year', () => {
     const range = { start: new Date(2023, 0, 1), end: new Date(2026, 11, 31) };
     expect(completeYears(range, new Date(2026, 11, 30))).toEqual([2023, 2024, 2025]);
-  });
-
-  it('compares with the normals of the whole year', () => {
-    const normals = Array.from({ length: 12 }, (_, i) => i);
-    expect(rowNormals([{ time: '2020' }], normals, 'annual', false)).toEqual([5.5]);
-    expect(rowNormals([{ time: '2020' }], normals, 'annual', true)).toEqual([66]);
-    expect(rowNormals([{ time: '2020' }], [null, ...normals.slice(1)], 'annual', true)).toEqual([null]);
   });
 
   it('labels round years', () => {

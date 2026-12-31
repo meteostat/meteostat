@@ -104,9 +104,8 @@ import { useI18n } from 'vue-i18n';
 import LoadError from '~/components/alerts/LoadError.vue';
 import Section from '~/components/dashboard/Section.vue';
 import Map from '~/components/panels/Map.vue';
-import rawProviders from '~/data/providers.json';
 import { countryName } from '~/utils/countries';
-import { granularityOf, isMerged, isModel, observedRange, type Granularity } from '~/utils/inventory';
+import { granularityOf, isMerged, isModel, observedRange, providerName, type Granularity } from '~/utils/inventory';
 import { fetchInventory, fetchNearby, stationLabel, type Station } from '~/utils/meteostat';
 import { useAsync } from './context';
 import { useFormat } from './format';
@@ -197,7 +196,6 @@ const kpis = computed<Kpi[]>(() => {
 const date = (day: string, granularity: Granularity) =>
   granularity === 'monthly' ? format.month(day.slice(0, 7), 'short') : format.day(day);
 
-const NAMES = Object.fromEntries((rawProviders as Array<{ id: string; name: string }>).map((p) => [p.id, p.name]));
 /** Measurements first, then those with the longest history */
 const providers = computed(() =>
   [...new Set(sources.value.map((row) => row.provider))]
@@ -206,7 +204,7 @@ const providers = computed(() =>
       const granularity = granularityOf(id);
       return {
         id,
-        name: NAMES[id] ?? id,
+        name: providerName(id),
         level: granularity,
         kind: [t(`history.${granularity}`), isModel(id) ? t('about.model') : null].filter(Boolean).join(' · '),
         model: isModel(id),

@@ -107,7 +107,7 @@
                 :title="chart.title"
                 :period="rangeLabel(range, resolution, format.locale.value)"
                 :chart="{ type: chart.type, data: chart.data, options: chart.options }"
-                :series="[data, normals]"
+                :series="[data]"
                 :shaded="chart.options.plugins.bands.rows.some(Boolean) ? t('history.model') : undefined"
               />
             </template>
@@ -143,7 +143,7 @@
       <Ad slot-id="3216865845" />
     </div>
 
-    <Attribution :series="[data, normals]" />
+    <Attribution :series="[data]" />
   </template>
 </template>
 
@@ -157,10 +157,8 @@ import Chart from '~/components/charts/Chart.vue';
 import { wrapText } from '~/components/charts/image';
 import LoadError from '~/components/alerts/LoadError.vue';
 import Section from '~/components/dashboard/Section.vue';
-import { normalValues } from '~/utils/climate';
-import { fetchInventory, fetchProviderNames, fetchSeries, type Parameter, type Row } from '~/utils/meteostat';
-import { inventoryRange, isModel, observedRange, providersOf } from '~/utils/inventory';
-import { toCelsius, toFahrenheit } from '~/utils/units';
+import { fetchInventory, fetchSeries, type Parameter, type Row } from '~/utils/meteostat';
+import { inventoryRange, isModel, observedRange, providerName, providersOf } from '~/utils/inventory';
 import Attribution from './Attribution.vue';
 import ChartDownload from './ChartDownload.vue';
 import {
@@ -183,7 +181,6 @@ import {
   compassIndex,
   comparison,
   defaultRange,
-  dewPoint,
   fillGaps,
   hasValues,
   isAllowed,
@@ -285,6 +282,20 @@ const viewOptions = computed(() => [
 const options = computed(() => ({ imperial: settings.imperial, model: settings.model }));
 /** Time zone of the hours */
 const zone = computed(() => (resolution.value === 'hourly' ? ((settings.timezone ? timezone : null) ?? 'UTC') : null));
+const HOURLY: Parameter[] = [
+  'temp',
+  'dwpt',
+  'rhum',
+  'prcp',
+  'snwd',
+  'wdir',
+  'wspd',
+  'wpgt',
+  'pres',
+  'tsun',
+  'cldc',
+  'coco'
+];
 const { data, error, retry } = useAsync((signal) => {
   if (!ready.value) return null;
   // Months are requested as YYYY-MM, years as YYYY
@@ -293,11 +304,19 @@ const { data, error, retry } = useAsync((signal) => {
   return fetchSeries(
     resolution.value,
     source.value,
-    { ...options.value, start, end, sources: true, timezone: zone.value },
+    {
+      ...options.value,
+      start,
+      end,
+      // The dew point isn't part of the defaults
+      parameters: resolution.value === 'hourly' ? HOURLY : undefined,
+      normals: true,
+      sources: true,
+      timezone: zone.value
+    },
     signal
   );
 });
-const { data: normals } = useAsync(() => fetchSeries('normals', source.value, options.value));
 
 const stations = computed(() => data.value?.meta.stations ?? []);
 const rows = computed<Row[] | null>(() => data.value && fillGaps(data.value.data, resolution.value, range.value));
@@ -329,11 +348,9 @@ const hasForecast = computed(() => {
 /** Where the values of a row come from */
 const providersAt = (row: Row, keys: Parameter[]) =>
   providersOf(keys.map((key) => (row[key] == null ? null : row.sources?.[key])));
-/** Without the names (not loaded yet) the IDs are shown */
-const { data: providerNames } = useAsync(fetchProviderNames);
 const sourceText = (providers: string[]) => {
   // Names aren't split between two lines
-  const names = providers.map((id) => (providerNames.value?.[id] ?? id).replace(/ /g, '\u00a0'));
+  const names = providers.map((id) => providerName(id).replace(/ /g, '\u00a0'));
   return `${t('history.source')}: ${names.join(', ')}`;
 };
 /** Only for stations: interpolated values nearly always include some model data */
@@ -343,9 +360,6 @@ const hasModel = computed(() => (rows.value ?? []).some((row) => highlighted(row
 
 /** Months or years */
 const isLong = computed(() => resolution.value === 'monthly' || resolution.value === 'annual');
-const isTotal = (key: Parameter) => key === 'prcp' || key === 'tsun';
-const expected = (key: Parameter) =>
-  rowNormals(rows.value ?? [], normalValues(normals.value?.data ?? [], key), resolution.value, isTotal(key));
 
 /* Text ------------------------------------------------------------------------- */
 
@@ -429,7 +443,7 @@ const kpis = computed<Kpi[]>(() => {
 
   const temp = summarize(list, 'temp');
   if (temp) {
-    const compared = comparison(list, 'temp', expected('temp'), false);
+    const compared = comparison(list, 'temp');
     const anomaly = compared && compared.value - compared.normal;
     // Interpolated data and its normals may come from different stations: no exact difference
     const exact = source.value.station !== null;
@@ -465,7 +479,7 @@ const kpis = computed<Kpi[]>(() => {
     });
   const prcp = summarize(list, 'prcp');
   if (prcp) {
-    const compared = comparison(list, 'prcp', expected('prcp'), true);
+    const compared = comparison(list, 'prcp');
     // A share of a few days says little
     const percent =
       compared && compared.normal > 0 && (isLong.value || list.length >= 14) && resolution.value !== 'hourly'
@@ -533,6 +547,8 @@ const prcpOptions = computed(() => [
 
 /** Height of the charts next to each other */
 const SMALL = 230;
+/** Without the dates of missing data there are no normals */
+const NORMAL_LINE = { borderDash: [5, 4], borderWidth: 1.5, spanGaps: true };
 
 onMounted(loadIcons);
 
@@ -652,21 +668,15 @@ const charts = computed<ChartConfig[]>(() => {
       );
       lines.push([t('$params.tmax'), tmax, print], [meanLabel, temp, print], [t('$params.tmin'), tmin, print]);
     } else lines.push([meanLabel, temp, print]);
-    if (resolution.value === 'hourly' && has('rhum')) {
-      const celsius = (v: number) => (settings.imperial ? toCelsius(v)! : v);
-      const dew = list.map((row) => {
-        const value = row.temp == null || row.rhum == null ? null : dewPoint(celsius(row.temp), row.rhum);
-        return value !== null && settings.imperial ? toFahrenheit(value) : value;
-      });
+    if (resolution.value === 'hourly' && hasValues(list, 'dwpt')) {
+      const dew = columnValues(list, 'dwpt');
       datasets.push(line(t('$params.dwpt'), dew, COLORS.prcpDark, { borderWidth: 1.5 }));
       lines.push([t('$params.dwpt'), dew, print]);
     }
     // The normal of a day says little about its hours
-    const normal = resolution.value === 'hourly' ? [] : expected('temp');
+    const normal = resolution.value === 'hourly' ? [] : rowNormals(list, 'temp');
     if (normal.some((v) => v !== null)) {
-      datasets.push(
-        line(t('normal'), normal, COLORS.normal, { borderDash: [5, 4], borderWidth: 1.5, pointHoverRadius: 0 })
-      );
+      datasets.push(line(t('normal'), normal, COLORS.normal, { ...NORMAL_LINE, pointHoverRadius: 0 }));
       lines.push([t('normal'), normal, print]);
     }
     const coco = resolution.value === 'hourly' && has('coco') ? columnValues(list, 'coco') : null;
@@ -693,22 +703,25 @@ const charts = computed<ChartConfig[]>(() => {
   /* Precipitation: values or the running total */
   if (has('prcp')) {
     const prcp = columnValues(list, 'prcp');
-    const normal = expected('prcp');
-    const hasNormal = normal.every((v) => v !== null);
+    const normal = rowNormals(list, 'prcp');
+    const hasNormal = normal.some((v) => v !== null);
     const total = prcpMode.value === 'total' && resolution.value !== 'hourly';
     const digits = settings.imperial ? 2 : 1;
     const text = print(units.value.prcp, digits);
     let datasets: any[];
     let lines: Array<[string, Array<number | null>, (v: number) => string]>;
     if (total) {
-      const [sums, normals] = [accumulate(prcp), hasNormal ? accumulate(normal) : null];
+      const [sums, normals] = [
+        accumulate(prcp),
+        hasNormal ? accumulate(normal.map((v, i) => (prcp[i] === null ? null : v))) : null
+      ];
       datasets = [
         line(t('history.accumulated'), sums, COLORS.prcpDark, {
           fill: 'origin',
           backgroundColor: withAlpha(COLORS.prcpDark, 0.14),
           pointBackgroundColor: COLORS.prcpDark
         }),
-        ...(normals ? [line(t('normal'), normals, COLORS.normal, { borderDash: [5, 4], borderWidth: 1.5 })] : [])
+        ...(normals ? [line(t('normal'), normals, COLORS.normal, NORMAL_LINE)] : [])
       ];
       lines = [[t('history.accumulated'), sums, text], ...(normals ? [[t('normal'), normals, text] as any] : [])];
     } else {
@@ -722,7 +735,7 @@ const charts = computed<ChartConfig[]>(() => {
               list.length <= 120
               ? [flatMarkers(t('normal'), normal)]
               : []
-            : [line(t('normal'), normal, COLORS.normal, { borderDash: [5, 4], borderWidth: 1.5 })])
+            : [line(t('normal'), normal, COLORS.normal, NORMAL_LINE)])
       ];
       lines = [[t('$meteo.prcp'), prcp, text], ...(withNormal ? [[t('normal'), normal, text] as any] : [])];
     }

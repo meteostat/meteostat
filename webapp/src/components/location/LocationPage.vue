@@ -29,14 +29,13 @@ import { useHead } from '@unhead/vue';
 import { useFormat } from './format';
 import { countryName } from '~/utils/countries';
 import { flagUrl } from '~/utils/flags';
-import { findReference, type ReferenceStation } from '~/utils/reference';
 import type { Source } from '~/utils/meteostat';
 import { locationDescription, locationTitle, localizedUrl } from '~/seo/meta';
 import { LOCATION_TABS, tabOf, tabPath, type LocationTab } from '~/seo/tabs';
 import { localePath } from '~/i18n/path';
 import LocationNavbar from '~/components/LocationNavbar.vue';
 import { locationQuery } from '~/components/maps/view';
-import { LOCATION } from './context';
+import { findReference, LOCATION, type ReferenceStation } from './context';
 
 /** Page of a weather station or place: header and tabs */
 const props = defineProps<{

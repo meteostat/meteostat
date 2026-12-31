@@ -31,13 +31,13 @@
 
     <!-- Last months compared with the normals -->
     <Section v-else id="months" :title="t('overview.last12')" :subtitle="monthsPeriod">
-      <template v-if="monthsReady" #actions>
+      <template v-if="monthly" #actions>
         <router-link :to="monthsLink" class="section-link">
           {{ t('overview.openHistory') }}
           <icon :icon="['fas', 'arrow-right']" />
         </router-link>
       </template>
-      <Skeleton v-if="!monthsReady" :height="310" />
+      <Skeleton v-if="!monthly" :height="310" />
       <Placeholder v-else-if="!hasTemp && !hasPrcp" :visuals="['difference', 'precipitation']" :text="tempMissing" />
       <template v-else>
         <KpiRow v-if="monthsKpis.length" :items="monthsKpis" class="section-kpis" />
@@ -150,8 +150,7 @@ import {
   known,
   lastCompleteMonth,
   normalValues,
-  NORMAL_PERIODS,
-  recentAnomalies,
+  recentMonths,
   recentChange,
   trimIsolated,
   warmingStripes,
@@ -173,7 +172,7 @@ import {
   valueAxis
 } from './chart';
 import Climograph from './Climograph.vue';
-import { climateOptions, fetchLatestNormals, useAlternative, useAsync, useLocation } from './context';
+import { climateOptions, useAlternative, useAsync, useLocation } from './context';
 import { useFormat } from './format';
 import KpiRow, { type Kpi } from './KpiRow.vue';
 import Placeholder from './Placeholder.vue';
@@ -197,15 +196,15 @@ const MAX_DELAY = 3;
 /* Recent months and normals: the location itself */
 const monthlyData = useAsync(() => {
   const options = climateOptions(source.value, settings);
-  // Stations need all months for the records anyway: the same request, answered once
-  if (source.value.station) return fetchSeries('monthly', source.value, options);
   const last = parseISO(`${lastCompleteMonth()}-01`);
   const start = formatDate(subMonths(last, 11 + MAX_DELAY), 'yyyy-MM');
-  return fetchSeries('monthly', source.value, { ...options, start, end: lastCompleteMonth() });
+  return fetchSeries('monthly', source.value, { ...options, start, end: lastCompleteMonth(), normals: true });
 });
 const monthly = monthlyData.data;
 const monthlyError = monthlyData.error;
-const normalsData = useAsync(() => fetchLatestNormals(source.value, climateOptions(source.value, settings)));
+const normalsData = useAsync(() =>
+  fetchSeries('normals', source.value, { ...climateOptions(source.value, settings), latest: true })
+);
 const normals = normalsData.data;
 
 /* Warming stripes and records: a place's reference station */
@@ -226,18 +225,16 @@ const retry = () => requests.forEach((request) => request.error.value && request
 
 /* Last months ---------------------------------------------------------------- */
 
-const normalsOf = (parameter: Parameter) => normalValues(normals.value?.data ?? [], parameter);
-
 /** The latest month with a temperature or precipitation (YYYY-MM) */
 const end = computed<string | null>(() => {
   if (!monthly.value) return null;
   const rows = monthly.value.data;
-  const candidates = recentAnomalies(rows, [], 'temp', lastCompleteMonth(), MAX_DELAY);
-  const prcp = recentAnomalies(rows, [], 'prcp', lastCompleteMonth(), MAX_DELAY);
+  const candidates = recentMonths(rows, 'temp', lastCompleteMonth(), MAX_DELAY);
+  const prcp = recentMonths(rows, 'prcp', lastCompleteMonth(), MAX_DELAY);
   return candidates.filter((m, i) => m.value !== null || prcp[i].value !== null).at(-1)?.time ?? null;
 });
 const monthsOf = (parameter: Parameter): MonthAnomaly[] =>
-  monthly.value && end.value ? recentAnomalies(monthly.value.data, normalsOf(parameter), parameter, end.value) : [];
+  monthly.value && end.value ? recentMonths(monthly.value.data, parameter, end.value) : [];
 const tempMonths = computed(() => monthsOf('temp'));
 const prcpMonths = computed(() => monthsOf('prcp'));
 /** The chart shows differences, so it needs normals as well */
@@ -245,8 +242,6 @@ const hasTemp = computed(() => tempMonths.value.some((m) => m.anomaly !== null))
 const tempMissing = computed(() =>
   t(tempMonths.value.some((m) => m.value !== null) ? 'missing.comparison' : 'missing.recent')
 );
-/** The normals decide whether there is something to compare */
-const monthsReady = computed(() => monthly.value !== null && normals.value !== null);
 const hasPrcp = computed(() => prcpMonths.value.some((m) => m.value !== null));
 const hasPrcpNormals = computed(() => prcpMonths.value.some((m) => m.normal !== null));
 const tempTitle = computed(() => t(hasTemp.value ? 'overview.monthsTemp' : '$meteo.temp'));
@@ -421,7 +416,7 @@ const prcpImage = computed(() => {
 
 const normalsPeriod = computed(() => {
   const period = normals.value?.meta.period;
-  return periodLabel(period ? [period.start, period.end] : NORMAL_PERIODS[0]);
+  return period ? periodLabel([period.start, period.end]) : '';
 });
 /** Warmest and coldest month of twelve; `first`: calendar month of the first value */
 const extremeMonths = (temp: number[], first = 1): Kpi[] => {
