@@ -35,6 +35,19 @@ export type Row = { time: string } & Partial<Record<Parameter, number | null>> &
     anomalies?: Partial<Record<Parameter, number | null>> | null;
   };
 
+/** Linear trend of a station's annual values, from the first to the last year with data */
+export interface Trend {
+  start: number;
+  end: number;
+  /** Change per decade */
+  slope: number;
+  /** Values of the trend line in the first and last year */
+  start_value: number;
+  end_value: number;
+  /** Whether it is distinguishable from random variations */
+  significant: boolean;
+}
+
 /** Climate normals of each month, January to December */
 export type Normals = Partial<Record<Parameter, Array<number | null>>>;
 
@@ -52,6 +65,8 @@ export interface SeriesMeta {
   /** What the anomalies refer to, and the reference period; null without normals (option `anomalies`) */
   normals?: Normals | null;
   normals_period?: { start: number; end: number } | null;
+  /** Of parameters with enough data (option `trends`) */
+  trends?: Partial<Record<Parameter, Trend>>;
   /** Normals */
   period?: { start: number; end: number };
   completeness?: number;
@@ -85,6 +100,8 @@ export interface SeriesOptions {
   sources?: boolean;
   /** Compare the values with the climate normals */
   anomalies?: boolean;
+  /** Annual data of stations only */
+  trends?: boolean;
   /** Hourly data only */
   timezone?: string | null;
 }
@@ -121,7 +138,7 @@ function locationQuery(source: Source): URLSearchParams {
   return query;
 }
 
-export function seriesUrl(endpoint: SeriesEndpoint | 'trends', source: Source, options: SeriesOptions = {}): string {
+export function seriesUrl(endpoint: SeriesEndpoint, source: Source, options: SeriesOptions = {}): string {
   const query = locationQuery(source);
   if (options.start !== undefined) query.set('start', String(options.start));
   if (options.end !== undefined) query.set('end', String(options.end));
@@ -131,6 +148,7 @@ export function seriesUrl(endpoint: SeriesEndpoint | 'trends', source: Source, o
   if (options.model === false) query.set('model', 'false');
   if (options.sources) query.set('sources', 'true');
   if (options.anomalies) query.set('anomalies', 'true');
+  if (options.trends) query.set('trends', 'true');
   const path = source.station ? `/stations/${encodeURIComponent(source.station)}/${endpoint}` : `/point/${endpoint}`;
   const search = query.toString();
   return `${API}${path}${search ? `?${search}` : ''}`;
@@ -241,32 +259,12 @@ export async function fetchInventory(id: string): Promise<InventoryRow[]> {
   return (await cachedJson<{ data: InventoryRow[] }>(`${API}/stations/${encodeURIComponent(id)}/inventory`)).data;
 }
 
-/** Linear trend of a station's annual values, from the first to the last year with data */
-export interface Trend {
-  parameter: Parameter;
-  start: number;
-  end: number;
-  /** Change per decade */
-  slope: number;
-  /** Values of the trend line in the first and last year */
-  start_value: number;
-  end_value: number;
-  /** Whether it is distinguishable from random variations */
-  significant: boolean;
-}
-
 /**
- * Trends of all parameters with enough data. None for places: the stations which their data is
- * interpolated from change over time.
+ * Annual data; for stations with the trends of all parameters with enough data. None for places:
+ * the stations which their data is interpolated from change over time.
  */
-export async function fetchTrends(
-  source: Source,
-  options: Pick<SeriesOptions, 'start' | 'parameters' | 'imperial' | 'model'>,
-  signal?: AbortSignal
-): Promise<Trend[]> {
-  if (!source.station) return [];
-  return (await cachedJson<{ data: Trend[] }>(seriesUrl('trends', source, options), signal)).data;
-}
+export const fetchAnnual = (source: Source, options: SeriesOptions = {}, signal?: AbortSignal): Promise<Series> =>
+  fetchSeries('annual', source, { ...options, trends: Boolean(source.station) }, signal);
 
 /** The nearby station with a long record for comparisons over time, null if there is none */
 export async function fetchReference(source: Source): Promise<Station | null> {
