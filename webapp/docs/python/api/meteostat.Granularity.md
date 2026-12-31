@@ -18,4 +18,5 @@ The `Granularity` enumeration defines the different time intervals at which weat
 - `HOURLY`
 - `DAILY`
 - `MONTHLY`
+- `ANNUAL`
 - `NORMALS`

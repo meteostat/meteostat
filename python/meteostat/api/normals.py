@@ -9,12 +9,12 @@ from typing import List, Optional
 import pandas as pd
 
 from meteostat.enumerations import Parameter, Provider, Granularity
-from meteostat.core.schema import schema_service
+from meteostat.core.aggregation import reshape_aggregated
 from meteostat.api.monthly import DEFAULT_PARAMETERS, monthly
 from meteostat.api.timeseries import TimeSeries
 from meteostat.typing import Station
 from meteostat.api.point import Point
-from meteostat.utils.data import aggregate_sources_by, reshape_by_source
+from meteostat.utils.data import aggregate_sources_by
 from meteostat.utils.parsers import parse_year
 
 
@@ -117,28 +117,7 @@ def normals(
         df = pd.DataFrame(aggregated, columns=pd.Index(columns))
         df = df.rename_axis(index={"month": "time"})
 
-        # Separate parameter columns from source columns for formatting
-        param_cols = [str(param) for param in parameters if str(param) in df.columns]
-        source_cols = [col for col in df.columns if col.endswith("_source")]
-
-        # Format only the parameter columns
-        if param_cols:
-            df_data = schema_service.format(df[param_cols], Granularity.NORMALS)
-            # Combine formatted parameter columns with unformatted source columns
-            if source_cols:
-                df = pd.concat([df_data, df[source_cols]], axis=1)
-            else:
-                df = df_data
-
-        # Reshape data by source for each station
-        df_fragments = []
-        for s in df.index.get_level_values("station").unique():
-            station_df = df.loc[s]
-            fragment = reshape_by_source(station_df)
-            fragment = pd.concat([fragment], keys=[s], names=["station"])
-            df_fragments.append(fragment)
-
-        df = pd.concat(df_fragments)
+        df = reshape_aggregated(df, parameters, Granularity.NORMALS)
     else:
         df = None
 

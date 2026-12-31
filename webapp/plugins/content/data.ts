@@ -29,7 +29,7 @@ export interface ParameterRow {
   dtypes: string[];
 }
 
-export const GRANULARITY_ORDER = ['hourly', 'daily', 'monthly', 'normals'];
+export const GRANULARITY_ORDER = ['hourly', 'daily', 'monthly', 'annual', 'normals'];
 
 export const capitalize = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
