@@ -2,7 +2,7 @@
  * Tabs of station and place pages: /station/:id (overview), /station/:id/history, …
  * Shared by the router and the edge worker (keep this module framework-free).
  */
-export const LOCATION_TABS = ['overview', 'history', 'about'] as const;
+export const LOCATION_TABS = ['overview', 'history', 'climate', 'climate-change', 'about'] as const;
 export type LocationTab = (typeof LOCATION_TABS)[number];
 
 export const tabOf = (value: unknown): LocationTab =>

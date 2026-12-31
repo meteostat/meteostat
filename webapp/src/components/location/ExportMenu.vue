@@ -107,7 +107,7 @@ async function toExcel(): Promise<Blob> {
     [t('history.export.timezone'), timezone],
     [t('about.sources'), attribution.join(', ')],
     [t('history.export.license'), licenses.map(({ name, url }) => (url ? `${name} (${url})` : name)).join(', ')],
-    ['Meteostat', SITE_URL + tabLink('history').path]
+    ['Meteostat', SITE_URL + tabLink(isNormals.value ? 'climate' : 'history').path]
   ];
   const sheets = toSheets(props.rows, props.parameters, info.value, {
     time: isNormals.value ? t('climate.month') : t(props.resolution === 'hourly' ? '$params.time' : '$params.date'),

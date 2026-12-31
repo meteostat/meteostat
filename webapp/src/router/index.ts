@@ -89,11 +89,6 @@ const appRoutes: RouteRecordRaw[] = [
     beforeEnter: resolveLegacyPlace
   },
   {
-    path: 'station/:id/climate',
-    name: 'StationClimate',
-    redirect: (to) => ({ name: 'Station', params: { id: to.params.id } })
-  },
-  {
     path: 'maps',
     name: 'Maps',
     component: (): Promise<any> => import('~/views/Maps.vue')
