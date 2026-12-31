@@ -311,7 +311,7 @@ const { data, error, retry } = useAsync((signal) => {
       end,
       // The dew point isn't part of the defaults
       parameters: resolution.value === 'hourly' ? HOURLY : undefined,
-      normals: true,
+      anomalies: true,
       sources: true,
       timezone: zone.value
     },
@@ -677,7 +677,8 @@ const charts = computed<ChartConfig[]>(() => {
       lines.push([t('$params.dwpt'), dew, print]);
     }
     // The normal of a day says little about its hours
-    const normal = resolution.value === 'hourly' ? [] : rowNormals(list, 'temp', resolution.value);
+    const normal =
+      resolution.value === 'hourly' ? [] : rowNormals(list, 'temp', resolution.value, data.value?.meta.normals);
     if (normal.some((v) => v !== null)) {
       datasets.push(line(normalLabel, normal, COLORS.normal, { ...NORMAL_LINE, pointHoverRadius: 0 }));
       lines.push([t('normal'), normal, print]);
@@ -706,7 +707,7 @@ const charts = computed<ChartConfig[]>(() => {
   /* Precipitation: values or the running total */
   if (has('prcp')) {
     const prcp = columnValues(list, 'prcp');
-    const normal = rowNormals(list, 'prcp', resolution.value);
+    const normal = rowNormals(list, 'prcp', resolution.value, data.value?.meta.normals);
     const hasNormal = normal.some((v) => v !== null);
     const total = prcpMode.value === 'total' && resolution.value !== 'hourly';
     const digits = settings.imperial ? 2 : 1;
