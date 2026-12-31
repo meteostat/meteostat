@@ -119,6 +119,16 @@ def test_hourly_period_daylight_saving():
     assert error.detail == "The date range must not exceed 30 days for hourly data"
 
 
+def test_hourly_period_whole_days():
+    # 30 local days with the end of daylight saving time are 30 days and one hour
+    period = validation.hourly_period("2026-10-01", "2026-10-30", "Europe/Berlin", 30)
+    assert (period.start.day, period.end.day) == (1, 30)
+    error = _error(
+        validation.hourly_period, "2026-10-01", "2026-10-31", "Europe/Berlin", 30
+    )
+    assert error.detail == "The date range must not exceed 30 days for hourly data"
+
+
 def test_hourly_period_required():
     assert (
         _error(validation.hourly_period, None, "2024-01-01", "UTC", 30).detail
