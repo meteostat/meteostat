@@ -79,6 +79,23 @@ print(df)
 ```
 
 :::::
+:::::tab{label="Annual" value="annual"}
+
+Let's fetch the annual data for Frankfurt, Germany since 1950:
+
+```python
+# Import Meteostat library
+import meteostat as ms
+
+# Get annual data
+ts = ms.annual(ms.Station(id='10637'), 1950)
+df = ts.fetch()
+
+# Print DataFrame
+print(df)
+```
+
+:::::
 ::::::
 
 ## 🎯 Location Input {#location-input}
