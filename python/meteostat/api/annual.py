@@ -13,8 +13,10 @@ from meteostat.api.monthly import DEFAULT_PARAMETERS, monthly
 from meteostat.api.point import Point
 from meteostat.api.timeseries import TimeSeries
 from meteostat.core.aggregation import reshape_aggregated
+from meteostat.core.parameters import parameter_service
 from meteostat.core.schema import schema_service
 from meteostat.enumerations import Granularity, Parameter, Provider
+from meteostat.providers.meteostat.monthly import SETTLING_TIME
 from meteostat.typing import Station
 from meteostat.utils.data import aggregate_sources_by
 from meteostat.utils.parsers import parse_year
@@ -43,7 +45,8 @@ def annual(
     values for temperatures and air pressure, the total for precipitation and
     sunshine duration, and the minimum or maximum for absolute temperature
     extremes. A year only has a value for a parameter if all twelve months do.
-    The current year is not included until it is over.
+    The current year is not included until it is over and the data of December
+    is complete, a few days later.
 
     Parameters
     ----------
@@ -72,7 +75,7 @@ def annual(
     """
     if parameters is None:
         parameters = DEFAULT_PARAMETERS
-    parameters = list(dict.fromkeys(parameters))
+    parameters = parameter_service.filter_parameters(Granularity.ANNUAL, parameters)
 
     # Fetch monthly data for the specified stations and parameters
     ts = monthly(
@@ -108,8 +111,10 @@ def _aggregate(ts: TimeSeries, parameters: List[Parameter]) -> Optional[pd.DataF
     if not ts._multi_station:
         df = pd.concat([df], keys=[ts.stations.index[0]], names=["station"])
 
-    # The last month of the current year may already have a value, based on its first days
-    df = df[df.index.get_level_values("time").year < datetime.now().year].copy()
+    # A month may already have a value, based on its first days. December is
+    # complete a few days after the end of the year.
+    current_year = (datetime.now() - SETTLING_TIME).year
+    df = df[df.index.get_level_values("time").year < current_year].copy()
 
     # The first day of each month's year
     time = pd.DatetimeIndex(df.index.get_level_values("time"))

@@ -1,4 +1,5 @@
 from datetime import datetime
+from importlib import import_module
 
 import numpy as np
 import pandas as pd
@@ -111,14 +112,38 @@ def test_annual_requires_all_months(mock_monthly):
     assert pd.isna(df["prcp"].iloc[1])
 
 
-def test_annual_excludes_current_year(mock_monthly):
+@pytest.mark.parametrize(
+    "now, last_year",
+    [
+        (datetime(2026, 12, 31), 2025),
+        # December 2026 may still be incomplete
+        (datetime(2027, 1, 7), 2025),
+        (datetime(2027, 1, 8), 2026),
+    ],
+)
+def test_annual_excludes_current_year(mocker, mock_monthly, now, last_year):
     """
-    The current year is left out, even if December already has a value
+    A year is left out until its data is complete, even if December already has a value
     """
-    year = datetime.now().year
-    mock_monthly(_monthly(f"{year - 1}-01-01", 24, temp=[5.0]))
+    module = import_module("meteostat.api.annual")
+    mocker.patch.object(module, "datetime", wraps=datetime).now.return_value = now
+    mock_monthly(_monthly("2025-01-01", 24, temp=[5.0]))
 
-    assert list(_fetch(ms.annual("10637")).index.year) == [year - 1]
+    assert _fetch(ms.annual("10637")).index.year.max() == last_year
+
+
+def test_annual_unsupported_parameters(mock_monthly):
+    """
+    Parameters without annual data are left out, as with other granularities
+    """
+    mock_monthly(_monthly("2020-01-01", 12, temp=[5.0]))
+    ts = ms.annual(
+        "10637", 2020, 2020, parameters=[ms.Parameter.TEMP, ms.Parameter.WSPD]
+    )
+
+    assert list(_fetch(ts).columns) == ["temp"]
+    assert ts.completeness() == 1
+    assert ms.annual("10637", parameters=[ms.Parameter.WSPD]).fetch() is None
 
 
 def test_annual_none(mock_monthly, empty_dataframe):
@@ -240,3 +265,18 @@ def test_annual_parameters(mock_monthly):
     parameters = [ms.Parameter.TEMP, ms.Parameter.PRCP, ms.Parameter.TEMP]
     df = _fetch(ms.annual("10637", parameters=parameters))
     assert list(df.columns) == ["temp", "prcp"]
+
+
+def test_annual_open_period_provider(mocker, mock_stations_database):
+    """
+    Providers always get a start and end, some can't do without
+    """
+    fetch = mocker.patch(
+        "meteostat.providers.meteostat.monthly.fetch",
+        return_value=_monthly("2020-01-01", 12, temp=[5.0]),
+    )
+    _fetch(ms.annual("10637"))
+
+    request = fetch.call_args.args[0]
+    assert request.start is not None
+    assert request.end is not None
