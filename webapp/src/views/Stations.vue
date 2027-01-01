@@ -81,7 +81,6 @@
                 :selected="selected"
                 :label="t('map')"
                 @select="selected = $event"
-                @ready="mapReady = true"
                 @move="bounds = $event"
               />
               <div v-if="!stations" class="stations-map-loading" role="status">
@@ -243,7 +242,7 @@ import {
 import { countryName } from '~/utils/countries';
 import { flagUrl } from '~/utils/flags';
 import { usePhone } from '~/utils/phone';
-import { stationsDescription, stationsTitle } from '~/seo/meta';
+import { localizedUrl, stationsDescription, stationsTitle } from '~/seo/meta';
 
 const RECORD_YEARS = [30, 60, 100, 150];
 /** Stations added to the list at a time */
@@ -258,7 +257,9 @@ const router = useRouter();
 
 useHead({
   title: computed(() => stationsTitle(locale.value)),
-  meta: computed(() => [{ name: 'description', content: stationsDescription(locale.value) }])
+  meta: computed(() => [{ name: 'description', content: stationsDescription(locale.value) }]),
+  // Without the filters
+  link: computed(() => [{ rel: 'canonical', href: localizedUrl(locale.value, '/stations') }])
 });
 
 /* Data ------------------------------------------------------------------------- */
@@ -273,13 +274,12 @@ async function load() {
     failed.value = true;
     // The map is gone, a new one starts with the whole world
     bounds.value = null;
-    mapReady.value = false;
     return;
   }
   // Unknown country in the link
   if (country.value && !countries.value.some(({ code }) => code === country.value)) country.value = '';
   await nextTick();
-  if (country.value || query.value) fitWhenReady();
+  if (country.value || query.value) map.value?.fit(matches.value);
 }
 
 /* Filters (kept in the URL) ---------------------------------------------------- */
@@ -315,7 +315,6 @@ const matches = computed(() =>
 );
 
 /** Area the visitor has moved the map to: the list is limited to it */
-const mapReady = ref(false);
 const bounds = shallowRef<Bounds | null>(null);
 const sorted = computed(() => sortStations(matches.value, sort.value, locale.value, position.value));
 const visible = computed(() => (bounds.value ? sorted.value.filter((s) => inBounds(s, bounds.value!)) : sorted.value));
@@ -367,11 +366,6 @@ watch(matches, (found) => {
   if (selected.value && !found.includes(selected.value)) selected.value = null;
 });
 
-/** The map may still be loading: it reports its bounds once it's ready */
-function fitWhenReady() {
-  if (mapReady.value) map.value?.fit(matches.value);
-  else watch(mapReady, () => map.value?.fit(matches.value), { once: true });
-}
 watch(country, async (code) => {
   if (!stations.value) return;
   await nextTick();

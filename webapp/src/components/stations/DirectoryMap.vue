@@ -11,7 +11,7 @@ import { coreBounds, recordColor, type Bounds, type StationRecord } from './dire
 
 /** Map of the stations found: clusters, and dots in the colour of the length of their record */
 const props = defineProps<{ stations: StationRecord[]; selected: StationRecord | null; label: string }>();
-const emit = defineEmits<{ select: [station: StationRecord | null]; ready: []; move: [bounds: Bounds | null] }>();
+const emit = defineEmits<{ select: [station: StationRecord | null]; move: [bounds: Bounds | null] }>();
 
 const element = ref<HTMLElement>();
 let L: typeof import('leaflet') | null = null;
@@ -147,7 +147,18 @@ function show(station: StationRecord) {
   );
 }
 const world = () => moveTo(() => map?.setView(WORLD.center, WORLD.zoom, { animate: false }));
-defineExpose({ fit, show, world });
+
+/** Before the map is ready: the last target is shown then */
+let pending: (() => void) | null = null;
+function whenReady(action: () => void) {
+  if (map) action();
+  else pending = action;
+}
+defineExpose({
+  fit: (stations: StationRecord[]) => whenReady(() => fit(stations)),
+  show: (station: StationRecord) => whenReady(() => show(station)),
+  world: () => whenReady(world)
+});
 
 watch(() => props.stations, rebuild);
 watch(() => props.selected, render);
@@ -159,6 +170,8 @@ onMounted(async () => {
   map = L.map(element.value, {
     minZoom: 1,
     maxZoom: 14,
+    // Only the observer below: otherwise a new size looks like the visitor had moved the map
+    trackResize: false,
     worldCopyJump: true,
     maxBounds: [
       [-88, -720],
@@ -195,7 +208,8 @@ onMounted(async () => {
   });
   observer.observe(element.value);
   rebuild();
-  emit('ready');
+  pending?.();
+  pending = null;
 });
 onBeforeUnmount(() => {
   observer?.disconnect();

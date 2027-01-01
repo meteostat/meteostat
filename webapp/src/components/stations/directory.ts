@@ -74,7 +74,8 @@ export function buildDirectory(
     const names = new Set([
       name,
       station.name,
-      station.names?.en ?? '',
+      // In all languages, also those the website isn't available in
+      ...Object.values(station.names ?? {}),
       station.id,
       ...Object.values(station.identifiers ?? {})
     ]);
@@ -115,8 +116,14 @@ export interface Filters {
   bounds: Bounds | null;
 }
 
-export const inBounds = ({ lat, lon }: { lat: number; lon: number }, { south, west, north, east }: Bounds): boolean => {
-  if (lat < south || lat > north) return false;
+/** The map (Web Mercator) ends there */
+const MAX_LATITUDE = 85;
+const onMap = (latitude: number) => Math.max(-MAX_LATITUDE, Math.min(MAX_LATITUDE, latitude));
+
+export const inBounds = (station: { lat: number; lon: number }, { south, west, north, east }: Bounds): boolean => {
+  // Stations near the poles belong to the edge of the map
+  const [lat, lon] = [onMap(station.lat), station.lon];
+  if (lat < onMap(south) || lat > onMap(north)) return false;
   if (east - west >= 360) return true;
   // The map may show another copy of the world
   return west + ((((lon - west) % 360) + 360) % 360) <= east;

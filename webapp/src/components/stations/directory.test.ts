@@ -5,6 +5,7 @@ import {
   countStations,
   distanceKm,
   filterStations,
+  inBounds,
   sortStations,
   type Filters
 } from './directory';
@@ -34,7 +35,10 @@ const station = (
 });
 const directory = buildDirectory(
   [
-    station('06660', 'Zurich', 'CH', 47.4, 556, { names: { de: 'Zürich' }, identifiers: { icao: 'LSZH' } }),
+    station('06660', 'Zurich', 'CH', 47.4, 556, {
+      names: { de: 'Zürich', rm: 'Turitg' },
+      identifiers: { icao: 'LSZH' }
+    }),
     station('00001', 'Old Town', 'DE', 50, null),
     station('00002', 'Forecast', 'DE', -10, 3),
     station('00003', 'Nowhere', 'DE', null, 3)
@@ -62,7 +66,7 @@ describe('directory', () => {
   });
 
   it('finds names without accents and identifiers', () => {
-    for (const query of ['zurich', 'Zürich', 'lszh', '0666 zü'])
+    for (const query of ['zurich', 'Zürich', 'turitg', 'lszh', '0666 zü'])
       expect(ids(filterStations(directory, { ...all, query }))).toEqual(['06660']);
     expect(filterStations(directory, { ...all, query: 'zurich old' })).toEqual([]);
   });
@@ -96,6 +100,15 @@ describe('directory', () => {
 
   it('measures distances', () => {
     expect(distanceKm({ lat: 50.05, lon: 8.6 }, { lat: 52.52, lon: 13.4 })).toBeCloseTo(434, -1);
+  });
+});
+
+describe('inBounds', () => {
+  const world = { south: -85.05, west: -400, north: 85.05, east: 400 };
+  it('counts the poles as the edge of the map', () => {
+    expect(inBounds({ lat: -90, lon: 0 }, world)).toBe(true);
+    expect(inBounds({ lat: 88, lon: 0 }, { ...world, north: 86 })).toBe(true);
+    expect(inBounds({ lat: -90, lon: 0 }, { ...world, south: -60 })).toBe(false);
   });
 });
 
