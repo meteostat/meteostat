@@ -32,9 +32,9 @@ def test_parameters(client):
         ("daily", "Mean Air Temperature"),
         ("monthly", "Mean Air Temperature"),
     ]
-    for granularity, parameters in catalog.PARAMETERS.items():
+    for granularity in catalog.PARAMETERS:
         assert [p["id"] for p in data if p["granularity"] == granularity] == (
-            parameters
+            catalog.allowed_parameters(granularity)
         )
 
 

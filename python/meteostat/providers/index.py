@@ -18,6 +18,7 @@ PROVIDER_HOURLY = ProviderSpec(
     license=None,
     parameters=[
         Parameter.TEMP,
+        Parameter.DWPT,
         Parameter.RHUM,
         Parameter.PRCP,
         Parameter.SNWD,
@@ -43,6 +44,7 @@ PROVIDER_OBSERVATIONS = ProviderSpec(
     license=None,
     parameters=[
         Parameter.TEMP,
+        Parameter.DWPT,
         Parameter.RHUM,
         Parameter.PRCP,
         Parameter.SNWD,
@@ -121,6 +123,8 @@ PROVIDER_MONTHLY = ProviderSpec(
         Parameter.TEMP,
         Parameter.TMIN,
         Parameter.TMAX,
+        Parameter.TXMN,
+        Parameter.TXMX,
         Parameter.PRCP,
         Parameter.PRES,
         Parameter.TSUN,
@@ -141,6 +145,8 @@ PROVIDER_MONTHLY_DERIVED = ProviderSpec(
         Parameter.TEMP,
         Parameter.TMIN,
         Parameter.TMAX,
+        Parameter.TXMN,
+        Parameter.TXMX,
         Parameter.PRCP,
         Parameter.PRES,
         Parameter.TSUN,
