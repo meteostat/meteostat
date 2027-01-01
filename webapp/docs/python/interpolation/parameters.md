@@ -26,7 +26,7 @@ Wind directions are averaged as wind vectors (the resultant wind[^mardia]): each
 
 ## 💧 Dew Point {#dew-point}
 
-Dew points (`dwpt`) are calculated from the interpolated temperature and relative humidity if the time series has both. Temperatures and dew points often come from different stations, so their separate averages can contradict each other. Without the temperature or humidity, the stations' dew points are averaged, adjusted to the elevation of the point like temperatures.
+Dew points (`dwpt`) are calculated from the interpolated temperature and relative humidity if the time series has both. Temperatures and dew points often come from different stations, so their separate averages can contradict each other. Without the temperature or humidity, the stations' dew points are averaged, adjusted to the elevation of the point like temperatures. If a station at the exact location of the point has a dew point, it's used directly.
 
 ## ☁️ Categorical Parameters {#categorical-parameters}
 

@@ -73,7 +73,7 @@ The default parameters for hourly data requests are [listed here](/parameters?g=
 
 ## 💧 Dew Point {#dew-point}
 
-The dew point (`dwpt`) is only included on request. Meteostat calculates it from the temperature and relative humidity:
+The dew point (`dwpt`) is only included on request. Meteostat calculates it from the temperature and relative humidity of the same row, which can come from different sources:
 
 ```python
 from datetime import datetime
