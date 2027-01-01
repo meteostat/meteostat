@@ -202,6 +202,28 @@ const PLACE_ABOUT_DESCRIPTION: Localized = {
   ru: '{name} ({country}): расположение, высота, часовой пояс и ближайшие метеостанции.'
 };
 
+const STATIONS_TITLE: Localized = {
+  en: 'Weather Stations Worldwide',
+  de: 'Wetterstationen weltweit',
+  it: 'Stazioni meteo nel mondo',
+  es: 'Estaciones meteorológicas del mundo',
+  nl: 'Weerstations wereldwijd',
+  fr: 'Stations météo du monde entier',
+  pt: 'Estações meteorológicas do mundo',
+  ru: 'Метеостанции мира'
+};
+
+const STATIONS_DESCRIPTION: Localized = {
+  en: 'Discover thousands of weather stations on a map: search by name, country or ID and find those with the longest records.',
+  de: 'Entdecken Sie tausende Wetterstationen auf der Karte: Suche nach Name, Land oder ID und Stationen mit den längsten Messreihen.',
+  it: 'Scopri migliaia di stazioni meteo sulla mappa: cerca per nome, paese o ID e trova quelle con le serie più lunghe.',
+  es: 'Descubre miles de estaciones meteorológicas en el mapa: busca por nombre, país o ID y encuentra las series más largas.',
+  nl: 'Ontdek duizenden weerstations op de kaart: zoek op naam, land of ID en vind de langste meetreeksen.',
+  fr: 'Découvrez des milliers de stations météo sur la carte : recherchez par nom, pays ou identifiant et trouvez les plus longues séries.',
+  pt: 'Descubra milhares de estações meteorológicas no mapa: pesquise por nome, país ou ID e encontre as séries mais longas.',
+  ru: 'Тысячи метеостанций на карте: поиск по названию, стране или номеру и станции с самыми длинными рядами наблюдений.'
+};
+
 function pick(table: Localized, locale: string): string {
   return table[locale] ?? table[DEFAULT_LOCALE];
 }
@@ -247,6 +269,9 @@ export function locationDescription(
   };
   return fill(pick(descriptions[tab], locale), { name, country });
 }
+
+export const stationsTitle = (locale: string): string => pageTitle(pick(STATIONS_TITLE, locale));
+export const stationsDescription = (locale: string): string => pick(STATIONS_DESCRIPTION, locale);
 
 export const mapsTitle = (locale: string): string => pageTitle(pick(MAPS_TITLE, locale));
 export const mapsDescription = (locale: string): string => pick(MAPS_DESCRIPTION, locale);

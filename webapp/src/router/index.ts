@@ -89,6 +89,11 @@ const appRoutes: RouteRecordRaw[] = [
     beforeEnter: resolveLegacyPlace
   },
   {
+    path: 'stations',
+    name: 'Stations',
+    component: (): Promise<any> => import('~/views/Stations.vue')
+  },
+  {
     path: 'maps',
     name: 'Maps',
     component: (): Promise<any> => import('~/views/Maps.vue')

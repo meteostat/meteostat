@@ -122,7 +122,12 @@ async function bootstrap(): Promise<void> {
     // Remove loading state
     app.config.globalProperties.$loaded('router');
     // Exclude replace navigations
-    if (to.fullPath === from.fullPath || (to.path === from.path && to.hash !== from.hash)) {
+    if (
+      to.fullPath === from.fullPath ||
+      (to.path === from.path && to.hash !== from.hash) ||
+      // Filters of the stations, changed with every letter
+      (to.name === 'Stations' && to.path === from.path)
+    ) {
       return true;
     }
     // Track page view. Docs pages set a meaningful document.title once their
