@@ -71,6 +71,25 @@ print(df)
 
 The default parameters for hourly data requests are [listed here](/parameters?g=hourly&d=1).
 
+## 💧 Dew Point {#dew-point}
+
+The dew point (`dwpt`) is only included on request. Meteostat calculates it from the temperature and relative humidity of the same row, which can come from different sources:
+
+```python
+from datetime import datetime
+import meteostat as ms
+
+df = ms.hourly(
+    '10637',
+    datetime(2024, 7, 1),
+    datetime(2024, 7, 1, 23),
+    parameters=[ms.Parameter.TEMP, ms.Parameter.RHUM, ms.Parameter.DWPT]
+).fetch()
+print(df)
+```
+
+If you [interpolate](../interpolation/overview.md) data, request all three parameters like this: the dew point of the location is then calculated from its interpolated temperature and humidity, and is never above the temperature.
+
 ## 🔍 API {#api}
 
 [`meteostat.hourly`](../api/meteostat.hourly.md)

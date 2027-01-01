@@ -18,6 +18,7 @@ PROVIDER_HOURLY = ProviderSpec(
     license=None,
     parameters=[
         Parameter.TEMP,
+        Parameter.DWPT,
         Parameter.RHUM,
         Parameter.PRCP,
         Parameter.SNWD,
@@ -43,6 +44,7 @@ PROVIDER_OBSERVATIONS = ProviderSpec(
     license=None,
     parameters=[
         Parameter.TEMP,
+        Parameter.DWPT,
         Parameter.RHUM,
         Parameter.PRCP,
         Parameter.SNWD,
