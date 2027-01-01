@@ -114,7 +114,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
   addDays,
@@ -128,6 +128,7 @@ import {
   subMonths,
   subYears
 } from 'date-fns';
+import { DatePicker } from '~/components/calendar';
 import type { DataRange } from '~/utils/inventory';
 import { usePhone } from '~/utils/phone';
 import { useFormat } from './format';
@@ -143,9 +144,6 @@ import {
   type DateRange,
   type Resolution
 } from './history';
-
-/** Not needed on phones and until the field is opened */
-const DatePicker = defineAsyncComponent(async () => (await import('~/components/calendar')).DatePicker);
 
 /** Period of the history: a field which opens common periods and exact dates, and steps to the next period */
 const props = defineProps<{
