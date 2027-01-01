@@ -24,6 +24,10 @@ A plain weighted average would spread a thin layer of snow from any snow-covered
 
 Wind directions are averaged as wind vectors (the resultant wind[^mardia]): each station's wind is a vector in its direction with the wind speed as its length, and the direction of the weighted sum of these vectors is the interpolated direction. The average of 350° and 10° is 0°, not 180° as a plain average of the numbers would be. Calm, which many stations report as 0°, doesn't pull the direction to north, and light, shifting winds count less than strong ones (see [benchmarks](./benchmarks.md#wind-direction)). A direction without a wind speed is left out. If there's no wind at any station, or the winds cancel each other out completely, there's no direction (`NaN`).
 
+## 💧 Dew Point {#dew-point}
+
+Dew points (`dwpt`) are calculated from the interpolated temperature and relative humidity if the time series has both. Temperatures and dew points often come from different stations, so their separate averages can contradict each other. Without the temperature or humidity, the stations' dew points are averaged, adjusted to the elevation of the point like temperatures.
+
 ## ☁️ Categorical Parameters {#categorical-parameters}
 
 Cloud cover (`cldc`) and weather condition codes (`coco`) can't be averaged. The interpolation uses the value of the nearest station with data.
