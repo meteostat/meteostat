@@ -114,6 +114,16 @@ def test_missing_values(mocker):
     assert _hourly(mocker).fetch() is None
 
 
+@pytest.mark.parametrize("parameters", [(P.TEMP, P.RHUM, P.DWPT), (P.DWPT,)])
+def test_invalid_values(mocker, parameters):
+    # Rejected by fetch(), except for 100.4 %, which is rounded to 100 %
+    rows = [(0, "metar", 7, 103), (1, "metar", 70, 79), (2, "metar", 7, 100.4)]
+    df = _hourly(mocker, rows, parameters=parameters).fetch()
+    assert df is not None
+    assert df["dwpt"].dropna().tolist() == [7]
+    assert df["dwpt"].dropna().index.hour.tolist() == [2]
+
+
 def test_reported_dew_points(mocker):
     # Other providers report dew points, which take precedence
     index = pd.MultiIndex.from_tuples(
