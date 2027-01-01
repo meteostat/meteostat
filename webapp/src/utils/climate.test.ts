@@ -14,7 +14,8 @@ import {
   STRIPES_PALETTE,
   trimIsolated,
   warmingStripes,
-  yearValues
+  yearValues,
+  yearsPerMonth
 } from './climate';
 import type { Row, SeriesMeta } from './meteostat';
 
@@ -34,6 +35,11 @@ const monthly = (from: number, to: number, value: (year: number, month: number) 
 };
 
 describe('months', () => {
+  it('counts the years of a period with a value', () => {
+    const rows = monthly(1985, 2025, (year, month) => (month === 7 || year < 1995 ? 20 : null));
+    expect(yearsPerMonth(rows, 'temp', [1991, 2020])).toEqual([4, 4, 4, 4, 4, 4, 30, 4, 4, 4, 4, 4]);
+  });
+
   it('finds the latest complete month', () => {
     expect(lastCompleteMonth(new Date(2026, 11, 30))).toBe('2026-11');
     expect(lastCompleteMonth(new Date(2026, 0, 1))).toBe('2025-12');

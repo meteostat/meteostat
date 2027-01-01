@@ -5,7 +5,7 @@
       <KpiRow :items="records" class="mt-1 mb-3" />
       <p class="chart-note">
         {{ t('overview.recordsNote', { since: monthly[0].time.slice(0, 4) }) }}
-        <ReferenceSource tab="overview" />
+        <ReferenceSource tab="climate" />
       </p>
     </template>
   </Section>

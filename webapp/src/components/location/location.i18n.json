@@ -85,7 +85,7 @@
     "climate": {
       "normals": "Climate normals",
       "extremes": "Extremes",
-      "extremesNote": "Lines: monthly averages of the daily values. Bars: lowest and highest temperature of the period.",
+      "extremesNote": "Lines: monthly averages of the daily values. Bars: lowest and highest temperature of the period, or of its years with data.",
       "table": "Climate table",
       "year": "Year",
       "completeness": "Completeness of the data: {value}.",
@@ -302,7 +302,7 @@
     "climate": {
       "normals": "Klimanormalwerte",
       "extremes": "Extremwerte",
-      "extremesNote": "Linien: Monatsmittel der Tageswerte. Balken: tiefste und höchste Temperatur des Zeitraums.",
+      "extremesNote": "Linien: Monatsmittel der Tageswerte. Balken: tiefste und höchste Temperatur des Zeitraums bzw. der Jahre mit Daten.",
       "table": "Klimatabelle",
       "year": "Jahr",
       "completeness": "Vollständigkeit der Daten: {value}.",
@@ -519,7 +519,7 @@
     "climate": {
       "normals": "Normali climatiche",
       "extremes": "Estremi",
-      "extremesNote": "Linee: medie mensili dei valori giornalieri. Barre: temperatura più bassa e più alta del periodo.",
+      "extremesNote": "Linee: medie mensili dei valori giornalieri. Barre: temperatura più bassa e più alta del periodo o degli anni con dati.",
       "table": "Tabella climatica",
       "year": "Anno",
       "completeness": "Completezza dei dati: {value}.",
@@ -736,7 +736,7 @@
     "climate": {
       "normals": "Normales climáticas",
       "extremes": "Extremos",
-      "extremesNote": "Líneas: medias mensuales de los valores diarios. Barras: temperatura más baja y más alta del periodo.",
+      "extremesNote": "Líneas: medias mensuales de los valores diarios. Barras: temperatura más baja y más alta del periodo o de los años con datos.",
       "table": "Tabla climática",
       "year": "Año",
       "completeness": "Integridad de los datos: {value}.",
@@ -953,7 +953,7 @@
     "climate": {
       "normals": "Klimaatnormalen",
       "extremes": "Extremen",
-      "extremesNote": "Lijnen: maandgemiddelden van de dagwaarden. Balken: laagste en hoogste temperatuur van de periode.",
+      "extremesNote": "Lijnen: maandgemiddelden van de dagwaarden. Balken: laagste en hoogste temperatuur van de periode of van de jaren met gegevens.",
       "table": "Klimaattabel",
       "year": "Jaar",
       "completeness": "Volledigheid van de gegevens: {value}.",
@@ -1170,7 +1170,7 @@
     "climate": {
       "normals": "Normales climatiques",
       "extremes": "Extrêmes",
-      "extremesNote": "Lignes : moyennes mensuelles des valeurs journalières. Barres : températures la plus basse et la plus élevée de la période.",
+      "extremesNote": "Lignes : moyennes mensuelles des valeurs journalières. Barres : températures la plus basse et la plus élevée de la période ou des années avec données.",
       "table": "Tableau climatique",
       "year": "Année",
       "completeness": "Exhaustivité des données : {value}.",
@@ -1387,7 +1387,7 @@
     "climate": {
       "normals": "Normais climatológicas",
       "extremes": "Extremos",
-      "extremesNote": "Linhas: médias mensais dos valores diários. Barras: temperatura mais baixa e mais alta do período.",
+      "extremesNote": "Linhas: médias mensais dos valores diários. Barras: temperatura mais baixa e mais alta do período ou dos anos com dados.",
       "table": "Tabela climática",
       "year": "Ano",
       "completeness": "Completude dos dados: {value}.",
@@ -1604,7 +1604,7 @@
     "climate": {
       "normals": "Климатические нормы",
       "extremes": "Экстремумы",
-      "extremesNote": "Линии: среднемесячные суточные значения. Столбцы: самая низкая и самая высокая температура периода.",
+      "extremesNote": "Линии: среднемесячные суточные значения. Столбцы: самая низкая и самая высокая температура периода или лет, за которые есть данные.",
       "table": "Климатическая таблица",
       "year": "Год",
       "completeness": "Полнота данных: {value}.",

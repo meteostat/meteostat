@@ -43,7 +43,7 @@
             {{ t('changeLabel', { from: recentFrom, to: last }) }}
           </span>
         </Transition>
-        <router-link :to="$lp(`/station/${current.station}`)" class="stripes-link">
+        <router-link :to="$lp(`/station/${current.station}/climate-change`)" class="stripes-link">
           {{ t('explore') }}
           <icon :icon="['fas', 'arrow-right']" />
         </router-link>

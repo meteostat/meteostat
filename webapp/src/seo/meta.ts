@@ -103,6 +103,28 @@ const HISTORY_TITLE: Localized = {
   ru: 'Исторические данные о погоде'
 };
 
+const CLIMATE_TITLE: Localized = {
+  en: 'Climate Normals & Averages',
+  de: 'Klimatabelle & Normalwerte',
+  it: 'Clima e valori normali',
+  es: 'Clima y valores normales',
+  nl: 'Klimaat en normalen',
+  fr: 'Climat et normales',
+  pt: 'Clima e valores normais',
+  ru: 'Климат и климатические нормы'
+};
+
+const CLIMATE_CHANGE_TITLE: Localized = {
+  en: 'Climate Change & Warming Stripes',
+  de: 'Klimawandel & Warming Stripes',
+  it: 'Cambiamento climatico e strisce del riscaldamento',
+  es: 'Cambio climático y franjas del calentamiento',
+  nl: 'Klimaatverandering en opwarmingsstrepen',
+  fr: 'Changement climatique et bandes du réchauffement',
+  pt: 'Alterações climáticas e riscas do aquecimento',
+  ru: 'Изменение климата и полосы потепления'
+};
+
 const HISTORY_DESCRIPTION: Localized = {
   en: 'Hourly, daily and monthly weather history for {name} ({country}): temperature, precipitation, wind, sunshine and more as charts and table.',
   de: 'Stündliche, tägliche und monatliche Wetterdaten für {name} ({country}): Temperatur, Niederschlag, Wind, Sonnenschein und mehr als Diagramm und Tabelle.',
@@ -112,6 +134,28 @@ const HISTORY_DESCRIPTION: Localized = {
   fr: 'Historique météo horaire, journalier et mensuel pour {name} ({country}) : température, précipitations, vent, ensoleillement et plus en graphiques et tableaux.',
   pt: 'Histórico meteorológico horário, diário e mensal de {name} ({country}): temperatura, precipitação, vento, sol e mais em gráficos e tabelas.',
   ru: 'Почасовой, суточный и месячный архив погоды для {name} ({country}): температура, осадки, ветер, солнечное сияние и другое в графиках и таблицах.'
+};
+
+const CLIMATE_DESCRIPTION: Localized = {
+  en: 'Climate of {name} ({country}): average temperature, precipitation and sunshine for each month, with climate normals and records.',
+  de: 'Klima in {name} ({country}): durchschnittliche Temperatur, Niederschlag und Sonnenschein für jeden Monat, mit Klimanormalwerten und Rekorden.',
+  it: 'Clima di {name} ({country}): temperatura media, precipitazioni e soleggiamento per ogni mese, con valori normali e record.',
+  es: 'Clima de {name} ({country}): temperatura media, precipitación y sol de cada mes, con valores normales y récords.',
+  nl: 'Klimaat van {name} ({country}): gemiddelde temperatuur, neerslag en zonneschijn per maand, met klimaatnormalen en records.',
+  fr: 'Climat de {name} ({country}) : température moyenne, précipitations et ensoleillement de chaque mois, avec les normales et les records.',
+  pt: 'Clima de {name} ({country}): temperatura média, precipitação e sol de cada mês, com valores normais e recordes.',
+  ru: 'Климат: {name} ({country}). Средняя температура, осадки и солнечное сияние по месяцам, климатические нормы и рекорды.'
+};
+
+const CLIMATE_CHANGE_DESCRIPTION: Localized = {
+  en: 'How the climate has changed in {name} ({country}): warming stripes, annual temperatures, trends and decades from all available measurements.',
+  de: 'So hat sich das Klima in {name} ({country}) verändert: Warming Stripes, Jahrestemperaturen, Trends und Jahrzehnte aus allen verfügbaren Messungen.',
+  it: 'Come è cambiato il clima a {name} ({country}): strisce del riscaldamento, temperature annuali, tendenze e decenni da tutte le misurazioni disponibili.',
+  es: 'Cómo ha cambiado el clima en {name} ({country}): franjas del calentamiento, temperaturas anuales, tendencias y décadas con todas las mediciones disponibles.',
+  nl: 'Hoe het klimaat in {name} ({country}) is veranderd: opwarmingsstrepen, jaartemperaturen, trends en decennia uit alle beschikbare metingen.',
+  fr: 'Comment le climat a changé à {name} ({country}) : bandes du réchauffement, températures annuelles, tendances et décennies d’après toutes les mesures disponibles.',
+  pt: 'Como o clima mudou em {name} ({country}): riscas do aquecimento, temperaturas anuais, tendências e décadas com todas as medições disponíveis.',
+  ru: 'Как изменился климат: {name} ({country}). Полосы потепления, годовые температуры, тренды и десятилетия по всем доступным измерениям.'
 };
 
 const STATION_ABOUT_TITLE: Localized = {
@@ -175,7 +219,9 @@ export const appDescription = (locale: string): string => pick(APP_DESCRIPTION, 
 
 const TAB_TITLES: Record<Exclude<LocationTab, 'about'>, Localized> = {
   overview: DASHBOARD_TITLE,
-  history: HISTORY_TITLE
+  history: HISTORY_TITLE,
+  climate: CLIMATE_TITLE,
+  'climate-change': CLIMATE_CHANGE_TITLE
 };
 
 /** Title of a tab of a station or place page */
@@ -195,6 +241,8 @@ export function locationDescription(
   const descriptions: Record<LocationTab, Localized> = {
     overview: type === 'station' ? STATION_DESCRIPTION : PLACE_DESCRIPTION,
     history: HISTORY_DESCRIPTION,
+    climate: CLIMATE_DESCRIPTION,
+    'climate-change': CLIMATE_CHANGE_DESCRIPTION,
     about: type === 'station' ? STATION_ABOUT_DESCRIPTION : PLACE_ABOUT_DESCRIPTION
   };
   return fill(pick(descriptions[tab], locale), { name, country });

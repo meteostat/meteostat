@@ -10,6 +10,12 @@
       :title="t('overview.typical')"
       :subtitle="typical ? t('averages', { period: normalsPeriod }).replace(/\.$/, '') : undefined"
     >
+      <template #actions>
+        <router-link :to="tabLink('climate')" class="section-link">
+          {{ t('overview.openClimate') }}
+          <icon :icon="['fas', 'arrow-right']" />
+        </router-link>
+      </template>
       <Skeleton v-if="!normals" :height="460" />
       <template v-else-if="typical">
         <KpiRow :items="typical" class="section-kpis" />
@@ -103,12 +109,18 @@
             :series="[history?.annual]"
           />
         </template>
+        <template #actions>
+          <router-link :to="tabLink('climate-change')" class="section-link">
+            {{ t('tabs.climate-change') }}
+            <icon :icon="['fas', 'arrow-right']" />
+          </router-link>
+        </template>
         <Skeleton v-if="!history" :height="170" />
         <template v-else-if="stripes.length">
           <WarmingStripes :stripes="stripes" :label="stripesLabel" :height="120" />
           <p v-if="change || reference" class="chart-note">
             <template v-if="change">{{ stripesLabel }}. </template>
-            <ReferenceSource tab="overview" />
+            <ReferenceSource tab="climate-change" />
           </p>
         </template>
         <Placeholder
@@ -117,6 +129,7 @@
           :text="t('missing.years')"
           :height="170"
           :alternative="typical ? alternative : null"
+          tab="climate-change"
         />
       </Section>
 

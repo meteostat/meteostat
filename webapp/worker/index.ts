@@ -283,9 +283,6 @@ async function resolvePage(locale: string, path: string, url: URL): Promise<Resp
       return redirect(new URL(`/${locale}${path}${historyPath(url)}${url.search}`, url), 301);
     return section === 'station' ? stationPage(locale, a, tab) : placePage(locale, a, tab);
   }
-  if (section === 'station' && n === 3 && b === 'climate') {
-    return redirect(new URL(`/${locale}/station/${encodeURIComponent(a)}${url.search}`, url), 301);
-  }
   if (section === 'place' && n === 3 && /^[a-zA-Z]{2}$/.test(a)) return legacyPlaceRedirect(locale, url, a, b);
 
   return notFound(locale);

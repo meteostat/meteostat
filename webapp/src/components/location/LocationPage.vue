@@ -54,7 +54,9 @@ const props = defineProps<{
 
 const components: Record<Exclude<LocationTab, 'about'>, ReturnType<typeof defineAsyncComponent>> = {
   overview: defineAsyncComponent(() => import('./Overview.vue')),
-  history: defineAsyncComponent(() => import('./History.vue'))
+  history: defineAsyncComponent(() => import('./History.vue')),
+  climate: defineAsyncComponent(() => import('./Climate.vue')),
+  'climate-change': defineAsyncComponent(() => import('./ClimateChange.vue'))
 };
 
 const { t, locale } = useI18n();
