@@ -189,6 +189,7 @@ watch(() => props.stations, rebuild);
 watch(() => props.selected, highlight);
 
 let observer: ResizeObserver | null = null;
+let clicked: ReturnType<typeof setTimeout> | undefined;
 onMounted(async () => {
   L = await useLeaflet();
   if (!element.value) return;
@@ -227,9 +228,13 @@ onMounted(async () => {
   map.on('zoomanim', () => (zooming = true));
   map.on('zoomend', () => (zooming = false));
   tooltip = L.tooltip({ direction: 'top', offset: [0, -6] });
-  map.on('click', (event) => emit('select', nearest(event)));
-  // Zooms in, the first click wasn't meant for a station
-  map.on('dblclick', () => emit('select', null));
+  // Not with the first click of a double click, which zooms in
+  map.on('click', (event) => {
+    const station = nearest(event);
+    clearTimeout(clicked);
+    clicked = setTimeout(() => emit('select', station), 250);
+  });
+  map.on('dblclick', () => clearTimeout(clicked));
   map.on('mousemove', hover);
   map.on('mouseout movestart', () => tooltip?.remove());
   observer = new ResizeObserver(() => {
@@ -243,6 +248,7 @@ onMounted(async () => {
   pending = null;
 });
 onBeforeUnmount(() => {
+  clearTimeout(clicked);
   observer?.disconnect();
   map?.remove();
   map = null;
