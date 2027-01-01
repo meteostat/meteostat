@@ -222,3 +222,43 @@ class TestDeprecations:
             with pytest.warns(DeprecationWarning) as record:
                 stations.meta("10637")
         assert len(record) == 1
+
+
+def _stations(rows):
+    return pd.DataFrame(
+        rows, columns=["id", "latitude", "longitude", "elevation"]
+    ).set_index("id")
+
+
+@pytest.fixture
+def valley(monkeypatch):
+    df = _stations(
+        [
+            ("SUMMIT", 50.1, 8.0, 800),
+            ("UNKNOWN", 50.05, 8.0, None),
+            ("VALLEY", 50.3, 8.0, 150),
+            ("FAR", 50.5, 8.0, 160),
+        ]
+    ).astype({"elevation": "Int64"})
+    monkeypatch.setattr(nearby_module, "stations", df.copy)
+
+
+def test_elevation_weight(valley):
+    point = ms.Point(50.0, 8.0, 160)
+    by_distance = ["UNKNOWN", "SUMMIT", "VALLEY", "FAR"]
+
+    assert list(ms.nearby(point, 100000).index) == by_distance
+    weighted = ms.nearby(point, 100000, elevation_weight=300)
+    assert list(weighted.index) == ["VALLEY", "FAR", "SUMMIT", "UNKNOWN"]
+    # The distance and the radius stay horizontal
+    assert weighted["distance"].loc["SUMMIT"] == pytest.approx(11119, abs=5)
+    assert list(ms.nearby(point, 100000, 1, elevation_weight=300).index) == ["VALLEY"]
+    # Without an elevation of the point, there's no difference
+    point = ms.Point(50.0, 8.0)
+    assert list(ms.nearby(point, 100000, elevation_weight=300).index) == by_distance
+
+
+@pytest.mark.parametrize("weight", [-1, float("nan")])
+def test_invalid_elevation_weight(weight):
+    with pytest.raises(ValueError, match="Elevation weight"):
+        ms.nearby(FRANKFURT, elevation_weight=weight)

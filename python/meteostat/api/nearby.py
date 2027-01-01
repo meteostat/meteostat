@@ -18,9 +18,14 @@ def nearby(
     point: Point,
     radius: int = 50000,
     limit: int = 100,
+    elevation_weight: float = 0,
 ) -> pd.DataFrame:
     """
     Get weather stations ordered by distance to a point
+
+    With an ``elevation_weight``, stations at a similar elevation as the point
+    come first. The data of such stations is often more representative of the
+    point, especially in the mountains.
 
     Parameters
     ----------
@@ -30,6 +35,12 @@ def nearby(
         The maximum distance in meters (default: 50000)
     limit : int
         The maximum number of stations to return (default: 100)
+    elevation_weight : float
+        Weight of the elevation difference in the order of the stations
+        (default: 0, i.e. by distance only), like in ``ms.interpolate()``: with
+        300, 100 m of elevation difference count like 30 km. Requires a point
+        with an elevation, otherwise it has no effect. The radius and the
+        ``distance`` column aren't affected.
 
     Returns
     -------
@@ -47,6 +58,9 @@ def nearby(
     if not limit >= 0:
         raise ValueError("Limit must not be negative")
 
+    if not elevation_weight >= 0:
+        raise ValueError("Elevation weight must not be negative")
+
     df = stations()
 
     lat1 = np.radians(point.latitude)
@@ -63,6 +77,12 @@ def nearby(
 
     result = df.assign(distance=np.round(distance, 1))
     result = result[result["distance"] <= radius]
-    result = result.sort_values("distance", kind="stable").head(limit)
+    result = result.sort_values("distance", kind="stable")
 
-    return result
+    if elevation_weight and point.elevation is not None:
+        difference = result["elevation"].astype("float64") - point.elevation
+        # Stations without an elevation come last
+        order = np.hypot(result["distance"], difference * elevation_weight)
+        result = result.loc[order.sort_values(kind="stable").index]
+
+    return result.head(limit)
