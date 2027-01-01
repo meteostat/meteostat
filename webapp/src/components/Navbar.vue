@@ -327,6 +327,8 @@ $navbar-height: 60px;
   flex: 1;
   align-items: center;
   align-self: center;
+  // The input's default width, which depends on the font, must not push the menu button to a new line
+  min-width: 0;
   max-width: 420px;
   height: 40px;
   margin-left: 0.75rem;
