@@ -1,6 +1,6 @@
 <template>
   <ReferenceNote />
-  <LoadError v-if="error" @retry="retry" />
+  <LoadError v-if="error" :error="error" @retry="retry" />
 
   <template v-else-if="!data">
     <Skeleton :height="300" />
@@ -139,7 +139,8 @@
       </Section>
     </div>
 
-    <Section id="method" :title="t('change.methodTitle')">
+    <!-- Interpolated data: explained at the top -->
+    <Section v-if="comparison?.station" id="method" :title="t('change.methodTitle')">
       <p class="method">{{ t('change.method') }}</p>
     </Section>
 

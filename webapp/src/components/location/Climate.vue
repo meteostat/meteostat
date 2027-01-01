@@ -1,5 +1,5 @@
 <template>
-  <LoadError v-if="error" @retry="retry" />
+  <LoadError v-if="error" :error="error" @retry="retry" />
   <template v-else>
     <template v-if="!current">
       <Skeleton :height="110" class="mt-3" />
@@ -123,9 +123,12 @@
       </Section>
 
       <!-- Records of all years, whatever the reference period -->
-      <LoadError v-if="historyError" class="mt-4" @retry="retryHistory" />
+      <LoadError v-if="historyError" :error="historyError" class="mt-4" @retry="retryHistory" />
       <Skeleton v-else-if="!history" :height="260" class="mt-4" />
-      <Records v-else :monthly="history.monthly.data" :annual="history.annual.data" />
+      <template v-else>
+        <Records :monthly="history.monthly.data" :annual="history.annual.data" />
+        <ReferenceNote v-if="!reference" class="mt-3" />
+      </template>
 
       <div v-if="hasData" class="dash-slot">
         <Ad slot-id="3216865845" />
@@ -143,7 +146,7 @@ import Ad from '~/components/Ad.vue';
 import Chart from '~/components/charts/Chart.vue';
 import LoadError from '~/components/alerts/LoadError.vue';
 import Section from '~/components/dashboard/Section.vue';
-import { annualValue, isTotal, normalValues } from '~/utils/climate';
+import { annualValue, isTotal, normalValues, yearsPerMonth } from '~/utils/climate';
 import { fetchSeries, type Parameter } from '~/utils/meteostat';
 import Attribution from './Attribution.vue';
 import ChartDownload from './ChartDownload.vue';
@@ -164,22 +167,19 @@ import { useFormat } from './format';
 import KpiRow, { type Kpi } from './KpiRow.vue';
 import Placeholder from './Placeholder.vue';
 import Records from './Records.vue';
+import ReferenceNote from './ReferenceNote.vue';
 import Skeleton from './Skeleton.vue';
 import { climateText, periodLabel } from './text';
 
 const { t } = useI18n();
 const format = useFormat();
 const { settings } = format;
-const { source, comparison } = useLocation();
+const { source, comparison, reference } = useLocation();
 const options = computed(() => climateOptions(source.value, settings));
 
 /* Normals -------------------------------------------------------------------- */
 
-const {
-  data: current,
-  error,
-  retry
-} = useAsync(() => fetchSeries('normals', source.value, options.value));
+const { data: current, error, retry } = useAsync(() => fetchSeries('normals', source.value, options.value));
 const period = computed(() => {
   const given = current.value?.meta.period;
   return given ? periodLabel([given.start, given.end]) : '';
@@ -203,7 +203,25 @@ const {
 
 /* Values --------------------------------------------------------------------- */
 
-const values = (parameter: Parameter) => normalValues(current.value?.data ?? [], parameter);
+/**
+ * The API's extremes of a period may be those of a single year, unlike its averages. Months with too
+ * few years are left out; only possible for stations, places' normals are those of many stations.
+ */
+const enoughYears = computed(() => {
+  const given = current.value?.meta.period;
+  if (!given || !history.value || !source.value.station) return null;
+  const rows = history.value.monthly.data;
+  const of = (parameter: Parameter) =>
+    yearsPerMonth(rows, parameter, [given.start, given.end]).map(
+      (years) => years >= 0.9 * (given.end - given.start + 1)
+    );
+  return { txmx: of('txmx'), txmn: of('txmn') };
+});
+const values = (parameter: Parameter) => {
+  const all = normalValues(current.value?.data ?? [], parameter);
+  if (parameter !== 'txmx' && parameter !== 'txmn') return all;
+  return all.map((value, i) => (enoughYears.value?.[parameter][i] === false ? null : value));
+};
 const has = (parameter: Parameter) => values(parameter).some((v) => v !== null);
 const hasTemp = computed(() => (['temp', 'tmax', 'tmin'] as const).some(has));
 const hasData = computed(() => (['temp', 'tmin', 'tmax', 'prcp', 'tsun', 'pres'] as const).some(has));
@@ -376,8 +394,10 @@ function withYear(parameter: TableParameter): Array<number | null> {
   return [...months, year];
 }
 
-const digits = (parameter: TableParameter) =>
-  parameter === 'tsun' ? 0 : parameter === 'prcp' ? (settings.imperial ? 1 : 0) : 1;
+const digits = (parameter: TableParameter, value: number) => {
+  if (parameter === 'prcp') return !settings.imperial ? 0 : value < 10 ? 2 : 1;
+  return parameter === 'tsun' ? 0 : 1;
+};
 
 const table = computed(() =>
   ROWS.filter(has).map((parameter) => {
@@ -388,7 +408,7 @@ const table = computed(() =>
     const span = Math.max(...months) - min || 1;
     const cells = row.map((value, i) => {
       if (value === null) return { text: '–', style: undefined };
-      const text = format.number(value, digits(parameter));
+      const text = format.number(value, digits(parameter, value));
       if (isTemperature(parameter)) {
         const color = temperatureColor(value, settings.imperial);
         return { text, style: { background: color, color: textColor(color) } };

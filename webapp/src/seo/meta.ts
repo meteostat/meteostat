@@ -137,14 +137,14 @@ const HISTORY_DESCRIPTION: Localized = {
 };
 
 const CLIMATE_DESCRIPTION: Localized = {
-  en: 'Climate of {name} ({country}): average temperature, precipitation and sunshine for each month, with climate normals for several reference periods.',
-  de: 'Klima in {name} ({country}): durchschnittliche Temperatur, Niederschlag und Sonnenschein für jeden Monat, mit Klimanormalwerten mehrerer Referenzperioden.',
-  it: 'Clima di {name} ({country}): temperatura media, precipitazioni e soleggiamento per ogni mese, con i valori normali di più periodi di riferimento.',
-  es: 'Clima de {name} ({country}): temperatura media, precipitación y sol de cada mes, con valores normales de varios periodos de referencia.',
-  nl: 'Klimaat van {name} ({country}): gemiddelde temperatuur, neerslag en zonneschijn per maand, met klimaatnormalen voor meerdere referentieperiodes.',
-  fr: 'Climat de {name} ({country}) : température moyenne, précipitations et ensoleillement de chaque mois, avec les normales de plusieurs périodes de référence.',
-  pt: 'Clima de {name} ({country}): temperatura média, precipitação e sol de cada mês, com valores normais de vários períodos de referência.',
-  ru: 'Климат: {name} ({country}). Средняя температура, осадки и солнечное сияние по месяцам, климатические нормы за несколько базовых периодов.'
+  en: 'Climate of {name} ({country}): average temperature, precipitation and sunshine for each month, with climate normals and records.',
+  de: 'Klima in {name} ({country}): durchschnittliche Temperatur, Niederschlag und Sonnenschein für jeden Monat, mit Klimanormalwerten und Rekorden.',
+  it: 'Clima di {name} ({country}): temperatura media, precipitazioni e soleggiamento per ogni mese, con valori normali e record.',
+  es: 'Clima de {name} ({country}): temperatura media, precipitación y sol de cada mes, con valores normales y récords.',
+  nl: 'Klimaat van {name} ({country}): gemiddelde temperatuur, neerslag en zonneschijn per maand, met klimaatnormalen en records.',
+  fr: 'Climat de {name} ({country}) : température moyenne, précipitations et ensoleillement de chaque mois, avec les normales et les records.',
+  pt: 'Clima de {name} ({country}): temperatura média, precipitação e sol de cada mês, com valores normais e recordes.',
+  ru: 'Климат: {name} ({country}). Средняя температура, осадки и солнечное сияние по месяцам, климатические нормы и рекорды.'
 };
 
 const CLIMATE_CHANGE_DESCRIPTION: Localized = {

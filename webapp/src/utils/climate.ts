@@ -128,6 +128,16 @@ export function rankOf(values: Array<{ year: number; value: number }>, year: num
   };
 }
 
+/** For each calendar month: how many years of a period have a value */
+export function yearsPerMonth(rows: Row[], parameter: Parameter, [start, end]: Period): number[] {
+  const years = Array<number>(12).fill(0);
+  for (const row of rows) {
+    const [year, month] = String(row.time).split('-').map(Number);
+    if (year >= start && year <= end && isNumber(row[parameter])) years[month - 1]++;
+  }
+  return years;
+}
+
 /* Years ---------------------------------------------------------------------- */
 
 export interface YearValue {
