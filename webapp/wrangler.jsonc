@@ -15,6 +15,8 @@
   // dev.meteostat.net must route to this worker too (proxied DNS record + route), e.g.:
   //   "routes": [{ "pattern": "dev.meteostat.net/*", "zone_name": "meteostat.net" }]
   // The worker answers every dev.meteostat.net request with a 301 to meteostat.net/docs.
+  // Secret API_SECRET (`npx wrangler secret put API_SECRET`): identifies the worker to the
+  // Meteostat API. Without it, the API limits the worker like a single anonymous visitor.
   "observability": {
     "enabled": true
   }

@@ -6,3 +6,6 @@ dist-ssr
 wrangler.toml
 .idea
 .wrangler
+
+# Local secrets of the worker (wrangler dev)
+.dev.vars*
