@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.7.0](https://github.com/meteostat/meteostat/compare/v2.6.0...v2.7.0) (2027-01-01)
+
+
+### Features
+
+* **python:** provide the dew point with hourly data ([#449](https://github.com/meteostat/meteostat/issues/449)) ([d2b078b](https://github.com/meteostat/meteostat/commit/d2b078b4b752baa46df52f1f773bd563ffa7a5a3))
+
 ## [2.6.0](https://github.com/meteostat/meteostat/compare/v2.5.0...v2.6.0) (2026-12-31)
 
 
