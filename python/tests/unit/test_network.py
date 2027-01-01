@@ -264,7 +264,7 @@ class TestSession:
         with patch("os.getpid", return_value=-1):
             assert get_session() is not session
 
-    def test_replaced_when_idle(self):
+    def test_replaced_after_a_while(self):
         """Connections which may have been dropped should not be used"""
         session = get_session()
         with patch("time.monotonic", return_value=time.monotonic() + 60):

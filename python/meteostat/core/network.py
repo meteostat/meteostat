@@ -30,8 +30,8 @@ def get_user_agent(default: Optional[str] = None) -> Optional[str]:
     return default or config.user_agent
 
 
-# Servers and firewalls may drop connections which are idle for longer (seconds)
-MAX_IDLE_TIME = 10
+# Servers and firewalls drop idle connections: don't reuse older ones (seconds)
+MAX_SESSION_AGE = 10
 
 _local = threading.local()
 
@@ -47,12 +47,12 @@ def get_session() -> requests.Session:
     now = time.monotonic()
     if (
         getattr(_local, "pid", None) != os.getpid()
-        or now - _local.last_used > MAX_IDLE_TIME
+        or now - _local.created > MAX_SESSION_AGE
     ):
         _local.session = requests.Session()
         _local.session.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
         _local.pid = os.getpid()
-    _local.last_used = now
+        _local.created = now
     return _local.session
 
 
