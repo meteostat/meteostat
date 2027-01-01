@@ -247,12 +247,14 @@ export default defineComponent({
       clearTimeout(this.debounceTimers.search);
       if (term.length < 3) {
         this.results = {};
+        this.resultsTerm = null;
         this.loadingResults = false;
         return;
       }
       const request = (this.request = new AbortController());
       this.loadingResults = true;
       let results = {};
+      let resultsTerm = null;
       try {
         const { data } = await fetchJson(`${this.$api}/app/search?q=${encodeURIComponent(term)}&lang=${this.$locale}`, {
           timeout: 10_000,
@@ -264,32 +266,32 @@ export default defineComponent({
           places: places?.length ? places : undefined,
           stations: stations?.length ? stations : undefined
         };
-        if (!request.signal.aborted) this.resultsTerm = term;
+        resultsTerm = term;
       } catch {
         // Keep the search usable: no results, the user can type again
       }
       if (request.signal.aborted) return;
       this.results = results;
+      this.resultsTerm = resultsTerm;
       this.loadingResults = false;
       window._paq?.push(['trackSiteSearch', term, false, false]);
     },
 
     /** Enter: open the first result, which may have to be loaded before */
     async openFirst(this: any, event: KeyboardEvent): Promise<void> {
-      // Confirms a suggestion of an input method, e.g. for Japanese
-      if (event.isComposing) return;
+      // Confirms a suggestion of an input method, e.g. for Japanese (229: in Safari)
+      if (event.isComposing || event.keyCode === 229) return;
       const term = this.term?.trim();
       if (term !== this.resultsTerm) {
         await this.search();
         await this.$nextTick();
       }
-      // Not if the visitor typed on in the meantime
-      if (term && term === this.term?.trim()) this.resultLinks()[0]?.click();
+      // Not if the visitor typed on or another search started in the meantime
+      if (term && term === this.term?.trim() && term === this.resultsTerm) this.resultLinks()[0]?.click();
     },
 
     clearSearch(this: any): void {
       this.term = null;
-      this.resultsTerm = null;
       this.search();
     }
   }
