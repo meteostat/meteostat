@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.7.1](https://github.com/meteostat/meteostat/compare/v2.7.0...v2.7.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **python:** don't calculate dew points from invalid values ([#452](https://github.com/meteostat/meteostat/issues/452)) ([eb782d0](https://github.com/meteostat/meteostat/commit/eb782d0aa7ba9ac8e5472f0c8f821219c3904542))
+
 ## [2.7.0](https://github.com/meteostat/meteostat/compare/v2.6.0...v2.7.0) (2027-01-01)
 
 

@@ -39,9 +39,9 @@ EARTH_RADIUS = 6371000  # Mean earth radius in meters
 # Wait after a failed reload before trying again (seconds)
 RELOAD_RETRY_DELAY = 300
 
-# The dew point isn't part of the library's data, but calculated
+# The library calculates a point's dew point from these interpolated parameters
 DEW_POINT = "dwpt"
-DEW_POINT_PARAMETERS = ("temp", "rhum")
+DEW_POINT_PARAMETERS = ["temp", "rhum", DEW_POINT]
 
 # Parameters which can be compared with climate normals
 NORMALS_PARAMETERS = [
@@ -480,30 +480,6 @@ def _utc_index(df: pd.DataFrame | None) -> pd.DataFrame | None:
     return df
 
 
-def _parameters(request: TimeSeriesRequest) -> list[ms.Parameter]:
-    """
-    The parameters to load: the dew point is calculated from temperature and
-    relative humidity
-    """
-    names = [p for p in request.parameters if p != DEW_POINT]
-    if DEW_POINT in request.parameters:
-        names += [p for p in DEW_POINT_PARAMETERS if p not in names]
-    return [ms.Parameter(p) for p in names]
-
-
-def _add_dew_point(df: pd.DataFrame | None) -> None:
-    if df is None or not set(DEW_POINT_PARAMETERS) <= set(df.columns):
-        return
-    df[DEW_POINT] = ms.dew_point(df["temp"], df["rhum"]).round(1)
-    df[f"{DEW_POINT}_source"] = [
-        # Each provider once
-        " ".join(dict.fromkeys(f"{temp} {rhum}".split())) if known else None
-        for temp, rhum, known in zip(
-            df["temp_source"], df["rhum_source"], df[DEW_POINT].notna()
-        )
-    ]
-
-
 def _period(ts: ms.TimeSeries) -> tuple[int, int]:
     """
     The reference period of climate normals
@@ -538,7 +514,6 @@ class LibraryTimeSeriesSource:
         if df is not None and request.anomalies:
             climate = self._compare(df, loaded, target, request)
         if request.granularity == "hourly":
-            _add_dew_point(df)
             df = _utc_index(df)
         return TimeSeriesData(
             df=df,
@@ -560,10 +535,22 @@ class LibraryTimeSeriesSource:
         if not isinstance(target, _Point) or DEW_POINT not in request.parameters:
             return target.load(series)
 
-        # Stations without the humidity must not take the place of those which
-        # the dew point can be calculated from
-        dew_point = replace(request, parameters=[DEW_POINT])
-        fetches = [_with_dew_point(lambda stations: self._series(stations, dew_point))]
+        # Stations without a dew point must not take the place of those which
+        # have one
+        def dew_point(stations: list[str]) -> ms.TimeSeries | None:
+            ts = self._series(
+                stations, replace(request, parameters=DEW_POINT_PARAMETERS)
+            )
+            values = _values(ts)
+            if values is None or DEW_POINT not in values:
+                return None
+            known = values[DEW_POINT].groupby(level="station").any()
+            suitable = [s for s in stations if known.get(s, False)]
+            if suitable == stations:
+                return ts
+            return dew_point(suitable) if suitable else None
+
+        fetches: list[Fetch] = [dew_point]
         others = [p for p in request.parameters if p != DEW_POINT]
         if others:
             rest = replace(request, parameters=others)
@@ -582,7 +569,7 @@ class LibraryTimeSeriesSource:
         start: Any = request.start
         end: Any = request.end
         options: dict[str, Any] = {
-            "parameters": _parameters(request),
+            "parameters": [ms.Parameter(p) for p in request.parameters],
             "model": request.model,
         }
         if request.granularity == "hourly":
@@ -623,7 +610,7 @@ class LibraryTimeSeriesSource:
     def _normals_data(
         self, target: Target, request: TimeSeriesRequest
     ) -> TimeSeriesData:
-        parameters = _parameters(request)
+        parameters = [ms.Parameter(p) for p in request.parameters]
         requested = None
         if isinstance(request.start, int) and isinstance(request.end, int):
             requested = (request.start, request.end)
@@ -884,24 +871,3 @@ def _by_stations(
     for parameter, stations in selection.items():
         groups.setdefault(tuple(stations), []).append(parameter)
     return [fetch(list(stations), names) for stations, names in groups.items()]
-
-
-def _with_dew_point(fetch: Fetch) -> Fetch:
-    """
-    Leaves out stations which never have all values that the dew point is
-    calculated from at the same time
-    """
-
-    def complete(stations: list[str]) -> ms.TimeSeries | None:
-        ts = fetch(stations)
-        values = _values(ts)
-        if values is None:
-            return None
-        values = values.reindex(columns=list(DEW_POINT_PARAMETERS), fill_value=False)
-        found = values.all(axis=1).groupby(level="station").any()
-        suitable = [s for s in stations if found.get(s, False)]
-        if suitable == stations:
-            return ts
-        return fetch(suitable) if suitable else None
-
-    return complete

@@ -17,7 +17,7 @@ from meteostat.core.logger import logger
 from meteostat.core.parameters import parameter_service
 from meteostat.core.providers import provider_service
 from meteostat.core.schema import schema_service
-from meteostat.enumerations import Parameter, Provider
+from meteostat.enumerations import Granularity, Parameter, Provider
 from meteostat.typing import Station, Request
 from meteostat.utils.conversions import temp_rhum_to_dwpt
 from meteostat.utils.data import safe_concat, squash_df, stations_to_df
@@ -107,6 +107,10 @@ class DataService:
             return None
 
         df = squash_df(DataService.combine_duplicates(df), sources=True)
+        # Only from values which TimeSeries.fetch() doesn't reject as invalid
+        values = schema_service.format(df[[temp, rhum]], Granularity.HOURLY)
+        valid = schema_service.clean(values, Granularity.HOURLY).notna().all(axis=1)
+        df = df[valid].copy()
         df[dwpt] = temp_rhum_to_dwpt(df[temp], df[rhum])
         df = df.dropna(subset=[dwpt])
         first, second = df[f"{temp}_source"], df[f"{rhum}_source"]
