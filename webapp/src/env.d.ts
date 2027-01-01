@@ -1,6 +1,8 @@
 interface Window {
   /** Matomo command queue (index.html) */
   _paq?: unknown[][];
+  /** The ad script could not be loaded (index.html), usually because of an ad blocker */
+  adsBlocked?: boolean;
   /** Google's consent management platform (src/utils/consent.ts) */
   googlefc?: {
     callbackQueue?: Array<Record<string, () => void> | (() => void)>;
