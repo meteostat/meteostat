@@ -114,6 +114,9 @@ def _nearby(context: Context, location: Point) -> list[StationRecord]:
         return stations
 
     def effective_distance(station: StationRecord) -> float:
+        # The data of a station at the point is used as it is
+        if station.distance == 0:
+            return 0
         # Without an elevation, a station has no weight in the interpolation
         if station.elevation is None:
             return inf
