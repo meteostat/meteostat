@@ -365,7 +365,15 @@ def test_point_normals_need_data_of_the_same_parameter(requests, monkeypatch):
 
 def test_point_dew_point_needs_humidity(requests, monkeypatch):
     # The closest station only has temperatures
-    _change(monkeypatch, "hourly", _remove("D1424", "rhum"))
+    original = data.timeseries
+
+    def timeseries(granularity, station):
+        df = original(granularity, station)
+        if df is not None and station == "D1424":
+            df = df.drop(columns=["rhum", "rhum_source"])
+        return df
+
+    monkeypatch.setattr(data, "timeseries", timeseries)
     source = LibraryTimeSeriesSource()
     point = PointRequest(**FRANKFURT, stations=["D1424", "10637"], limit=1)
 
