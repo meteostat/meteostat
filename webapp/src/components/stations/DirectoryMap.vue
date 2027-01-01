@@ -6,7 +6,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import useLeaflet, { TILE_ATTRIBUTION, TILE_MAX_ZOOM, TILE_URL } from '~/utils/leaflet';
 import 'leaflet/dist/leaflet.css';
-import { coreBounds, INACTIVE_COLOR, recordColor, type Bounds, type StationRecord } from './directory';
+import { coreBounds, INACTIVE_COLOR, onMap, recordColor, type Bounds, type StationRecord } from './directory';
 
 /** Map of the stations found: dots in the colour of the length of their record */
 const props = defineProps<{ stations: StationRecord[]; selected: StationRecord | null; label: string }>();
@@ -16,49 +16,95 @@ const element = ref<HTMLElement>();
 let L: typeof import('leaflet') | null = null;
 let map: import('leaflet').Map | null = null;
 let layer: import('leaflet').LayerGroup | null = null;
+let selection: import('leaflet').CircleMarker | null = null;
+let tooltip: import('leaflet').Tooltip | null = null;
 /** Zoom level at which single stations are shown */
 const STATION_ZOOM = 9;
+/** Area drawn around the view, relative to its size */
+const PADDING = 0.5;
 const WORLD: { center: [number, number]; zoom: number } = { center: [28, 10], zoom: 2 };
 /** Dots grow while zooming in: small enough for the whole world, large enough to hit */
 const radius = (zoom: number) => Math.min(7, 1 + zoom * 0.65);
 
-function dot(station: StationRecord, lon: number, selected = false) {
-  const size = radius(map!.getZoom());
-  const marker = L!.circleMarker([station.lat, lon], {
-    radius: selected ? size + 4 : size,
-    weight: selected ? 3 : size > 4 ? 1 : 0,
-    color: selected ? '#0f1b2d' : '#fff',
+/** A drawn station, on one of the copies of the world in view */
+interface Dot {
+  station: StationRecord;
+  position: [lat: number, lon: number];
+}
+let dots: Dot[] = [];
+
+function marker({ station, position }: Dot, options: import('leaflet').CircleMarkerOptions) {
+  return L!.circleMarker(position, {
     fillColor: station.active ? recordColor(station.years) : INACTIVE_COLOR,
-    fillOpacity: selected ? 1 : 0.85,
-    bubblingMouseEvents: false
+    // Pointer events are handled once for all dots, see `nearest`
+    interactive: false,
+    ...options
   });
-  marker.bindTooltip(document.createTextNode(station.name) as unknown as HTMLElement, {
-    direction: 'top',
-    offset: [0, -6]
-  });
-  marker.on('click', () => emit('select', station));
-  return marker;
 }
 
 /** The stations in view, on one canvas */
 function render() {
   if (!L || !map || !layer) return;
-  layer.clearLayers();
-  const bounds = map.getBounds().pad(0.15);
-  const [west, east] = [bounds.getWest(), bounds.getEast()];
-  // Stations with a long record on top
+  const size = radius(map.getZoom());
+  const view = map.getBounds().pad(PADDING);
+  const [west, east] = [view.getWest(), view.getEast()];
+  const [south, north] = [onMap(view.getSouth()), onMap(view.getNorth())];
+  dots = [];
   for (const station of ordered) {
-    if (station.lat < bounds.getSouth() || station.lat > bounds.getNorth()) continue;
+    const lat = onMap(station.lat);
+    if (lat < south || lat > north) continue;
     // The map can show several copies of the world
     for (let lon = station.lon + Math.ceil((west - station.lon) / 360) * 360; lon <= east; lon += 360) {
-      layer.addLayer(dot(station, lon));
+      dots.push({ station, position: [lat, lon] });
     }
   }
-  if (props.selected) {
-    // On the copy of the world in view
-    const lon = props.selected.lon + Math.round((map.getCenter().lng - props.selected.lon) / 360) * 360;
-    layer.addLayer(dot(props.selected, lon, true));
+  layer.clearLayers();
+  for (const dot of dots) {
+    layer.addLayer(marker(dot, { radius: size, weight: size > 4 ? 1 : 0, color: '#fff', fillOpacity: 0.85 }));
   }
+  highlight();
+}
+
+/** The selected station, on the copy of the world in view */
+function highlight() {
+  selection?.remove();
+  selection = null;
+  const station = props.selected;
+  if (!map || !station) return;
+  const lon = station.lon + Math.round((map.getCenter().lng - station.lon) / 360) * 360;
+  selection = marker(
+    { station, position: [onMap(station.lat), lon] },
+    { radius: radius(map.getZoom()) + 4, weight: 3, color: '#0f1b2d', fillOpacity: 1 }
+  ).addTo(map);
+}
+
+/** The dot closest to the pointer, with some tolerance as they are small */
+function nearest({ containerPoint }: import('leaflet').LeafletMouseEvent): Dot | null {
+  const reach = radius(map!.getZoom()) + 6;
+  const min = map!.containerPointToLatLng(containerPoint.add([-reach, reach]));
+  const max = map!.containerPointToLatLng(containerPoint.add([reach, -reach]));
+  let found: Dot | null = null;
+  let closest = reach;
+  for (const dot of dots) {
+    const [lat, lon] = dot.position;
+    if (lat < min.lat || lat > max.lat || lon < min.lng || lon > max.lng) continue;
+    const distance = map!.latLngToContainerPoint(dot.position).distanceTo(containerPoint);
+    if (distance > closest) continue;
+    found = dot;
+    closest = distance;
+  }
+  return found;
+}
+
+function hover(event: import('leaflet').LeafletMouseEvent) {
+  const dot = event.originalEvent.buttons ? null : nearest(event);
+  element.value!.style.cursor = dot ? 'pointer' : '';
+  if (dot)
+    tooltip!
+      .setLatLng(dot.position)
+      .setContent(document.createTextNode(dot.station.name) as never)
+      .addTo(map!);
+  else tooltip!.remove();
 }
 
 let ordered: StationRecord[] = [];
@@ -125,7 +171,7 @@ defineExpose({
 });
 
 watch(() => props.stations, rebuild);
-watch(() => props.selected, render);
+watch(() => props.selected, highlight);
 
 let observer: ResizeObserver | null = null;
 onMounted(async () => {
@@ -134,8 +180,9 @@ onMounted(async () => {
   map = L.map(element.value, {
     minZoom: 1,
     maxZoom: 14,
-    // Small dots are easier to hit with some tolerance
-    renderer: L.canvas({ tolerance: 5 }),
+    // Only redrawn after moving: reaches beyond the view, and the map doesn't glide out of it
+    renderer: L.canvas({ padding: PADDING }),
+    inertia: false,
     // Only the observer below: otherwise a new size looks like the visitor had moved the map
     trackResize: false,
     worldCopyJump: true,
@@ -166,7 +213,10 @@ onMounted(async () => {
   });
   map.on('zoomanim', () => (zooming = true));
   map.on('zoomend', () => (zooming = false));
-  map.on('click', () => emit('select', null));
+  tooltip = L.tooltip({ direction: 'top', offset: [0, -6] });
+  map.on('click', (event) => emit('select', nearest(event)?.station ?? null));
+  map.on('mousemove', hover);
+  map.on('mouseout movestart', () => tooltip?.remove());
   observer = new ResizeObserver(() => {
     resizing = true;
     map?.invalidateSize({ animate: false });
