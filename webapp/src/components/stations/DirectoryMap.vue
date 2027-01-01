@@ -38,10 +38,18 @@ function offset(dot: { x: number; y: number }, x: number, y: number, scale: numb
   return [dx - Math.round(dx / world) * world, dot.y * scale - y];
 }
 
-/** One tile of the map with its dots: nothing has to be drawn again when the map is moved */
-function drawTile(coords: import('leaflet').Coords): HTMLElement {
+/** The dots are drawn as tiles: nothing has to be drawn again when the map is moved */
+const tiles = new WeakMap<HTMLCanvasElement, import('leaflet').Coords>();
+function createTile(coords: import('leaflet').Coords): HTMLElement {
   const tile = document.createElement('canvas');
+  tiles.set(tile, coords);
+  drawTile(tile, coords);
+  return tile;
+}
+
+function drawTile(tile: HTMLCanvasElement, coords: import('leaflet').Coords) {
   const density = window.devicePixelRatio || 1;
+  // Also clears it
   tile.width = tile.height = TILE * density;
   const context = tile.getContext('2d')!;
   context.scale(density, density);
@@ -59,7 +67,6 @@ function drawTile(coords: import('leaflet').Coords): HTMLElement {
     context.fill();
     if (size > 4) context.stroke();
   }
-  return tile;
 }
 
 function rebuild() {
@@ -71,7 +78,9 @@ function rebuild() {
       const { x, y } = L!.CRS.EPSG3857.latLngToPoint(L!.latLng(station.lat, station.lon), 0);
       return { station, x, y };
     });
-  layer.redraw();
+  // In place: new tiles would fade in with every letter typed in the search
+  for (const tile of layer.getContainer()?.querySelectorAll('canvas') ?? []) drawTile(tile, tiles.get(tile)!);
+  tooltip?.remove();
 }
 
 /** Position of a station on the copy of the world next to a longitude */
@@ -197,7 +206,7 @@ onMounted(async () => {
   }).setView(WORLD.center, WORLD.zoom);
   map.attributionControl.setPrefix(false);
   L.tileLayer(TILE_URL, { maxZoom: TILE_MAX_ZOOM, attribution: TILE_ATTRIBUTION }).addTo(map);
-  layer = new (L.GridLayer.extend({ createTile: drawTile }))() as import('leaflet').GridLayer;
+  layer = new (L.GridLayer.extend({ createTile }))() as import('leaflet').GridLayer;
   layer.addTo(map);
   let resizing = false;
   /** The visitor has chosen an area: it changes with the size of the map */
@@ -219,6 +228,8 @@ onMounted(async () => {
   map.on('zoomend', () => (zooming = false));
   tooltip = L.tooltip({ direction: 'top', offset: [0, -6] });
   map.on('click', (event) => emit('select', nearest(event)));
+  // Zooms in, the first click wasn't meant for a station
+  map.on('dblclick', () => emit('select', null));
   map.on('mousemove', hover);
   map.on('mouseout movestart', () => tooltip?.remove());
   observer = new ResizeObserver(() => {
