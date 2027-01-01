@@ -1,6 +1,6 @@
 <template>
   <ReferenceNote />
-  <LoadError v-if="error" @retry="retry" />
+  <LoadError v-if="error" :error="error" @retry="retry" />
 
   <template v-else-if="!data">
     <Skeleton :height="300" />
@@ -139,7 +139,8 @@
       </Section>
     </div>
 
-    <Section id="method" :title="t('change.methodTitle')">
+    <!-- Interpolated data: explained at the top -->
+    <Section v-if="comparison?.station" id="method" :title="t('change.methodTitle')">
       <p class="method">{{ t('change.method') }}</p>
     </Section>
 
@@ -176,7 +177,7 @@ import { fetchAnnual, fetchSeries, type Parameter, type Trend } from '~/utils/me
 import Attribution from './Attribution.vue';
 import ChartDownload from './ChartDownload.vue';
 import { COLORS, INTERACTION, monthAxis, temperatureIcon, tooltip, valueAxis, withAlpha, yearAxis } from './chart';
-import { climateOptions, useAlternative, useAsync, useLocation } from './context';
+import { climateOptions, useAlternative, useComparison, useLocation } from './context';
 import { useFormat } from './format';
 import KpiRow, { type Kpi } from './KpiRow.vue';
 import Pills from './Pills.vue';
@@ -193,9 +194,7 @@ const { name, comparison, reference } = useLocation();
 
 /** Of the key figure: most of the warming happened since then */
 const TREND_START = 1970;
-const { data, error, retry } = useAsync(() => {
-  const from = comparison.value;
-  if (!from) return null;
+const { data, error, retry } = useComparison((from) => {
   const options = climateOptions(from, settings);
   return Promise.all([
     fetchAnnual(from, options),

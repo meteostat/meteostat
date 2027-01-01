@@ -27,6 +27,9 @@
     "noData": "No Data",
     "someDataMissing": "Some data is missing",
     "loadError": "The data couldn't be loaded. Please check your connection and try again.",
+    "busy": "The server is very busy at the moment. Please try again in a few seconds.",
+    "limited": "Too many requests have come from your internet connection, so no more data can be loaded for now. Please try again later.",
+    "limitedUntil": "Too many requests have come from your internet connection, so no more data can be loaded for now. Please try again {time}.",
     "retry": "Try again"
   },
   "$meteo": {

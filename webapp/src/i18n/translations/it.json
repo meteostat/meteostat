@@ -26,6 +26,9 @@
     "noData": "Nessun dato",
     "someDataMissing": "Alcuni dati mancano",
     "loadError": "Impossibile caricare i dati. Controlla la connessione e riprova.",
+    "busy": "Il server è molto occupato al momento. Riprova tra qualche secondo.",
+    "limited": "Dalla tua connessione sono arrivate troppe richieste, quindi per ora non è possibile caricare altri dati. Riprova più tardi.",
+    "limitedUntil": "Dalla tua connessione sono arrivate troppe richieste, quindi per ora non è possibile caricare altri dati. Riprova {time}.",
     "retry": "Riprova"
   },
   "$meteo": {

@@ -18,7 +18,7 @@
       class="range-step"
       :aria-label="t('history.previous')"
       :title="t('history.previous')"
-      @click="$emit('change', shiftRange(range, -1))"
+      @click="$emit('change', shiftRange(range, -1, resolution))"
     >
       <icon :icon="['fas', 'chevron-left']" />
     </button>
@@ -36,7 +36,7 @@
     <div v-if="open" class="range-popover" role="dialog" :aria-label="t('history.range')">
       <!-- Instead of the arrows next to the field -->
       <div class="range-steps">
-        <button type="button" @click="$emit('change', shiftRange(range, -1))">
+        <button type="button" @click="$emit('change', shiftRange(range, -1, resolution))">
           <icon :icon="['fas', 'chevron-left']" /> {{ t('history.previous') }}
         </button>
         <button type="button" :disabled="!next" @click="next && $emit('change', next)">
