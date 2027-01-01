@@ -4,8 +4,8 @@
     <nav class="navbar navbar-expand-lg main-navbar">
       <div class="container-fluid">
         <router-link class="navbar-brand" :to="$lp('/')">
-          <img src="/assets/images/logo.svg" class="logo" width="32" height="32" alt="">
-          <span class="wordmark d-none d-xl-inline">Meteostat</span>
+          <img src="/assets/images/logo.svg" class="logo" width="32" height="32" alt="Meteostat">
+          <span class="wordmark d-none d-xl-inline" aria-hidden="true">Meteostat</span>
         </router-link>
         <div class="search ms-lg-3">
           <span class="search-icon">
