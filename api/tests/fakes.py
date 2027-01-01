@@ -73,6 +73,19 @@ def _normals(df: pd.DataFrame, period: tuple[int, int]) -> pd.DataFrame:
     return result[[c for p in values for c in (p, f"{p}_source")]]
 
 
+def _annual(df: pd.DataFrame) -> pd.DataFrame | None:
+    """
+    Annual values of complete years (the mean for all parameters)
+    """
+    values = [c for c in df.columns if not c.endswith("_source")]
+    groups = df[values].groupby(df.index.to_period("Y").to_timestamp())
+    result = groups.mean().round(1).where(groups.count() == 12).dropna(how="all")
+    for column in values:
+        result[f"{column}_source"] = "dwd_monthly"
+    result.index.name = "time"
+    return result[[c for p in values for c in (p, f"{p}_source")]]
+
+
 class FakeTimeSeriesSource:
     """
     Time series from the offline test data
@@ -84,7 +97,7 @@ class FakeTimeSeriesSource:
     def _fetch(self, station_id: str, request: TimeSeriesRequest) -> TimeSeriesData:
         granularity = request.granularity
         if granularity == "normals":
-            period = (request.start, request.end)
+            period = (request.start or 1991, request.end or 2020)
             monthly = data.timeseries("monthly", station_id)
             if monthly is None:
                 return TimeSeriesData(df=None, completeness=0)
@@ -103,10 +116,13 @@ class FakeTimeSeriesSource:
                 df=df if not df.empty else None,
                 completeness=completeness,
             )
-        df = data.timeseries(granularity, station_id)
+        annual = granularity == "annual"
+        df = data.timeseries("monthly" if annual else granularity, station_id)
         if df is None:
             return TimeSeriesData(df=None)
         df = _within(_select(df, request.parameters), request)
+        if annual:
+            df = _annual(df)
         return TimeSeriesData(df=df if not df.empty else None)
 
     def station(self, station_id: str, request: TimeSeriesRequest) -> TimeSeriesData:

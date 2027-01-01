@@ -133,15 +133,33 @@ def point_timeseries(
     model: bool | None = None,
     timezone: str | None = None,
     sources: bool | None = None,
+    anomalies: bool | None = None,
+    trends: bool | None = None,
 ) -> PointTimeSeriesResponse:
     """
-    Get hourly, daily or monthly data for a point, interpolated from nearby
-    stations
+    Get hourly, daily, monthly or annual data for a point, interpolated from
+    nearby stations
     """
     granularity = timeseries.parse_granularity(granularity)
+    if trends:
+        # The stations which contribute change over time
+        raise ValidationError.param(
+            "trends",
+            "'trends' is only supported for weather stations. Use a single station "
+            "with a long record instead of a location",
+        )
     location = point(lat, lon, elevation)
     opts = timeseries.options(
-        context, granularity, start, end, parameters, units, model, timezone, sources
+        context,
+        granularity,
+        start,
+        end,
+        parameters,
+        units,
+        model,
+        timezone,
+        sources,
+        anomalies,
     )
     stations = _nearby(context, location)
     data = TimeSeriesData(df=None)
@@ -152,7 +170,7 @@ def point_timeseries(
     base = timeseries.response(opts, data)
     return PointTimeSeriesResponse(
         meta=PointMeta(
-            **base.meta.model_dump(),
+            **base.meta.model_dump(exclude_unset=True),
             location=location.location,
             stations=_refs(stations, data),
         ),
@@ -185,7 +203,7 @@ def point_normals(
     base = timeseries.normals_response(opts, data)
     return PointNormalsResponse(
         meta=PointNormalsMeta(
-            **base.meta.model_dump(),
+            **base.meta.model_dump(exclude_unset=True),
             location=location.location,
             stations=_refs(stations, data),
         ),

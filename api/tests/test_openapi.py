@@ -36,10 +36,12 @@ def test_all_endpoints(schema):
         "/stations/{station}/hourly",
         "/stations/{station}/daily",
         "/stations/{station}/monthly",
+        "/stations/{station}/annual",
         "/stations/{station}/normals",
         "/point/hourly",
         "/point/daily",
         "/point/monthly",
+        "/point/annual",
         "/point/normals",
     }
 

@@ -18,6 +18,7 @@ from meteostat.enumerations import Parameter
 from meteostat.interpolation.lapserate import apply_lapse_rate
 from meteostat.interpolation.nearest import nearest_neighbor
 from meteostat.interpolation.adw import angular_distance_weighting
+from meteostat.utils.conversions import temp_rhum_to_dwpt
 from meteostat.utils.data import (
     aggregate_sources_by,
     reshape_by_source,
@@ -184,6 +185,36 @@ def _apply_gust_excess(
         result[Parameter.WSPD] = wspd.where(~(estimated & (wspd > measured)), measured)
     result[Parameter.WPGT] = wpgt
     return result
+
+
+def _apply_dew_point(result: pd.DataFrame, df: pd.DataFrame) -> None:
+    """
+    Calculate the dew point from the interpolated temperature and humidity
+
+    Separate averages of the stations' dew points and temperatures can
+    contradict each other, as they often come from different stations. Dew
+    points are only used where there is no temperature or humidity, or if the
+    station is at the point.
+    """
+    temp, rhum, dwpt = Parameter.TEMP, Parameter.RHUM, Parameter.DWPT
+    if dwpt not in result or temp not in result:
+        return
+    # Never above the temperature
+    result[dwpt] = result[dwpt].where(~(result[dwpt] > result[temp]), result[temp])
+    if rhum not in result:
+        return
+    calculated = temp_rhum_to_dwpt(result[temp], result[rhum])
+    at_point = df.loc[(df["distance"] == 0) & df[dwpt].notna()]
+    direct = result.index.isin(at_point.index.get_level_values("time"))
+    use = calculated.notna().to_numpy(dtype=bool) & ~direct
+    result[dwpt] = calculated.where(use, result[dwpt])
+    times = result.index[use]
+    rows = df.index.get_level_values("time").isin(times)
+    sources = [df[f"{p}_source"].astype("string").fillna("") for p in (temp, rhum)]
+    combined = (sources[0] + " " + sources[1]).str.strip()
+    df[f"{dwpt}_source"] = combined.where(
+        rows & (combined != ""), df[f"{dwpt}_source"].where(~rows)
+    )
 
 
 def _prepare_data_with_distances(
@@ -427,7 +458,9 @@ def interpolate(
     are used directly (wherever it has data). Model data (forecasts and
     reanalyses) has half the weight of observations. Peak gusts are the
     interpolated wind speed plus the interpolated excess of the gusts over
-    the wind speed, so they're never lower than the wind speed.
+    the wind speed, so they're never lower than the wind speed. Dew points are
+    calculated from the interpolated temperature and relative humidity if the
+    time series has both.
 
     The defaults were chosen by leave-one-out cross-validation at about 200
     weather stations (see the documentation's interpolation benchmarks).
@@ -527,6 +560,13 @@ def interpolate(
         logger.debug("No data available for interpolation. Returning empty TimeSeries.")
         return _create_timeseries(ts, point)
 
+    # fetch() returns local times, but a time series holds its data in naive
+    # UTC and converts it when it's fetched. Local rows also don't sit on full
+    # hours in time zones like Asia/Kolkata (UTC+5:30), which would shift them
+    # when they're grouped by hour
+    if ts.timezone:
+        df = df.tz_convert("UTC", level="time").tz_localize(None, level="time")
+
     # Prepare data with distance and elevation calculations
     df = _prepare_data_with_distances(df, point, elevation_weight)
 
@@ -581,6 +621,7 @@ def interpolate(
         return _create_timeseries(ts, point)
 
     result = _apply_gust_excess(result, point_gusts)
+    _apply_dew_point(result, df)
 
     # Post-process result
     df = df.drop(columns=[_GUST_EXCESS, f"{_GUST_EXCESS}_source"], errors="ignore")

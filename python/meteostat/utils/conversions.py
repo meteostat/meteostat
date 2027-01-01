@@ -8,6 +8,7 @@ The code is licensed under the MIT license.
 import math
 from typing import Any, Optional
 
+import numpy as np
 import pandas as pd
 
 from meteostat.core.logger import logger
@@ -129,6 +130,21 @@ def temp_dwpt_to_rhum(
         math.exp((17.625 * dew_point) / (243.04 + dew_point))
         / math.exp((17.625 * temp) / (243.04 + temp))
     )
+
+
+def temp_rhum_to_dwpt(temp: pd.Series, rhum: pd.Series) -> pd.Series:
+    """
+    Get dew point from temperature and relative humidity
+
+    Inverts temp_dwpt_to_rhum(): Magnus formula with the coefficients of
+    Alduchov and Eskridge (1996). Missing where a value is missing or the
+    humidity isn't positive; above 100 %, it counts as 100 %.
+    """
+    temperature = temp.astype("float64")
+    humidity = rhum.astype("float64")
+    humidity = humidity.where(humidity > 0).clip(upper=100)
+    gamma = np.log(humidity / 100) + 17.625 * temperature / (243.04 + temperature)
+    return 243.04 * gamma / (17.625 - gamma)
 
 
 def qnh_to_station_pres(qnh: float, altitude: int) -> float:

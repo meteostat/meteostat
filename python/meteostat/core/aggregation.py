@@ -13,6 +13,14 @@ from meteostat.core.schema import schema_service
 from meteostat.enumerations import Granularity, Parameter
 from meteostat.utils.data import reshape_by_source
 
+# How monthly values are aggregated to a year (default: mean)
+AGGREGATIONS: dict[str, str] = {
+    Parameter.TXMN: "min",
+    Parameter.TXMX: "max",
+    Parameter.PRCP: "sum",
+    Parameter.TSUN: "sum",
+}
+
 
 def reshape_aggregated(
     df: pd.DataFrame, parameters: List[Parameter], granularity: Granularity

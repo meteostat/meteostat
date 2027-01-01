@@ -10,7 +10,7 @@ from typing import Annotated
 
 from pydantic import Field
 
-from meteostat_api.core.catalog import PARAMETERS, Granularity
+from meteostat_api.core.catalog import CALCULATED, Granularity, allowed_parameters
 from meteostat_api.core.catalog import Units as UnitSystem
 
 Units = Annotated[
@@ -29,14 +29,16 @@ def parameters(*granularities: Granularity) -> object:
     its granularities
     """
     allowed = "; ".join(
-        f"{granularity}: {', '.join(PARAMETERS[granularity])}"
+        f"{granularity}: {', '.join(allowed_parameters(granularity))}"
         for granularity in granularities
     )
+    calculated = [p for g in granularities for p in CALCULATED.get(g, [])]
+    default = f"all except {', '.join(calculated)}" if calculated else "all"
     return Annotated[
         list[str] | None,
         Field(
             description="Meteorological parameters, e.g. ['temp', 'prcp'] "
-            f"(default: all). Allowed: {allowed}. coco is a weather condition "
+            f"(default: {default}). Allowed: {allowed}. coco is a weather condition "
             "code; see list_parameters for names, units and code labels."
         ),
     ]
@@ -56,6 +58,26 @@ Sources = Annotated[
     Field(
         description="Add a `sources` object to each row with the provider(s) of "
         "each value (see list_providers for their data quality grade)"
+    ),
+]
+
+Anomalies = Annotated[
+    bool,
+    Field(
+        description="Add the object `anomalies` to each row, the differences from "
+        "the climate normals (`meta.normals`, January to December), e.g. to tell "
+        "whether a month was unusually warm or wet. Not suited for single hours, "
+        "as the normals don't include the diurnal cycle"
+    ),
+]
+
+Trends = Annotated[
+    bool,
+    Field(
+        description="Annual data of a station only: add `meta.trends`, the linear "
+        "trend of each parameter with at least 30 years of data in the period "
+        "(change per decade, values of the trend line in the first and last year, "
+        "statistical significance)"
     ),
 ]
 

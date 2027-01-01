@@ -6,7 +6,7 @@ RESTful JSON API and [MCP server](#mcp-server) for historical weather and climat
 > The Meteostat API is still under construction. Endpoints, parameters and responses may change without notice, so don't use it in production yet. For production use, please use the [Meteostat JSON API on RapidAPI](https://rapidapi.com/meteostat/api/meteostat).
 
 - Weather stations: search, meta data, inventory
-- Hourly, daily and monthly data, climate normals, for weather stations and for any location (interpolated from nearby stations)
+- Hourly, daily, monthly and annual data, climate normals, for weather stations and for any location (interpolated from nearby stations)
 - JSON, metric/SI/imperial units, RFC 9457 errors, `Cache-Control` headers
 - OpenAPI docs at `/docs` (Swagger UI), `/redoc` and `/openapi.json`
 
@@ -72,6 +72,7 @@ Data endpoints include the following in `meta`:
 | hourly      | ISO 8601 date or datetime | ISO 8601 datetime with offset, e.g. `2024-01-01T13:00:00+01:00` |
 | daily       | `YYYY-MM-DD`              | `YYYY-MM-DD`                                                    |
 | monthly     | `YYYY-MM`                 | `YYYY-MM`                                                       |
+| annual      | `YYYY`                    | `YYYY`                                                          |
 | normals     | `YYYY`                    | Month (`1`–`12`)                                                |
 
 - `end` is inclusive.
@@ -82,10 +83,11 @@ Data endpoints include the following in `meta`:
 
 | Parameter    | Description                                                                                               |
 | ------------ | --------------------------------------------------------------------------------------------------------- |
-| `parameters` | Comma-separated list of meteorological parameters, e.g. `temp,prcp`. Allowed values and default: the granularity's parameters (see `GET /parameters`). `time` is always included. |
+| `parameters` | Comma-separated list of meteorological parameters, e.g. `temp,prcp`. Allowed values and default: the granularity's parameters (see `GET /parameters`). The hourly dew point (`dwpt`) is only returned on request. `time` is always included. |
 | `units`      | Unit system: `metric` (default), `si` or `imperial`.                                                      |
 | `model`      | Include model data (`true`, default) or not (`false`).                                                    |
 | `sources`    | If `true`, each row includes a `sources` object with the provider of each value.                         |
+| `anomalies`  | If `true`, each row includes the object `anomalies`, the differences from the climate normals. `meta.normals` has the normals. |
 
 Example row with `sources=true`:
 
@@ -93,6 +95,38 @@ Example row with `sources=true`:
 {"time": "2024-01-01T12:00:00+00:00", "temp": 3.1, "prcp": 0.2,
  "sources": {"temp": "metar", "prcp": "dwd_hourly"}}
 ```
+
+Example row with `anomalies=true`:
+
+```json
+{"time": "2024-07", "temp": 20.6, "prcp": 78.1,
+ "anomalies": {"temp": 0.1, "prcp": 14.6}}
+```
+
+- `meta.normals` has the climate normals of the twelve months (January to December) for each parameter, e.g. `{"temp": [2.1, 2.9, …], "prcp": [44.8, 39.5, …]}`. They are those of the latest reference period with enough data, `meta.normals_period`. Both are `null` if there are none.
+- Only parameters with climate normals are compared, except for the absolute extremes `txmn` and `txmx`.
+- Annual values are compared with the mean or total of the twelve months.
+- For hourly and daily data, the normals are interpolated between the middles of the months. For precipitation and sunshine duration, they are the share of an hour or day.
+- Normals don't include the diurnal cycle: hourly temperatures are usually above normal in the afternoon and below at night. For single days or hours, the anomalies of precipitation say little.
+
+#### Trends
+
+`GET /stations/{id}/annual` also takes `trends=true`. `meta.trends` then has the linear trend of each parameter with at least 30 years of data in the requested period:
+
+```json
+{
+  "meta": {
+    "trends": {
+      "temp": { "start": 1970, "end": 2025, "slope": 0.46, "start_value": 9.4, "end_value": 11.9, "significant": true }
+    }
+  },
+  "data": [{ "time": "1970", "temp": 9.3 }]
+}
+```
+
+- `slope` is the change per decade, `start_value` and `end_value` are the values of the trend line in the first and last year.
+- `significant` tells whether the trend is distinguishable from random variations (about 95 %), see [`ms.trend()`](https://meteostat.net/docs/python/api/meteostat.trend).
+- Points have no trends, as the stations which contribute to interpolated data change over time. Use a single station with a long record instead.
 
 ### Caching
 
@@ -105,7 +139,8 @@ Responses include `Cache-Control` headers based on the granularity and on how re
 | Hourly data (until the last 3 days / last 5 weeks / older) | 10 minutes / 1 hour / 1 day |
 | Daily data (until the last 3 days / last 5 weeks / older)  | 1 hour / 6 hours / 1 day    |
 | Monthly data (open-ended or recent / older) | 6 hours / 1 day                  |
-| Climate normals                            | 7 days                            |
+| Annual data                                | 1 day                             |
+| Climate normals                            | 7 days                           |
 | Errors and `/health`                       | `no-store`                        |
 
 ### HEAD requests
@@ -180,12 +215,13 @@ Data availability per provider and parameter, one object per row of the library'
 - Rows are sorted by `provider` and `parameter`.
 - `start` and `end` are dates (`YYYY-MM-DD`), `completeness` is a percentage (`0`–`100`).
 
-#### Hourly, Daily and Monthly Data
+#### Hourly, Daily, Monthly and Annual Data
 
 ```
 GET /stations/{id}/hourly
 GET /stations/{id}/daily
 GET /stations/{id}/monthly
+GET /stations/{id}/annual
 ```
 
 | Parameter  | Description                                                      |
@@ -194,7 +230,9 @@ GET /stations/{id}/monthly
 | `end`      | End of the period, inclusive                                     |
 | `timezone` | Hourly only: IANA time zone, e.g. `Europe/Berlin`; default `UTC` |
 
-Plus the [common parameters](#common-parameters-for-data-endpoints). `start` and `end` are optional for monthly data.
+Plus the [common parameters](#common-parameters-for-data-endpoints). `start` and `end` are optional for monthly and annual data.
+
+Annual data is aggregated from monthly data: the mean of the monthly temperatures and air pressure, the total precipitation and sunshine duration, and the absolute temperature extremes. A year only has a value for a parameter if all twelve months do, so the current year is not included.
 
 Hourly data of the last three days is completed with real-time observations (the library's default providers for `ms.hourly()`). Validated hourly data takes precedence; observations only fill the gaps.
 
@@ -211,35 +249,9 @@ GET /stations/{id}/normals
 
 Plus `parameters`, `units` and `model`. One row per month.
 
-- **Default period:** the default reference period of the Meteostat Python library (currently 1991–2020).
+- **Default period:** the latest reference period with enough data, as in the Meteostat Python library: 1991–2020 or, e.g. for closed stations, an earlier one (down to 1881–1910).
 - **Custom periods:** `start` and `end` together, at least `MS_API_NORMALS_MIN_YEARS` long. Shorter periods return no data.
-- **`meta`:** includes the `period` actually used and its `completeness` (share of available monthly values in percent).
-
-### Points
-
-Weather data for any location, computed from nearby weather stations.
-
-```
-GET /point/hourly
-GET /point/daily
-GET /point/monthly
-GET /point/normals
-```
-
-All point endpoints take:
-
-| Parameter   | Description                                                                 |
-| ----------- | --------------------------------------------------------------------------- |
-| `lat`       | Latitude (required)                                                         |
-| `lon`       | Longitude (required)                                                        |
-| `elevation` | Optional elevation in meters. Without it, temperatures are not adjusted for height differences (no lapse rate adjustment). |
-
-The other parameters match the corresponding station endpoints.
-
-- Coordinates are rounded to 3 decimal places (~110 m) *before* computing, so that nearly identical coordinates return identical results. `meta.location` contains the rounded coordinates.
-- **Stations:** the stations within `MS_API_POINT_RADIUS` are checked nearest first, as many at a time as are still needed, until `MS_API_POINT_STATIONS` of them have data for the requested period. At most `MS_API_POINT_CANDIDATES` stations are checked. Fewer stations are used if there aren't enough within the radius. If none has data, `data` is empty. This works the same for all point endpoints.
-- The stations are interpolated using the library's [interpolation](https://meteostat.net/docs/python/interpolation), with the settings from the [configuration](#configuration).
-- `meta.stations` lists the stations used, with their distance in meters.
+- **`meta`:** includes the `period` actually used and its `completeness` (share of available monthly values in percent), and `climate`, the Köppen–Geiger climate class (`null` without temperature and precipitation for all months, both have to be requested).
 
 ### Meta Information
 
@@ -269,7 +281,7 @@ The tools are written by hand on top of the same core as the HTTP API and return
 | ----------------- | ---------------------------------------------------- |
 | `find_stations`   | `GET /stations`                                      |
 | `get_station`     | `GET /stations/{id}` and `/stations/{id}/inventory`  |
-| `get_weather`     | `GET /stations/{id}/{hourly,daily,monthly}`, `GET /point/{hourly,daily,monthly}` |
+| `get_weather`     | `GET /stations/{id}/{hourly,daily,monthly,annual}`, `GET /point/{hourly,daily,monthly,annual}` |
 | `get_climate_normals` | `GET /stations/{id}/normals`, `GET /point/normals` |
 | `list_parameters` | `GET /parameters`                                    |
 | `list_providers`  | `GET /providers`                                     |
@@ -314,7 +326,9 @@ Neither the HTTP routes nor the MCP tools call the Meteostat Python library dire
 | Interface           | Used for                                           |
 | ------------------- | -------------------------------------------------- |
 | `StationSource`     | Station list and search, lookup, nearby, inventory |
-| `TimeSeriesSource`  | Hourly, daily, monthly data and climate normals    |
+| `TimeSeriesSource`  | Hourly, daily, monthly, annual data and climate normals |
+
+A `TimeSeriesSource` gets `start` and `end` as `None` for climate normals without a period and returns the period it chose as `normals_period`. With `anomalies`, it adds the column `<parameter>_anomaly` to the DataFrame and returns the monthly `normals`. With `trends`, it returns the `trends` of annual data.
 
 The default implementations use the library. The `StationSource` keeps the library's stations and inventory DataFrames in memory and reloads them in the background when the library's TTLs (`MS_STATIONS_PARQUET_TTL`, `MS_INVENTORY_PARQUET_TTL`) expire. Extensions can replace any of them when creating the app:
 
@@ -380,7 +394,7 @@ Install additional dependencies with `pip install` before switching to the image
 
 ## Development
 
-The Meteostat API lives in the `api/` folder of the [Meteostat monorepo](https://github.com/meteostat/meteostat). It requires Python 3.11 or later and Meteostat Python 2.3 or later.
+The Meteostat API lives in the `api/` folder of the [Meteostat monorepo](https://github.com/meteostat/meteostat). It requires Python 3.11 or later and the version of Meteostat Python given in `pyproject.toml`.
 
 ```sh
 cd api

@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.4.0](https://github.com/meteostat/meteostat/compare/api-v0.3.0...api-v0.4.0) (2026-12-31)
+
+
+### Features
+
+* **api:** add annual data ([#436](https://github.com/meteostat/meteostat/issues/436)) ([4d9d83c](https://github.com/meteostat/meteostat/commit/4d9d83c7c4d61f32d8d20ba6c461165d74a0838b))
+* **api:** add trends and anomalies ([#444](https://github.com/meteostat/meteostat/issues/444)) ([19c3407](https://github.com/meteostat/meteostat/commit/19c3407018883fd741f83d9aaaaeb2d32995bdf7))
+
+
+### Bug Fixes
+
+* **api:** allow 30 days of hourly data when the clocks go back ([#435](https://github.com/meteostat/meteostat/issues/435)) ([63ec4fc](https://github.com/meteostat/meteostat/commit/63ec4fc9a13c0e5cd180d1efc5aefb611d940a9a))
+* **api:** bump fastapi in /api in the runtime group ([#430](https://github.com/meteostat/meteostat/issues/430)) ([0177243](https://github.com/meteostat/meteostat/commit/017724355d555e76b935875962d0e3889509f8c7))
+* **api:** select stations for normals per parameter and return normals once ([#446](https://github.com/meteostat/meteostat/issues/446)) ([5caae61](https://github.com/meteostat/meteostat/commit/5caae61ee981087edce5fd3b49b7908bb98621c7))
+
 ## [0.3.0](https://github.com/meteostat/meteostat/compare/api-v0.2.2...api-v0.3.0) (2026-12-30)
 
 
