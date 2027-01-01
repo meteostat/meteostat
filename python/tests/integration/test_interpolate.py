@@ -430,3 +430,43 @@ def test_interpolate_model_weight_one_without_model_data(
     equal = ms.interpolate(ts, point, model_weight=1).fetch()
     assert default is not None and equal is not None
     assert default["temp"].equals(equal["temp"])
+
+
+@pytest.mark.parametrize(
+    "timezone",
+    ["Europe/Berlin", "America/New_York", "Asia/Kolkata", "Asia/Kathmandu"],
+)
+def test_interpolate_time_zone(mock_stations_database, mock_hourly_fetch, timezone):
+    """
+    A time zone only changes how the times are displayed, including zones
+    whose offset isn't a full hour
+    """
+    point = ms.Point(50.05, 8.6, 110)
+    stations = [_station("10637"), _station("10635"), _station("10532")]
+    start, end = pd.Timestamp("2024-01-10 06:00"), pd.Timestamp("2024-01-10 17:00")
+
+    utc = _fetch(
+        ms.interpolate(
+            ms.hourly(stations, start.to_pydatetime(), end.to_pydatetime()), point
+        )
+    )
+    # The same period in local time
+    local_start, local_end = (
+        t.tz_localize("UTC").tz_convert(timezone).tz_localize(None).to_pydatetime()
+        for t in (start, end)
+    )
+    ts = ms.interpolate(
+        ms.hourly(stations, local_start, local_end, timezone=timezone), point
+    )
+    local = _fetch(ts)
+
+    expected = utc.tz_localize("UTC").tz_convert(timezone)
+    assert local.index.tolist() == expected.index.tolist()
+    pd.testing.assert_frame_equal(local, expected, check_index_type=False)
+
+    # Filling gaps keeps the interpolated values
+    filled = ts.fetch(fill=True)
+    assert filled is not None
+    pd.testing.assert_frame_equal(
+        filled.loc[local.index], local, check_index_type=False, check_freq=False
+    )

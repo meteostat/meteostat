@@ -241,7 +241,12 @@ class Config(ConfigService):
     observations_ttl: int = 60 * 10  # The file is regenerated every few minutes
 
     # Interpolation settings
-    lapse_rate_parameters = [Parameter.TEMP, Parameter.TMIN, Parameter.TMAX]
+    lapse_rate_parameters = [
+        Parameter.TEMP,
+        Parameter.TMIN,
+        Parameter.TMAX,
+        Parameter.DWPT,
+    ]
 
     # [Provider] Meteostat settings
     hourly_endpoint: str = "https://data.meteostat.net/hourly/{year}/{station}.csv.gz"

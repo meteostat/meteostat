@@ -83,6 +83,13 @@ def test_point_monthly(client):
     assert [row["time"] for row in body.json()["data"]] == ["2024-01", "2024-02"]
 
 
+def test_point_annual(client):
+    body = client.get("/point/annual?lat=50.11&lon=8.68&start=2022&end=2023").json()
+
+    assert [row["time"] for row in body["data"]] == ["2022", "2023"]
+    assert body["meta"]["stations"]
+
+
 def test_point_without_stations(client, sources):
     count = len(sources.timeseries.requests)
     body = client.get("/point/daily?lat=0&lon=0&start=2024-01-01&end=2024-01-02").json()
@@ -134,7 +141,7 @@ def test_point_normals_model(client, sources):
     assert _point_request(sources)[1].model is False
 
 
-@pytest.mark.parametrize("granularity", ["daily", "monthly"])
+@pytest.mark.parametrize("granularity", ["daily", "monthly", "annual"])
 def test_point_timezone_only_hourly(client, granularity):
     response = client.get(f"/point/{granularity}?lat=50&lon=8&timezone=UTC")
 

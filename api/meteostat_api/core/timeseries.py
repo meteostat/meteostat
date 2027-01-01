@@ -1,5 +1,5 @@
 """
-Time series: hourly, daily and monthly data and climate normals
+Time series: hourly, daily, monthly and annual data and climate normals
 
 The functions here are shared by station and point data.
 """
@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import meteostat as ms
 import pandas as pd
 
 from meteostat_api.core import caching, catalog, validation
@@ -18,22 +19,31 @@ from meteostat_api.core.context import Context
 from meteostat_api.core.errors import ValidationError
 from meteostat_api.core.meta import data_meta, providers_of
 from meteostat_api.core.models import (
-    DataMeta,
     DataRow,
     NormalsMeta,
     NormalsResponse,
     Period,
+    TimeSeriesMeta,
     TimeSeriesResponse,
+    Trend,
 )
 from meteostat_api.core.stations import require_station
 from meteostat_api.core.validation import ListValue
 from meteostat_api.sources import TimeSeriesData, TimeSeriesRequest
 
 # Granularities of time series (normals have their own functions)
-SERIES = (Granularity.HOURLY, Granularity.DAILY, Granularity.MONTHLY)
+SERIES = (
+    Granularity.HOURLY,
+    Granularity.DAILY,
+    Granularity.MONTHLY,
+    Granularity.ANNUAL,
+)
 
 # Decimal places of returned values (after unit conversion)
 DECIMALS = 3
+
+# Trends are small numbers, e.g. inches per decade
+TREND_DECIMALS = 4
 
 
 def parse_granularity(value: Granularity | str | None) -> Granularity:
@@ -64,6 +74,8 @@ class Options:
     model: bool
     timezone: str
     sources: bool
+    anomalies: bool
+    trends: bool
     request: TimeSeriesRequest
 
 
@@ -77,6 +89,8 @@ def options(
     model: bool | None = None,
     timezone: str | None = None,
     sources: bool | None = None,
+    anomalies: bool | None = None,
+    trends: bool | None = None,
 ) -> Options:
     """
     Validate the arguments of a time series request
@@ -86,6 +100,10 @@ def options(
     system = validation.units(units)
     include_model = model is not False
     include_sources = bool(sources)
+    if trends and granularity is not Granularity.ANNUAL:
+        raise ValidationError.param(
+            "trends", "'trends' is only supported for annual data"
+        )
     if granularity is Granularity.HOURLY:
         tz = validation.timezone(timezone)
         period = validation.hourly_period(start, end, tz, settings.hourly_max_days)
@@ -97,8 +115,10 @@ def options(
         tz = "UTC"
         if granularity is Granularity.DAILY:
             period = validation.daily_period(start, end, settings.daily_max_days)
-        else:
+        elif granularity is Granularity.MONTHLY:
             period = validation.monthly_period(start, end)
+        else:
+            period = validation.annual_period(start, end)
     return Options(
         granularity=granularity,
         parameters=selected,
@@ -106,12 +126,16 @@ def options(
         model=include_model,
         timezone=tz,
         sources=include_sources,
+        anomalies=bool(anomalies),
+        trends=bool(trends),
         request=TimeSeriesRequest(
             granularity=str(granularity),
             parameters=selected,
             start=period.start,
             end=period.end,
             model=include_model,
+            anomalies=bool(anomalies),
+            trends=bool(trends),
         ),
     )
 
@@ -131,6 +155,8 @@ def _time_formatter(granularity: Granularity, tz: str) -> Callable[[Any], str | 
         return lambda value: pd.Timestamp(value).strftime("%Y-%m-%d")
     if granularity is Granularity.MONTHLY:
         return lambda value: pd.Timestamp(value).strftime("%Y-%m")
+    if granularity is Granularity.ANNUAL:
+        return lambda value: pd.Timestamp(value).strftime("%Y")
     return lambda value: int(value)
 
 
@@ -175,6 +201,7 @@ def rows(
     units: Units,
     tz: str = "UTC",
     sources: bool = False,
+    anomalies: bool = False,
 ) -> list[DataRow]:
     """
     Convert a metric DataFrame (with source columns) to data rows in a unit
@@ -190,6 +217,15 @@ def rows(
         p: df[f"{p}_source"].tolist() if f"{p}_source" in df.columns else None
         for p in parameters
     }
+    differences: dict[str, list[Any]] = {}
+    if anomalies:
+        for p in parameters:
+            if f"{p}_anomaly" in df.columns:
+                # Not converted like the values: differences have no offset,
+                # e.g. between °C and °F, and daily ones of totals are small
+                factor = catalog.scale(p, granularity, units)
+                anomaly = df[f"{p}_anomaly"] * factor
+                differences[p] = anomaly.round(DECIMALS).tolist()
     result = []
     for i, index in enumerate(df.index):
         values: dict[str, Any] = {"time": time(index)}
@@ -203,6 +239,8 @@ def rows(
                 source = _clean(source_column[i])
                 if source:
                     origin[parameter] = str(source)
+        if anomalies:
+            values["anomalies"] = {p: _clean(v[i]) for p, v in differences.items()}
         if sources:
             values["sources"] = origin
         result.append(DataRow(**values))
@@ -211,11 +249,13 @@ def rows(
 
 def _selected(df: pd.DataFrame | None, parameters: list[str]) -> pd.DataFrame | None:
     """
-    Only the requested parameters and their sources
+    Only the requested parameters with their sources and anomalies
     """
     if df is None or df.empty:
         return None
-    columns = [c for p in parameters for c in (p, f"{p}_source") if c in df.columns]
+    suffixes = ("", "_source", "_anomaly")
+    columns = [f"{p}{suffix}" for p in parameters for suffix in suffixes]
+    columns = [c for c in columns if c in df.columns]
     return df[columns]
 
 
@@ -224,11 +264,60 @@ def meta(
     granularity: Granularity,
     parameters: list[str],
     units: Units,
-) -> DataMeta:
+    normals: pd.DataFrame | None = None,
+) -> TimeSeriesMeta:
     """
-    Meta data of a time series: units and the contributing providers
+    Meta data of a time series: units and the contributing providers, also of
+    the climate normals it's compared with
     """
-    return data_meta(parameters, granularity, units, providers_of(df))
+    providers = sorted({*providers_of(df), *providers_of(normals)})
+    base = data_meta(parameters, granularity, units, providers)
+    return TimeSeriesMeta(**base.model_dump())
+
+
+def _monthly_normals(
+    df: pd.DataFrame | None, parameters: list[str], units: Units
+) -> dict[str, list[float | None]] | None:
+    """
+    Climate normals of the parameters which have any, January to December
+    """
+    if df is None:
+        return None
+    df = df.reindex(range(1, 13))
+    result = {}
+    for p in parameters:
+        if p in df.columns and df[p].notna().any():
+            convert = _value_converter(p, Granularity.NORMALS, units)
+            result[p] = [convert(value) for value in df[p].tolist()]
+    return result or None
+
+
+def _years(period: tuple[int, int] | None) -> Period | None:
+    return Period(start=period[0], end=period[1]) if period else None
+
+
+def _trends(trends: dict[str, ms.Trend], opts: Options) -> dict[str, Trend]:
+    """
+    Trends in the requested units
+    """
+    result = {}
+    for parameter in opts.parameters:
+        trend = trends.get(parameter)
+        if trend is None:
+            continue
+        # Differences are converted by a factor, as unit conversions are rounded
+        factor = catalog.scale(parameter, opts.granularity, opts.units)
+        convert = catalog.converter(parameter, opts.granularity, opts.units)
+        offset = convert(0) if convert else 0
+        result[parameter] = Trend(
+            start=trend.start,
+            end=trend.end,
+            slope=round(trend.slope * factor, TREND_DECIMALS),
+            start_value=round(trend.start_value * factor + offset, TREND_DECIMALS),
+            end_value=round(trend.end_value * factor + offset, TREND_DECIMALS),
+            significant=trend.significant,
+        )
+    return result
 
 
 def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
@@ -244,8 +333,17 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
     # Years are for climate normals only
     assert not isinstance(end, int)
     max_age = caching.timeseries(opts.granularity, end)
+    normals = data.normals if df is not None else None
+    details = meta(df, opts.granularity, opts.parameters, opts.units, normals)
+    if opts.anomalies:
+        details.normals = _monthly_normals(normals, opts.parameters, opts.units)
+        details.normals_period = (
+            _years(data.normals_period) if details.normals else None
+        )
+    if opts.trends:
+        details.trends = _trends(data.trends or {}, opts)
     return TimeSeriesResponse(
-        meta=meta(df, opts.granularity, opts.parameters, opts.units),
+        meta=details,
         data=rows(
             df,
             opts.granularity,
@@ -253,6 +351,7 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
             opts.units,
             opts.timezone,
             opts.sources,
+            opts.anomalies,
         ),
     ).cache(max_age)
 
@@ -268,14 +367,26 @@ def station_timeseries(
     model: bool | None = None,
     timezone: str | None = None,
     sources: bool | None = None,
+    anomalies: bool | None = None,
+    trends: bool | None = None,
 ) -> TimeSeriesResponse:
     """
-    Get a weather station's hourly, daily or monthly data
+    Get a weather station's hourly, daily, monthly or annual data
     """
     granularity = parse_granularity(granularity)
     record = require_station(context, station)
     opts = options(
-        context, granularity, start, end, parameters, units, model, timezone, sources
+        context,
+        granularity,
+        start,
+        end,
+        parameters,
+        units,
+        model,
+        timezone,
+        sources,
+        anomalies,
+        trends,
     )
     data = context.sources.timeseries.station(record.id, opts.request)
     return response(opts, data)
@@ -290,7 +401,7 @@ class NormalsOptions:
     parameters: list[str]
     units: Units
     request: TimeSeriesRequest
-    # The requested period, None for the library's default
+    # The requested period, None for the latest one with enough data
     period: tuple[int, int] | None
 
 
@@ -312,7 +423,8 @@ def normals_options(
         if period.start is not None
         else None
     )
-    used = requested or catalog.DEFAULT_NORMALS_PERIOD
+    # None: the latest reference period with enough data
+    used = requested or (None, None)
     return NormalsOptions(
         parameters=selected,
         units=system,
@@ -345,10 +457,16 @@ def normals_response(
     """
     df = _selected(data.df, opts.parameters) if data else None
     base = meta(df, Granularity.NORMALS, opts.parameters, opts.units)
+    period = (
+        opts.period
+        or (data.normals_period if data else None)
+        or catalog.DEFAULT_NORMALS_PERIOD
+    )
     return NormalsResponse(
         meta=NormalsMeta(
-            **base.model_dump(),
-            period=Period(start=opts.request.start, end=opts.request.end),
+            **base.model_dump(exclude_unset=True),
+            period=Period(start=period[0], end=period[1]),
+            climate=data.climate if data else None,
             completeness=(data.completeness or 0) if data else 0,
         ),
         data=rows(df, Granularity.NORMALS, opts.parameters, opts.units),
@@ -367,8 +485,8 @@ def station_normals(
     """
     Get a weather station's climate normals
 
-    Without ``start`` and ``end``, the library's default reference period
-    applies. Periods shorter than ``MS_API_NORMALS_MIN_YEARS`` return no
+    Without ``start`` and ``end``, the latest reference period with enough
+    data applies. Periods shorter than ``MS_API_NORMALS_MIN_YEARS`` return no
     data.
     """
     record = require_station(context, station)

@@ -4,7 +4,12 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from meteostat_api.core import validation
-from meteostat_api.core.catalog import PARAMETERS, Granularity, Units
+from meteostat_api.core.catalog import (
+    PARAMETERS,
+    Granularity,
+    Units,
+    allowed_parameters,
+)
 from meteostat_api.core.errors import ValidationError
 
 
@@ -27,7 +32,7 @@ def test_as_list_too_many_items():
 
 
 def test_parameters_too_many():
-    allowed = PARAMETERS[Granularity.HOURLY]
+    allowed = allowed_parameters(Granularity.HOURLY)
     error = _error(
         validation.parameters, [f"x{i}" for i in range(100_000)], Granularity.HOURLY
     )
@@ -115,6 +120,16 @@ def test_hourly_period_daylight_saving():
         "2024-11-26T01:20Z",
         "Europe/Berlin",
         30,
+    )
+    assert error.detail == "The date range must not exceed 30 days for hourly data"
+
+
+def test_hourly_period_whole_days():
+    # 30 local days with the end of daylight saving time are 30 days and one hour
+    period = validation.hourly_period("2026-10-01", "2026-10-30", "Europe/Berlin", 30)
+    assert (period.start.day, period.end.day) == (1, 30)
+    error = _error(
+        validation.hourly_period, "2026-10-01", "2026-10-31", "Europe/Berlin", 30
     )
     assert error.detail == "The date range must not exceed 30 days for hourly data"
 

@@ -60,6 +60,30 @@ SourcesQuery = Annotated[
     ),
 ]
 
+AnomaliesQuery = Annotated[
+    bool | None,
+    Query(
+        description="If `true`, each row includes the object `anomalies`, the "
+        "differences from the climate normals of the latest reference period with "
+        "enough data. `meta.normals` has the normals of each month. They don't "
+        "include the diurnal cycle: hourly temperatures are usually above normal "
+        "in the afternoon and below at night."
+    ),
+]
+
+TrendsQuery = Annotated[
+    bool | None,
+    Query(
+        description="If `true`, `meta.trends` has the linear trend of each parameter "
+        "with at least 30 years of data in the requested period: the change per "
+        "decade, the values of the trend line in the first and last year, and "
+        "whether the trend is significant."
+    ),
+]
+
+# Annual data of stations only, but accepted (and rejected) by the others
+HiddenTrendsQuery = Annotated[bool | None, Query(include_in_schema=False)]
+
 # Hourly only, but accepted (and rejected) by the other granularities, so
 # that HTTP and MCP report the same error
 HiddenTimezoneQuery = Annotated[str | None, Query(include_in_schema=False)]
@@ -141,12 +165,29 @@ MonthlyEnd = Annotated[
     ),
 ]
 
+AnnualStart = Annotated[
+    str | None,
+    Query(
+        description="Start year: YYYY (optional, default: first available)",
+        examples=["1961"],
+    ),
+]
+
+AnnualEnd = Annotated[
+    str | None,
+    Query(
+        description="End year (inclusive): YYYY (optional, default: last "
+        "complete year)",
+        examples=["2024"],
+    ),
+]
+
 NormalsStart = Annotated[
     int | None,
     Query(
         description="Start year (optional, together with `end`; default: the "
-        "library's reference period, currently "
-        f"{DEFAULT_NORMALS_PERIOD[0]}-{DEFAULT_NORMALS_PERIOD[1]})",
+        "latest reference period with enough data, "
+        f"{DEFAULT_NORMALS_PERIOD[0]}-{DEFAULT_NORMALS_PERIOD[1]} or an earlier one)",
         examples=[1961],
     ),
 ]

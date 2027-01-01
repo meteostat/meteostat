@@ -9,6 +9,7 @@ from copy import copy
 from inspect import isfunction
 from typing import Any, Callable, List
 
+import numpy as np
 import pandas as pd
 
 from meteostat.core.logger import logger
@@ -41,15 +42,17 @@ class SchemaService:
             return pd.Series(data=True, index=df.index, dtype=bool)
 
         if v.ignore_na:
-            result = pd.Series(data=True, index=df.index, dtype=bool)
-            test_result = v.test(
-                df.loc[df[col].notnull()][col],
-                df.loc[df[col].notnull()],
-                col,
-            )
+            present = df[col].notnull().to_numpy()
+            # Selecting rows is slow, in particular with a MultiIndex
+            values = df if present.all() else df.loc[present]
+            test_result = v.test(values[col], values, col)
+            result = np.ones(len(df), dtype=bool)
             if isinstance(test_result, pd.Series):
-                result.update(test_result)
-            return result.astype(bool)
+                # A missing test result means that the value could not be validated
+                result[present] = (
+                    test_result.astype("boolean").fillna(True).to_numpy(dtype=bool)
+                )
+            return pd.Series(data=result, index=df.index)
 
         test_result = v.test(df[col], df, col)
         if isinstance(test_result, bool):
@@ -126,7 +129,8 @@ class SchemaService:
 
             for validator in parameter.validators:
                 test = cls._apply_validator(validator, temp, col)
-                temp.loc[~test, col] = fill
+                if not test.all():
+                    temp.loc[~test, col] = fill
 
         return temp
 

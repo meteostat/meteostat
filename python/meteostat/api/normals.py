@@ -9,19 +9,20 @@ from typing import List, Optional
 import pandas as pd
 
 from meteostat.enumerations import Parameter, Provider, Granularity
-from meteostat.core.schema import schema_service
+from meteostat.core.aggregation import reshape_aggregated
+from meteostat.core.normals import PERIODS, find_latest
 from meteostat.api.monthly import DEFAULT_PARAMETERS, monthly
 from meteostat.api.timeseries import TimeSeries
 from meteostat.typing import Station
 from meteostat.api.point import Point
-from meteostat.utils.data import aggregate_sources_by, reshape_by_source
+from meteostat.utils.data import aggregate_sources_by
 from meteostat.utils.parsers import parse_year
 
 
 def normals(
     station: str | Station | Point | List[str | Station | Point] | pd.DataFrame,
-    start: int = 1991,
-    end: int = 2020,
+    start: Optional[int] = None,
+    end: Optional[int] = None,
     parameters: Optional[List[Parameter]] = None,
     providers: Optional[List[Provider]] = None,
     max_missing: int = 3,
@@ -37,9 +38,15 @@ def normals(
         Points are converted to virtual stations (with IDs like $0001, $0002, etc.) and only work
         with geo-location providers.
     start : int, optional
-        Start year for the data query. Defaults to 1991.
+        Start year for the data query. Without ``start`` and ``end``, the
+        latest reference period with enough data is used: 1991-2020 or, e.g.
+        for closed stations, an earlier one (in steps of ten years, down to
+        1881-1910). The period is the same for all stations, and temperature
+        decides whether there's enough data (if requested and available).
+        Defaults to 1991 if only ``end`` is given.
     end : int, optional
-        End year for the data query. Defaults to 2020.
+        End year for the data query. Defaults to 2020 if only ``start`` is
+        given.
     parameters : List[Parameter], optional
         List of parameters to include in the data query. Defaults to a set of common parameters.
     providers : List[Provider], optional
@@ -63,15 +70,39 @@ def normals(
     if providers is None:
         providers = [Provider.MONTHLY]
 
-    # Fetch monthly data for the specified stations and parameters
-    ts = monthly(
-        station,
-        parse_year(start),
-        parse_year(end, True),
-        parameters=parameters,
-        providers=providers,
-        model=model,
+    def calculate(start: int, end: int) -> TimeSeries:
+        ts = monthly(
+            station,
+            parse_year(start),
+            parse_year(end, True),
+            parameters=parameters,
+            providers=providers,
+            model=model,
+        )
+        return _aggregate(ts, start, end, parameters, max_missing)
+
+    default_start, default_end = PERIODS[0]
+    if start is None and end is None:
+        latest = find_latest(calculate, parameters)
+        if latest is not None:
+            return latest
+
+    return calculate(
+        default_start if start is None else start,
+        default_end if end is None else end,
     )
+
+
+def _aggregate(
+    ts: TimeSeries,
+    start: int,
+    end: int,
+    parameters: List[Parameter],
+    max_missing: int,
+) -> TimeSeries:
+    """
+    Calculate climate normals from the monthly data between two years
+    """
     df = ts.fetch(sources=True)
 
     # Process data if available
@@ -117,28 +148,7 @@ def normals(
         df = pd.DataFrame(aggregated, columns=pd.Index(columns))
         df = df.rename_axis(index={"month": "time"})
 
-        # Separate parameter columns from source columns for formatting
-        param_cols = [str(param) for param in parameters if str(param) in df.columns]
-        source_cols = [col for col in df.columns if col.endswith("_source")]
-
-        # Format only the parameter columns
-        if param_cols:
-            df_data = schema_service.format(df[param_cols], Granularity.NORMALS)
-            # Combine formatted parameter columns with unformatted source columns
-            if source_cols:
-                df = pd.concat([df_data, df[source_cols]], axis=1)
-            else:
-                df = df_data
-
-        # Reshape data by source for each station
-        df_fragments = []
-        for s in df.index.get_level_values("station").unique():
-            station_df = df.loc[s]
-            fragment = reshape_by_source(station_df)
-            fragment = pd.concat([fragment], keys=[s], names=["station"])
-            df_fragments.append(fragment)
-
-        df = pd.concat(df_fragments)
+        df = reshape_aggregated(df, parameters, Granularity.NORMALS)
     else:
         df = None
 
