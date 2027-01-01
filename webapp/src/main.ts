@@ -67,7 +67,10 @@ async function bootstrap(): Promise<void> {
 
   // Former docs site: the worker, which browsers usually bypass, answers these with a 301
   if (window.location.hostname === 'dev.meteostat.net') {
-    window.location.replace(`${SITE_URL}${devSiteRedirect(pathname)}${search}`);
+    const target = new URL(devSiteRedirect(pathname), SITE_URL);
+    target.search = search;
+    target.hash ||= hash;
+    window.location.replace(target);
     return;
   }
 

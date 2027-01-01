@@ -43,7 +43,9 @@ export const DEFAULT_LOCALE = DEFAULT_LANGUAGE?.locale as string;
 export function extractLocaleFromPath(path = '', userLang: null | string = null): string {
   const [_, maybeLocale] = path.split('/');
   if (typeof navigator !== 'undefined') {
-    userLang = navigator.language?.substring(0, 2) || null;
+    // The first supported one of the browser's languages, like in the worker
+    const languages = navigator.languages?.length ? navigator.languages : [navigator.language ?? ''];
+    userLang = languages.map((l) => l.slice(0, 2).toLowerCase()).find((l) => SUPPORTED_LOCALES.includes(l)) ?? null;
   }
   userLang = typeof userLang === 'string' && SUPPORTED_LOCALES.includes(userLang) ? userLang : null;
   return SUPPORTED_LOCALES.includes(maybeLocale) ? maybeLocale : userLang || DEFAULT_LOCALE;
