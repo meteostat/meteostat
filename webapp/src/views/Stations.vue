@@ -11,7 +11,7 @@
         <KpiRow v-if="stations" :items="stats" class="stations-stats" />
         <Skeleton v-else :height="58" class="stations-stats" />
 
-        <section ref="finder" class="stations-finder" :aria-label="t('title')">
+        <section :aria-label="t('title')">
           <form class="stations-filters" role="search" @submit.prevent>
             <div class="stations-search">
               <icon :icon="['fas', 'search']" aria-hidden="true" />
@@ -154,58 +154,9 @@
           <p class="stations-note">{{ t('note') }}</p>
         </section>
 
-        <template v-if="stations">
-          <div class="dash-slot">
-            <Ad slot-id="3216865845" />
-          </div>
-
-          <Section id="discover" :title="t('discover.title')" :subtitle="t('discover.lead')">
-            <div class="stations-discover">
-              <div v-for="card in discover" :key="card.sort">
-                <div class="stations-top-header">
-                  <h3>{{ card.title }}</h3>
-                  <span v-if="card.note">{{ card.note }}</span>
-                </div>
-                <StationItem
-                  v-for="station in card.stations"
-                  :key="station.id"
-                  :station="station"
-                  :value="valueOf(station, card.sort)"
-                />
-                <button type="button" class="btn btn-link stations-top-more" @click="showSorted(card.sort)">
-                  {{ t('discover.showAll') }} <icon :icon="['fas', 'arrow-right']" />
-                </button>
-              </div>
-            </div>
-          </Section>
-
-          <Section id="countries" :title="t('countries')">
-            <template #actions>
-              <input
-                v-model="countryQuery"
-                type="search"
-                class="form-control stations-country-search"
-                :placeholder="t('findCountry')"
-                :aria-label="t('findCountry')"
-              />
-            </template>
-            <div class="stations-countries">
-              <button v-for="item in shownCountries" :key="item.code" type="button" @click="showCountry(item.code)">
-                <img :src="flagUrl(item.code)" alt="" width="22" height="16" loading="lazy" />
-                <span>{{ item.name }}</span>
-                <small>{{ format.number(item.count, 0) }}</small>
-              </button>
-            </div>
-            <button
-              v-if="shownCountries.length < foundCountries.length"
-              type="button"
-              class="btn btn-light mt-3"
-              @click="allCountries = true"
-            >
-              {{ t('allShown') }} ({{ foundCountries.length }})
-            </button>
-          </Section>
-        </template>
+        <div v-if="stations" class="mt-4">
+          <Ad slot-id="3216865845" />
+        </div>
       </template>
     </div>
   </div>
@@ -219,7 +170,6 @@ import { useHead } from '@unhead/vue';
 import LoadError from '~/components/alerts/LoadError.vue';
 import Skeleton from '~/components/location/Skeleton.vue';
 import Ad from '~/components/Ad.vue';
-import Section from '~/components/dashboard/Section.vue';
 import KpiRow from '~/components/location/KpiRow.vue';
 import { COLORS } from '~/components/location/chart';
 import { useFormat } from '~/components/location/format';
@@ -232,7 +182,6 @@ import {
   countStations,
   distanceKm,
   filterStations,
-  fold,
   inBounds,
   sortStations,
   type Bounds,
@@ -240,15 +189,11 @@ import {
   type StationRecord
 } from '~/components/stations/directory';
 import { countryName } from '~/utils/countries';
-import { flagUrl } from '~/utils/flags';
-import { usePhone } from '~/utils/phone';
 import { localizedUrl, stationsDescription, stationsTitle } from '~/seo/meta';
 
 const RECORD_YEARS = [30, 60, 100, 150];
 /** Stations added to the list at a time */
 const PAGE = 50;
-/** Countries shown before the list is expanded */
-const TOP_COUNTRIES = 40;
 
 const { t, locale } = useI18n({ messages });
 const format = useFormat();
@@ -291,7 +236,6 @@ const years = ref(RECORD_YEARS.find((n) => String(n) === route.query.years) ?? 0
 const active = ref(route.query.active === '1');
 /** Small screens: the filters are only shown on demand */
 const filtersOpen = ref(false);
-const phone = usePhone();
 const position = shallowRef<{ lat: number; lon: number } | null>(null);
 const sorts = computed<Sort[]>(() => [
   ...(position.value ? (['distance'] as const) : []),
@@ -360,7 +304,6 @@ watch(
 /* Map -------------------------------------------------------------------------- */
 
 const map = ref<InstanceType<typeof DirectoryMap>>();
-const finder = ref<HTMLElement>();
 const selected = shallowRef<StationRecord | null>(null);
 watch(matches, (found) => {
   if (selected.value && !found.includes(selected.value)) selected.value = null;
@@ -381,27 +324,12 @@ watch(query, () => {
   }, 400);
 });
 
-const scrollToFinder = () => finder.value?.scrollIntoView({ block: 'start' });
 function reset() {
   query.value = '';
   country.value = '';
   years.value = 0;
   active.value = false;
   map.value?.world();
-}
-async function showCountry(code: string) {
-  reset();
-  country.value = code;
-  scrollToFinder();
-  // Also if it was selected before
-  await nextTick();
-  map.value?.fit(matches.value);
-}
-function showSorted(by: Sort) {
-  reset();
-  active.value = true;
-  sort.value = by;
-  scrollToFinder();
 }
 function random() {
   // Rather one with something to see
@@ -437,7 +365,7 @@ function locate() {
   );
 }
 
-/* Figures and lists ------------------------------------------------------------ */
+/* Figures ------------------------------------------------------------ */
 
 const count = (list: StationRecord[]) => format.number(list.length, 0);
 const stats = computed(() => {
@@ -463,7 +391,8 @@ const stats = computed(() => {
 });
 
 /** What the list is sorted by (undefined: length of the record) */
-function valueOf(station: StationRecord, by: Sort = sort.value): string | undefined {
+function valueOf(station: StationRecord): string | undefined {
+  const by = sort.value;
   if (by === 'elevation') return station.elevation === null ? '–' : format.height(station.elevation);
   if (by === 'north' || by === 'south')
     return `${format.number(Math.abs(station.lat), 1)}° ${station.lat < 0 ? 'S' : 'N'}`;
@@ -471,45 +400,9 @@ function valueOf(station: StationRecord, by: Sort = sort.value): string | undefi
   return undefined;
 }
 
-const discover = computed(() => {
-  const working = (stations.value ?? []).filter((s) => s.active);
-  const top = (by: Sort) => sortStations(working, by, locale.value);
-  const seen = new Set<string>();
-  const longest = top('years').filter((s) => !seen.has(s.country) && seen.add(s.country));
-  return [
-    {
-      sort: 'years' as Sort,
-      title: t('discover.longest'),
-      note: t('discover.longestNote'),
-      stations: longest.slice(0, 5)
-    },
-    ...(['elevation', 'north', 'south'] as const).map((by) => ({
-      sort: by as Sort,
-      title: t(`sorts.${by}`),
-      note: '',
-      stations: top(by).slice(0, 5)
-    }))
-  ];
-});
-
 const countries = computed(() =>
   countStations(stations.value ?? [], (code) => countryName(code, locale.value), locale.value)
 );
-const countryQuery = ref('');
-const allCountries = ref(false);
-const foundCountries = computed(() => {
-  const words = fold(countryQuery.value).trim();
-  return countries.value.filter(({ name, code }) => fold(name).includes(words) || code.toLowerCase() === words);
-});
-const shownCountries = computed(() => {
-  const most = phone.value ? 10 : TOP_COUNTRIES;
-  if (allCountries.value || countryQuery.value.trim() || foundCountries.value.length <= most)
-    return foundCountries.value;
-  // The countries with the most stations, in alphabetical order
-  const top = new Set([...foundCountries.value].sort((a, b) => b.count - a.count).slice(0, most));
-  return foundCountries.value.filter((item) => top.has(item));
-});
-
 onMounted(load);
 </script>
 
@@ -534,11 +427,6 @@ onMounted(load);
   @include media-breakpoint-down(sm) {
     margin: 1rem 0 1.25rem;
   }
-}
-
-.stations-finder {
-  // Below the sticky navbar
-  scroll-margin-top: 80px;
 }
 
 .stations-filters {
@@ -803,118 +691,5 @@ onMounted(load);
   margin: 0.6rem 0 0;
   color: var(--ms-muted);
   font-size: 0.8rem;
-}
-
-.stations-discover {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 2rem 3rem;
-
-  // Two by two rather than three and one
-  @include media-breakpoint-up(lg) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  // Phones: only the first three of each
-  @include media-breakpoint-down(sm) {
-    gap: 1.5rem;
-
-    :deep(.station-item:nth-of-type(n + 4)) {
-      display: none;
-    }
-  }
-
-  // Lines up with the titles, the hover background reaches a bit further
-  :deep(.station-item) {
-    margin: 0 -0.6rem;
-    padding: 0.55rem 0.6rem;
-    border-radius: 8px;
-  }
-}
-
-.stations-top-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.4rem;
-
-  h3 {
-    margin: 0;
-    color: var(--ms-ink);
-    font-size: 1rem;
-    font-weight: 600;
-  }
-
-  span {
-    color: var(--ms-muted);
-    font-size: 0.8rem;
-  }
-}
-
-.stations-top-more {
-  padding: 0.4rem 0;
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-decoration: none;
-
-  svg {
-    margin-left: 0.15rem;
-    font-size: 0.7rem;
-  }
-}
-
-.stations-country-search {
-  width: 220px;
-
-  @include media-breakpoint-down(sm) {
-    width: 150px;
-  }
-}
-
-.stations-countries {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
-  gap: 0 3rem;
-
-  button {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    min-width: 0;
-    // The same as the stations in the lists above
-    margin: 0 -0.6rem;
-    padding: 0.55rem 0.6rem;
-    border: 0;
-    border-radius: 8px;
-    background: none;
-    color: var(--ms-ink);
-    font-size: 0.875rem;
-    text-align: left;
-
-    &:hover,
-    &:focus-visible {
-      outline: 0;
-      background: var(--ms-surface);
-      color: var(--ms-primary);
-    }
-
-    span {
-      flex: 1;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    small {
-      color: var(--ms-muted);
-      font-variant-numeric: tabular-nums;
-    }
-
-    img {
-      border-radius: 2px;
-      box-shadow: 0 0 0 1px rgba(15, 27, 45, 0.08);
-    }
-  }
 }
 </style>
