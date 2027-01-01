@@ -118,7 +118,7 @@ export interface Filters {
 
 /** The map (Web Mercator) ends there */
 const MAX_LATITUDE = 85;
-export const onMap = (latitude: number) => Math.max(-MAX_LATITUDE, Math.min(MAX_LATITUDE, latitude));
+const onMap = (latitude: number) => Math.max(-MAX_LATITUDE, Math.min(MAX_LATITUDE, latitude));
 
 export const inBounds = (station: { lat: number; lon: number }, { south, west, north, east }: Bounds): boolean => {
   // Stations near the poles belong to the edge of the map
