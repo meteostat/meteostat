@@ -109,6 +109,8 @@ async function api<T>(path: string): Promise<ApiResult<T>> {
     const response = await fetch(`${API}${path}`, {
       headers: { origin: SITE_URL, ...(API_SECRET && { 'x-webapp-secret': API_SECRET }) },
       cf: { cacheTtlByStatus: API_CACHE_TTL, cacheEverything: true },
+      // Don't pass the secret on to another host
+      redirect: 'manual',
       signal: AbortSignal.timeout(API_TIMEOUT_MS)
     });
     if (response.status === 404) return { ok: true, data: null };
