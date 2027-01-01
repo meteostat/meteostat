@@ -247,6 +247,9 @@ def test_elevation_weight(valley):
     # The distance and the radius stay horizontal
     assert weighted["distance"].loc["SUMMIT"] == pytest.approx(11119, abs=5)
     assert list(ms.nearby(point, 100000, 1, elevation_weight=300).index) == ["VALLEY"]
+    # A station at the point comes first, whatever its elevation
+    summit = ms.Point(50.1, 8.0, 160)
+    assert ms.nearby(summit, 100000, elevation_weight=300).index[0] == "SUMMIT"
     # Without an elevation of the point, there's no difference
     point = ms.Point(50.0, 8.0)
     assert list(ms.nearby(point, 100000, elevation_weight=300).index) == by_distance

@@ -81,8 +81,9 @@ def nearby(
 
     if elevation_weight and point.elevation is not None:
         difference = result["elevation"].astype("float64") - point.elevation
-        # Stations without an elevation come last
+        # Stations at the point come first, and those without an elevation last
         order = np.hypot(result["distance"], difference * elevation_weight)
+        order = order.where(result["distance"] > 0, 0)
         result = result.loc[order.sort_values(kind="stable").index]
 
     return result.head(limit)
