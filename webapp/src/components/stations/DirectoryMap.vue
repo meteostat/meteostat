@@ -228,13 +228,19 @@ onMounted(async () => {
   map.on('zoomanim', () => (zooming = true));
   map.on('zoomend', () => (zooming = false));
   tooltip = L.tooltip({ direction: 'top', offset: [0, -6] });
-  // Not with the first click of a double click, which zooms in
+  // Not with a double click, which zooms in
+  let before: StationRecord | null = null;
   map.on('click', (event) => {
+    if (event.originalEvent.detail > 1) return;
     const station = nearest(event);
-    clearTimeout(clicked);
+    before = props.selected;
     clicked = setTimeout(() => emit('select', station), 250);
   });
-  map.on('dblclick', () => clearTimeout(clicked));
+  map.on('dblclick', () => {
+    clearTimeout(clicked);
+    // The second click may have been slower
+    emit('select', before);
+  });
   map.on('mousemove', hover);
   map.on('mouseout movestart', () => tooltip?.remove());
   observer = new ResizeObserver(() => {
