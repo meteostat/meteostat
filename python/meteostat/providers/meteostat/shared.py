@@ -7,6 +7,10 @@ from requests import HTTPError
 
 from meteostat.core.logger import logger
 from meteostat.core.network import network_service
+from meteostat.core.providers import provider_service
+from meteostat.enumerations import Parameter
+from meteostat.typing import ProviderRequest
+from meteostat.utils.conversions import temp_rhum_to_dwpt
 
 T = TypeVar("T")
 P = ParamSpec("P")
@@ -101,3 +105,49 @@ def read_csv_gz(url: str) -> pd.DataFrame:
     response.raise_for_status()
 
     return pd.read_csv(BytesIO(response.content), sep=",", compression="gzip")
+
+
+def add_dew_point(
+    df: Optional[pd.DataFrame], req: ProviderRequest
+) -> Optional[pd.DataFrame]:
+    """
+    Add the dew point to hourly data (indexed by time and source) on request
+
+    Meteostat's files only have the temperature and relative humidity. Both
+    are usually from the same source. If not, they're combined, and the dew
+    point has both sources.
+    """
+    if (
+        df is None
+        or Parameter.DWPT not in req.parameters
+        or not {Parameter.TEMP, Parameter.RHUM} <= set(df.columns)
+    ):
+        return df
+
+    # Don't change cached data
+    df = df.assign(
+        **{Parameter.DWPT: temp_rhum_to_dwpt(df[Parameter.TEMP], df[Parameter.RHUM])}
+    )
+
+    # Times at which no source has both values
+    known = df[Parameter.DWPT].groupby(level="time").transform("count") > 0
+    temp, rhum = (_best(df.loc[~known, p]) for p in (Parameter.TEMP, Parameter.RHUM))
+    pairs = temp.join(rhum, how="inner", lsuffix="_temp", rsuffix="_rhum")
+    if pairs.empty:
+        return df
+    pairs["source"] = pairs["source_temp"] + " " + pairs["source_rhum"]
+    combined = temp_rhum_to_dwpt(pairs["value_temp"], pairs["value_rhum"])
+    combined.index = pd.MultiIndex.from_arrays(
+        [pairs.index, pairs["source"]], names=["time", "source"]
+    )
+    return pd.concat([df, combined.to_frame(Parameter.DWPT)]).sort_index()
+
+
+def _best(values: pd.Series) -> pd.DataFrame:
+    """
+    The value of the source with the highest priority at each time
+    """
+    df = values.dropna().rename("value").reset_index("source")
+    priority = df["source"].map(provider_service.get_source_priority)
+    df = df.iloc[priority.argsort(kind="stable")]
+    return df[~df.index.duplicated(keep="last")]

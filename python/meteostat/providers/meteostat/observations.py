@@ -18,6 +18,7 @@ import pandas as pd
 from meteostat.api.config import config
 from meteostat.core.cache import cache_service
 from meteostat.core.network import network_service
+from meteostat.providers.meteostat.shared import add_dew_point
 from meteostat.typing import ProviderRequest
 
 INDEX = ["station", "time", "source"]
@@ -93,4 +94,4 @@ def fetch(req: ProviderRequest) -> Optional[pd.DataFrame]:
     except KeyError:
         return None
 
-    return to_hourly(raw)
+    return add_dew_point(to_hourly(raw), req)

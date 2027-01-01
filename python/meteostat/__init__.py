@@ -23,7 +23,6 @@ except PackageNotFoundError:  # pragma: no cover
 from meteostat.api.annual import annual
 from meteostat.api.anomalies import anomalies
 from meteostat.api.daily import daily
-from meteostat.api.dew_point import dew_point
 from meteostat.api.hourly import hourly
 from meteostat.api.interpolate import interpolate
 from meteostat.api.inventory import Inventory, inventory
@@ -50,7 +49,6 @@ __all__ = [
     "anomalies",
     "config",
     "daily",
-    "dew_point",
     "hourly",
     "Granularity",
     "interpolate",
