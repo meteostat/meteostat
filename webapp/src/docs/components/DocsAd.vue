@@ -1,5 +1,5 @@
 <template>
-  <aside v-if="visible" class="docs-ad" :class="`docs-ad-${placement}`" aria-label="Advertisement">
+  <aside v-if="visible" class="docs-ad" :class="`docs-ad-${placement}`" aria-label="Promotion">
     <span v-if="placement === 'article'" class="docs-ad-label">Advertisement</span>
     <!-- A fresh ad per page view, like the app pages (which remount per route) -->
     <Ad :key="route.path" :slot-id="SLOT_ID" />

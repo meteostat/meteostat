@@ -1,9 +1,9 @@
 <template>
   <!-- Class names without "ad" or "sponsor", which ad blockers may hide -->
-  <aside v-if="replaced" class="support-note">
+  <div v-if="replaced" class="support-note">
     <span><icon :icon="['fas', 'heart']" /> {{ t('text') }}</span>
     <router-link class="btn btn-light btn-sm" :to="$lp('/sponsor')">{{ t('becomeSponsor') }}</router-link>
-  </aside>
+  </div>
   <ins
     v-else
     ref="unit"
