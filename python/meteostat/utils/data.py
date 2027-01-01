@@ -106,7 +106,7 @@ def squash_df(df: pd.DataFrame, sources: bool = False) -> pd.DataFrame:
     df = (
         df.groupby(level=["station", "time", "source"])
         .last()  # In case of duplicate index, the last row will be prefered
-        .sort_values(by="source_prio", ascending=False)
+        .sort_values(by="source_prio", ascending=False, kind="stable")
         .groupby(["station", "time"])
         .first()  # Prefer value with highest priority
         .drop("source_prio", axis=1)

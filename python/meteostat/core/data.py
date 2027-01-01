@@ -19,8 +19,12 @@ from meteostat.core.providers import provider_service
 from meteostat.core.schema import schema_service
 from meteostat.enumerations import Parameter, Provider
 from meteostat.typing import Station, Request
-from meteostat.utils.data import safe_concat, stations_to_df
+from meteostat.utils.conversions import temp_rhum_to_dwpt
+from meteostat.utils.data import safe_concat, squash_df, stations_to_df
 from meteostat.utils.guards import request_size_guard
+
+# Meteostat's hourly data has no dew points: they're calculated on request
+DEW_POINT_PROVIDERS = {Provider.HOURLY, Provider.OBSERVATIONS}
 
 
 class DataService:
@@ -85,6 +89,29 @@ class DataService:
             return df
 
         return df.groupby(level=list(df.index.names), sort=False).first()
+
+    @staticmethod
+    def calculate_dew_point(fragments: List[pd.DataFrame]) -> Optional[pd.DataFrame]:
+        """
+        Calculate the dew point from a station's temperature and humidity
+
+        Uses the values with the highest priority of all providers, which are
+        also the ones TimeSeries.fetch() returns. If they're from different
+        sources, the dew point has both sources.
+        """
+        temp, rhum, dwpt = Parameter.TEMP, Parameter.RHUM, Parameter.DWPT
+        df = safe_concat(
+            [df[df.columns.intersection([temp, rhum])] for df in fragments]
+        )
+        if df is None or not {temp, rhum} <= set(df.columns):
+            return None
+
+        df = squash_df(DataService.combine_duplicates(df), sources=True)
+        df[dwpt] = temp_rhum_to_dwpt(df[temp], df[rhum])
+        df = df.dropna(subset=[dwpt])
+        first, second = df[f"{temp}_source"], df[f"{rhum}_source"]
+        df["source"] = first.where(first == second, first + " " + second)
+        return df.set_index("source", append=True)[[dwpt]]
 
     @staticmethod
     def concat_fragments(
@@ -153,6 +180,7 @@ class DataService:
         Fetch data for a single weather station
         """
         fragments = []
+        calculate_dew_point = False
 
         filtered_providers = provider_service.filter_providers(req, station)
 
@@ -164,6 +192,15 @@ class DataService:
                 continue
 
             fragments.append(df)
+
+            if provider in DEW_POINT_PROVIDERS:
+                calculate_dew_point = Parameter.DWPT in req.parameters
+
+        # Reported dew points of the same source take precedence
+        if calculate_dew_point:
+            dew_point = self.calculate_dew_point(fragments)
+            if dew_point is not None:
+                fragments.append(dew_point)
 
         return fragments
 

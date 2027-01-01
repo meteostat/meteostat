@@ -11,10 +11,11 @@ import pandas as pd
 import pytest
 
 import meteostat as ms
+from meteostat.core.providers import provider_service
 from meteostat.providers.meteostat import hourly as hourly_provider
 from meteostat.providers.meteostat import observations
-from meteostat.providers.meteostat.shared import add_dew_point
-from meteostat.typing import ProviderRequest, Station
+from meteostat.typing import Station
+from meteostat.utils.data import stations_to_df
 from meteostat.utils.conversions import temp_dwpt_to_rhum, temp_rhum_to_dwpt
 
 P = ms.Parameter
@@ -34,10 +35,6 @@ def _df(rows) -> pd.DataFrame:
     )
 
 
-def _request(*parameters: ms.Parameter) -> ProviderRequest:
-    return ProviderRequest(Station(id="10637"), list(parameters), START, END)
-
-
 @pytest.fixture
 def no_observations(mocker):
     mocker.patch.object(observations, "fetch", return_value=None)
@@ -52,55 +49,90 @@ def test_conversion():
     )
 
 
-def test_each_source_has_its_dew_point():
-    df = _df([(0, "metar", 20, 50), (0, "dwd_hourly", 20, 100), (1, "metar", 5, None)])
-    result = add_dew_point(df, _request(P.DWPT))
-
-    assert result is not None
-    assert result["dwpt"].tolist() == pytest.approx(
-        [9.26, 20, np.nan], 0.01, nan_ok=True
+def _hourly(
+    mocker, hourly=None, observed=None, parameters=(P.TEMP, P.RHUM, P.DWPT), **args
+):
+    """Hourly data of a station with the given rows of both providers"""
+    mocker.patch.object(
+        hourly_provider, "get_df", return_value=_df(hourly) if hourly else None
     )
-    # The original may be cached
-    assert "dwpt" not in df.columns
-
-
-def test_sources_are_combined():
-    df = _df(
-        [
-            (0, "dwd_mosmix", 10, None),
-            (0, "dwd_hourly", 20, None),
-            (0, "metar", None, 100),
-        ]
+    raw = (
+        pd.concat([_df(observed)], keys=["10637"], names=["station"])
+        if observed
+        else None
     )
-    result = add_dew_point(df, _request(P.DWPT))
-
-    assert result is not None
-    assert len(result) == 4
-    row = result.xs("dwd_hourly metar", level="source")
-    assert row["dwpt"].tolist() == pytest.approx([20])
-    assert row["temp"].isna().all()
-
-
-def test_only_on_request():
-    df = _df([(0, "metar", 20, 50)])
-    assert add_dew_point(df, _request(P.TEMP)) is df
-    assert add_dew_point(None, _request(P.DWPT)) is None
-    dry = df[["temp"]]
-    assert add_dew_point(dry, _request(P.DWPT)) is dry
+    mocker.patch.object(observations, "get_df", return_value=raw)
+    # It only covers the last few days
+    provider = provider_service.get_provider(ms.Provider.OBSERVATIONS)
+    mocker.patch.object(provider, "start", START.date())
+    return ms.hourly(
+        Station(id="10637"), START, END, parameters=list(parameters), **args
+    )
 
 
-@pytest.mark.parametrize("provider", ["hourly", "observations"])
-def test_providers(mocker, provider):
-    df = _df([(0, "metar", 20, 50)])
-    if provider == "hourly":
-        mocker.patch.object(hourly_provider, "get_df", return_value=df)
-        result = hourly_provider.fetch(_request(P.DWPT))
-    else:
-        raw = pd.concat([df], keys=["10637"], names=["station"])
-        mocker.patch.object(observations, "get_df", return_value=raw)
-        result = observations.fetch(_request(P.DWPT))
-    assert result is not None
-    assert result["dwpt"].tolist() == pytest.approx([9.26], abs=0.01)
+def test_from_the_returned_values(mocker):
+    # The temperature is from one source, the humidity from another which
+    # has a (higher) temperature as well
+    ts = _hourly(mocker, [(0, "dwd_hourly", 5, None), (0, "metar", 6, 100)])
+    df = ts.fetch(sources=True)
+    assert df is not None
+    row = df.iloc[0]
+    assert (row["temp"], row["rhum"], row["dwpt"]) == (5, 100, 5)
+    assert row["dwpt_source"] == "dwd_hourly metar"
+
+
+def test_across_providers(mocker):
+    hourly, observed = [(0, "dwd_hourly", 20, None)], [(0, "metar", None, 50)]
+    df = _hourly(mocker, hourly, observed).fetch(sources=True)
+    assert df is not None
+    assert df.iloc[0]["dwpt"] == 9.3
+    assert df.iloc[0]["dwpt_source"] == "dwd_hourly metar"
+
+    # Also without the temperature and humidity
+    df = _hourly(mocker, hourly, observed, [P.DWPT]).fetch()
+    assert df is not None
+    assert df["dwpt"].tolist() == [9.3]
+
+
+def test_without_model_data(mocker):
+    rows = [
+        (0, "dwd_mosmix", 10, 50),
+        (0, "dwd_hourly", 20, None),
+        (0, "metar", None, 50),
+        (1, "dwd_mosmix", 10, 50),
+    ]
+    df = _hourly(mocker, rows, model=False).fetch(sources=True)
+    assert df is not None
+    assert df["dwpt"].tolist() == [9.3]
+    assert df["dwpt_source"].tolist() == ["dwd_hourly metar"]
+
+
+def test_missing_values(mocker):
+    df = _hourly(mocker, [(0, "metar", 20, None), (1, "metar", None, 50)]).fetch()
+    assert df is not None
+    assert df["dwpt"].isna().all()
+    assert _hourly(mocker).fetch() is None
+
+
+def test_reported_dew_points(mocker):
+    # Other providers report dew points, which take precedence
+    index = pd.MultiIndex.from_tuples(
+        [(pd.Timestamp(START), "metar")], names=["time", "source"]
+    )
+    reported = pd.DataFrame(
+        {"temp": [20.0], "rhum": [50.0], "dwpt": [9.0]}, index=index
+    )
+    mocker.patch("meteostat.providers.noaa.ghcnh.fetch", return_value=reported)
+    providers = [ms.Provider.HOURLY, ms.Provider.GHCNH]
+    station = Station(id="10637", identifiers={"ghcnh": "X"})
+    mocker.patch.object(
+        hourly_provider, "get_df", return_value=_df([(0, "metar", 20, 50)])
+    )
+    df = ms.hourly(
+        station, START, END, parameters=[P.DWPT], providers=providers
+    ).fetch()
+    assert df is not None
+    assert df["dwpt"].tolist() == [9.0]
 
 
 def test_hourly(mocker, no_observations):
@@ -160,3 +192,41 @@ def test_interpolation_of_dew_points_only(mocker, no_observations):
     # Adjusted to the elevation like temperatures
     assert df.iloc[0]["dwpt"] == pytest.approx(13.5)
     assert df.iloc[0]["dwpt_source"] == "metar"
+
+
+def _with_dew_points(rows, **args):
+    """Interpolate rows of station, temperature, humidity and dew point"""
+    index = pd.MultiIndex.from_tuples(
+        [(station, pd.Timestamp(START), "metar") for station, *_ in rows],
+        names=["station", "time", "source"],
+    )
+    df = pd.DataFrame([r[1:] for r in rows], index, ["temp", "rhum", "dwpt"])
+    ts = ms.TimeSeries(
+        ms.Granularity.HOURLY,
+        stations_to_df(STATIONS),
+        df.astype("Float64"),
+        START,
+        START,
+        multi_station=True,
+    )
+    return ms.interpolate(ts, ms.Point(50.0, 8.0, 100), **args).fetch()
+
+
+def test_dew_point_without_temperature():
+    rows = [("A", None, None, 15), ("B", None, None, 10)]
+    df = _with_dew_points(rows)
+    assert df is not None and df["dwpt"].tolist() == [15]
+    with pytest.warns(DeprecationWarning):
+        df = _with_dew_points(rows, distance_threshold=50000)
+    assert df is not None and df["dwpt"].tolist() == [15]
+
+
+def test_dew_point_of_a_station_at_the_point():
+    # Its humidity is missing, B's is used
+    rows = [("A", 20, None, 15), ("B", 20, 40, 6)]
+    df = _with_dew_points(rows)
+    assert df is not None
+    assert df.iloc[0].tolist() == [20, 40, 15]
+    with pytest.warns(DeprecationWarning):
+        df = _with_dew_points(rows, distance_threshold=50000)
+    assert df is not None and df["dwpt"].tolist() == [15]

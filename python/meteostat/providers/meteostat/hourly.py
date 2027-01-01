@@ -8,7 +8,6 @@ from typing import Optional
 import pandas as pd
 
 from meteostat.providers.meteostat.shared import (
-    add_dew_point,
     handle_exceptions,
     not_found_as_none,
     read_csv_gz,
@@ -62,4 +61,4 @@ def fetch(req: ProviderRequest) -> Optional[pd.DataFrame]:
     years = range(req.start.year, req.end.year + 1)
     # Get list of annual DataFrames and concatenate into a single DataFrame
     df_yearly = [get_df(req.station.id, year) for year in years]
-    return add_dew_point(safe_concat(df_yearly), req)
+    return safe_concat(df_yearly)
