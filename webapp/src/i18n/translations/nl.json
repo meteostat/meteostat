@@ -26,6 +26,9 @@
     "noData": "Geen gegevens",
     "someDataMissing": "Er ontbreken gegevens",
     "loadError": "De gegevens konden niet worden geladen. Controleer je verbinding en probeer het opnieuw.",
+    "busy": "De server is momenteel erg druk. Probeer het over een paar seconden opnieuw.",
+    "limited": "Er zijn te veel verzoeken via je internetverbinding verstuurd, daarom kunnen er voorlopig geen gegevens meer worden geladen. Probeer het later opnieuw.",
+    "limitedUntil": "Er zijn te veel verzoeken via je internetverbinding verstuurd, daarom kunnen er voorlopig geen gegevens meer worden geladen. Probeer het {time} opnieuw.",
     "retry": "Opnieuw proberen"
   },
   "$meteo": {

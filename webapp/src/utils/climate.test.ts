@@ -112,6 +112,12 @@ describe('years', () => {
         )
       )
     ).toHaveLength(11);
+    // Always patchy: the last years aren't more of a record than the others
+    const patchy = yearValues(
+      annual(1942, 2023, (y) => (y % 4 === 0 || y >= 2020 ? 27 : null)),
+      'temp'
+    );
+    expect(trimIsolated(patchy)).toEqual(patchy);
   });
 
   it('prefers 1961–1990 as reference period', () => {
