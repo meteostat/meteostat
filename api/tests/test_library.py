@@ -501,3 +501,35 @@ def test_point_anomalies_do_not_depend_on_snow_depth_stations(requests, monkeypa
     expected = anomalies(["temp", "prcp"])
     assert expected.notna().any().all()
     pd.testing.assert_frame_equal(anomalies(["temp", "prcp", "snwd"]), expected)
+
+
+def test_point_normals_leave_out_snow_depth_stations(requests, monkeypatch):
+    # D1424 only has precipitation and D3136 only temperatures. 10637 is 10
+    # degrees colder and has both, but is only used for its snow depth.
+    original = data.timeseries
+    monkeypatch.setattr(
+        data, "timeseries", lambda granularity, _: original(granularity, "10637")
+    )
+    _snow(monkeypatch, {"10637": 0})
+
+    def change(df, stations):
+        if "temp" in df.columns:
+            df.loc[stations == "D1424", "temp"] = None
+            df.loc[stations == "10637", "temp"] -= 10
+        if "prcp" in df.columns:
+            df.loc[stations == "D3136", "prcp"] = None
+
+    _change(monkeypatch, "daily", change)
+    _change(monkeypatch, "normals", change)
+    point = PointRequest(**FRANKFURT, stations=["D1424", "D3136", "10637"], limit=2)
+    source = LibraryTimeSeriesSource()
+
+    def anomalies(parameters):
+        request = TimeSeriesRequest("daily", parameters, *JANUARY, anomalies=True)
+        df = source.point(point, request).df
+        assert df is not None
+        return df[["temp", "temp_anomaly"]]
+
+    expected = anomalies(["temp", "prcp"])
+    assert expected.notna().all(axis=None)
+    pd.testing.assert_frame_equal(anomalies(["temp", "prcp", "snwd"]), expected)

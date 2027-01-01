@@ -64,11 +64,13 @@ Fetch = Callable[[Any], ms.TimeSeries | None]
 @dataclass(frozen=True)
 class _Loaded:
     """
-    A time series of a station or point, and the stations it's based on
+    A time series of a station or point, the stations it's based on, and their
+    data if it's interpolated
     """
 
     ts: ms.TimeSeries
     stations: list[str]
+    source: ms.TimeSeries | None = None
 
 
 class _Station:
@@ -131,6 +133,7 @@ class _Point:
             ms.interpolate(ts, self.location, **self.settings),
             # Closest first
             [station for station in self.candidates if station in stations],
+            ts,
         )
 
 
@@ -743,9 +746,13 @@ class LibraryTimeSeriesSource:
         if found is None:
             return None, None
         selection = next(chosen for result, chosen in selections if result is found)
-        of_data = available(loaded.stations)
+        # Some stations are only used for certain parameters, e.g. snow depth
+        used = _values(loaded.source)
+        assert used is not None
+        used = used.groupby(level="station").any()
         if all(
-            set(stations) == {s for s in loaded.stations if parameter in of_data[s]}
+            parameter in used.columns
+            and set(stations) == set(used.index[used[parameter]])
             for parameter, stations in selection.items()
         ):
             return found, None
