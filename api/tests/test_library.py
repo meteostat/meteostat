@@ -5,6 +5,7 @@ The library-based sources, using the library offline on the test data
 from datetime import date, datetime, timedelta, timezone
 
 import meteostat as ms
+import pandas as pd
 import pytest
 from meteostat.utils.data import reshape_by_source
 
@@ -432,3 +433,71 @@ def test_completeness_without_normals(requests, monkeypatch, target):
     # 6 of 30 years
     assert fetch().df is None
     assert fetch().completeness == fetch(1991, 2020).completeness == 20
+
+
+def _snow(monkeypatch, depths):
+    """
+    Stations with a snow depth; all others have none
+    """
+    original = data.timeseries
+
+    def timeseries(granularity, station):
+        df = original(granularity, station)
+        if df is None:
+            return None
+        df = df.drop(columns=["snwd", "snwd_source"], errors="ignore")
+        if station in depths:
+            df["snwd"] = depths[station]
+            df["snwd_source"] = "dwd_hourly"
+        return df
+
+    monkeypatch.setattr(data, "timeseries", timeseries)
+
+
+def test_point_snow_depth_of_the_nearest_stations_which_measure_it(
+    requests, monkeypatch
+):
+    # One of the two closest stations reports snow, those behind them don't
+    _snow(monkeypatch, {"10640": 6, "10641": 0, "10637": 0})
+    source = LibraryTimeSeriesSource()
+    stations = ["D1424", "10640", "10641", "10637"]
+    point = PointRequest(**FRANKFURT, stations=stations, limit=3)
+    limited = PointRequest(**FRANKFURT, stations=stations[:2], limit=3)
+
+    result = source.point(point, _hours(["temp", "snwd"]))
+    temp = source.point(point, _hours(["temp"])).df
+    assert result.df is not None and temp is not None
+    assert list(result.df["snwd"]) == [0, 0, 0]
+    assert result.stations == stations
+    # The other parameters still come from the three closest stations
+    assert list(result.df["temp"]) == list(temp["temp"])
+
+    df = source.point(limited, _hours(["temp", "snwd"])).df
+    assert df is not None and list(df["snwd"]) == [6, 6, 6]
+
+
+def test_point_without_snow_depth(requests, monkeypatch):
+    _snow(monkeypatch, {})
+    point = PointRequest(**FRANKFURT, stations=["D1424", "10637"])
+    source = LibraryTimeSeriesSource()
+    df = source.point(point, _hours(["temp", "snwd"])).df
+    assert df is not None and df["temp"].notna().all()
+    assert source.point(point, _hours(["snwd"])).df is None
+
+
+def test_point_anomalies_do_not_depend_on_snow_depth_stations(requests, monkeypatch):
+    # 10637 has temperatures and normals, but is only used for its snow depth:
+    # the data and normals still come from the same station
+    _snow(monkeypatch, {"10637": 0})
+    point = PointRequest(**FRANKFURT, stations=["D1424", "10637"], limit=1)
+    source = LibraryTimeSeriesSource()
+
+    def anomalies(parameters):
+        request = TimeSeriesRequest("daily", parameters, *JANUARY, anomalies=True)
+        df = source.point(point, request).df
+        assert df is not None
+        return df[["temp_anomaly", "prcp_anomaly"]]
+
+    expected = anomalies(["temp", "prcp"])
+    assert expected.notna().any().all()
+    pd.testing.assert_frame_equal(anomalies(["temp", "prcp", "snwd"]), expected)

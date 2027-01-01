@@ -300,7 +300,7 @@ The Meteostat API is configured through environment variables with the prefix `M
 | `MS_API_DAILY_MAX_DAYS`    | `3660`  | Maximum date range for daily data        |
 | `MS_API_NORMALS_MIN_YEARS` | `10`    | Minimum length of normals periods        |
 | `MS_API_POINT_RADIUS`      | `100000` | Radius for the stations of point data in meters |
-| `MS_API_POINT_STATIONS`    | `10`    | Number of stations interpolated for point data: the nearest ones within the radius that have data. At most `10`, unless the library's `MS_BLOCK_LARGE_REQUESTS` is `false` |
+| `MS_API_POINT_STATIONS`    | `10`    | Number of stations interpolated for point data: the nearest ones within the radius that have data, selected separately for snow depths and dew points, which few stations have. At most `10`, unless the library's `MS_BLOCK_LARGE_REQUESTS` is `false` |
 | `MS_API_POINT_CANDIDATES`  | `30`    | Maximum number of stations within the radius checked for data, nearest first |
 | `MS_API_POINT_ELEVATION_WEIGHT` | `300` | Interpolation: weight of the elevation difference in the effective distance |
 | `MS_API_POINT_POWER`       | `1.5`   | Interpolation: power of the distance weights |

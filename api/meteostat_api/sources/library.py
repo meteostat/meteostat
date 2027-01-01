@@ -43,6 +43,9 @@ RELOAD_RETRY_DELAY = 300
 DEW_POINT = "dwpt"
 DEW_POINT_PARAMETERS = ["temp", "rhum", DEW_POINT]
 
+# Few stations measure the snow depth, and there's no model data for the others
+SNOW_DEPTH = "snwd"
+
 # Parameters which can be compared with climate normals
 NORMALS_PARAMETERS = [
     p for p in NORMALS_DEFAULTS if p not in (ms.Parameter.TXMN, ms.Parameter.TXMX)
@@ -532,11 +535,17 @@ class LibraryTimeSeriesSource:
         def series(stations: Any) -> ms.TimeSeries:
             return self._series(stations, request)
 
-        if not isinstance(target, _Point) or DEW_POINT not in request.parameters:
+        # Stations without these parameters must not take the place of those
+        # which have them: otherwise, a single mountain station could decide on
+        # the snow depth of a whole region
+        separate = [p for p in (DEW_POINT, SNOW_DEPTH) if p in request.parameters]
+        if not isinstance(target, _Point) or not separate:
             return target.load(series)
 
-        # Stations without a dew point must not take the place of those which
-        # have one
+        def only(parameters: list[str]) -> Fetch:
+            selected = replace(request, parameters=parameters)
+            return lambda stations: self._series(stations, selected)
+
         def dew_point(stations: list[str]) -> ms.TimeSeries | None:
             ts = self._series(
                 stations, replace(request, parameters=DEW_POINT_PARAMETERS)
@@ -550,11 +559,14 @@ class LibraryTimeSeriesSource:
                 return ts
             return dew_point(suitable) if suitable else None
 
-        fetches: list[Fetch] = [dew_point]
-        others = [p for p in request.parameters if p != DEW_POINT]
+        fetches: list[Fetch] = []
+        if DEW_POINT in separate:
+            fetches.append(dew_point)
+        if SNOW_DEPTH in separate:
+            fetches.append(only([SNOW_DEPTH]))
+        others = [p for p in request.parameters if p not in separate]
         if others:
-            rest = replace(request, parameters=others)
-            fetches.append(lambda stations: self._series(stations, rest))
+            fetches.append(only(others))
         return target.load_each(fetches)
 
     @staticmethod
