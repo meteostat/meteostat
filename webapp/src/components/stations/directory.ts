@@ -209,4 +209,5 @@ export const RECORD_CLASSES = [
   { min: 30, color: '#4fa9dc' },
   { min: 0, color: '#8cc5e8' }
 ] as const;
+export const INACTIVE_COLOR = '#a9b4c2';
 export const recordColor = (years: number): string => RECORD_CLASSES.find(({ min }) => years >= min)!.color;

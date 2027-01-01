@@ -4,12 +4,11 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import Supercluster from 'supercluster';
 import useLeaflet, { TILE_ATTRIBUTION, TILE_MAX_ZOOM, TILE_URL } from '~/utils/leaflet';
 import 'leaflet/dist/leaflet.css';
-import { coreBounds, recordColor, type Bounds, type StationRecord } from './directory';
+import { coreBounds, INACTIVE_COLOR, recordColor, type Bounds, type StationRecord } from './directory';
 
-/** Map of the stations found: clusters, and dots in the colour of the length of their record */
+/** Map of the stations found: dots in the colour of the length of their record */
 const props = defineProps<{ stations: StationRecord[]; selected: StationRecord | null; label: string }>();
 const emit = defineEmits<{ select: [station: StationRecord | null]; move: [bounds: Bounds | null] }>();
 
@@ -17,35 +16,20 @@ const element = ref<HTMLElement>();
 let L: typeof import('leaflet') | null = null;
 let map: import('leaflet').Map | null = null;
 let layer: import('leaflet').LayerGroup | null = null;
-let index: Supercluster<{ i: number }> | null = null;
-/** Single stations are shown from this zoom level */
-const CLUSTER_MAX_ZOOM = 8;
+/** Zoom level at which single stations are shown */
+const STATION_ZOOM = 9;
 const WORLD: { center: [number, number]; zoom: number } = { center: [28, 10], zoom: 2 };
+/** Dots grow while zooming in: small enough for the whole world, large enough to hit */
+const radius = (zoom: number) => Math.min(7, 1 + zoom * 0.65);
 
-function rebuild() {
-  index = new Supercluster<{ i: number }>({ radius: 72, maxZoom: CLUSTER_MAX_ZOOM });
-  index.load(
-    props.stations.map((station, i) => ({
-      type: 'Feature',
-      properties: { i },
-      geometry: { type: 'Point', coordinates: [station.lon, station.lat] }
-    }))
-  );
-  render();
-}
-
-const compact = (count: number) => (count < 1000 ? String(count) : `${(count / 1000).toFixed(count < 9950 ? 1 : 0)}k`);
-
-function dot(station: StationRecord, lon: number, selected: boolean) {
-  const color = recordColor(station.years);
+function dot(station: StationRecord, lon: number, selected = false) {
+  const size = radius(map!.getZoom());
   const marker = L!.circleMarker([station.lat, lon], {
-    radius: selected ? 10 : 6.5,
-    weight: selected ? 3 : 1.5,
+    radius: selected ? size + 4 : size,
+    weight: selected ? 3 : size > 4 ? 1 : 0,
     color: selected ? '#0f1b2d' : '#fff',
-    // Closed stations: only an outline
-    fillColor: station.active ? color : '#fff',
-    fillOpacity: 1,
-    ...(station.active || selected ? {} : { color, weight: 2.5, radius: 5.5 }),
+    fillColor: station.active ? recordColor(station.years) : INACTIVE_COLOR,
+    fillOpacity: selected ? 1 : 0.85,
     bubblingMouseEvents: false
   });
   marker.bindTooltip(document.createTextNode(station.name) as unknown as HTMLElement, {
@@ -56,42 +40,18 @@ function dot(station: StationRecord, lon: number, selected: boolean) {
   return marker;
 }
 
+/** The stations in view, on one canvas */
 function render() {
-  if (!L || !map || !layer || !index) return;
+  if (!L || !map || !layer) return;
   layer.clearLayers();
   const bounds = map.getBounds().pad(0.15);
-  const zoom = Math.round(map.getZoom());
   const [west, east] = [bounds.getWest(), bounds.getEast()];
-  const latitudes = [Math.max(-90, bounds.getSouth()), Math.min(90, bounds.getNorth())];
-  // The map can show several copies of the world
-  for (let world = Math.floor((west + 180) / 360); world <= Math.floor((east + 180) / 360); world++) {
-    const shift = world * 360;
-    const box: [number, number, number, number] = [
-      Math.max(-180, west - shift),
-      latitudes[0],
-      Math.min(180, east - shift),
-      latitudes[1]
-    ];
-    if (box[0] >= box[2]) continue;
-    for (const feature of index.getClusters(box, zoom)) {
-      const [lon, lat] = feature.geometry.coordinates;
-      const { properties } = feature;
-      if (!('cluster' in properties)) {
-        layer.addLayer(dot(props.stations[(properties as { i: number }).i], lon + shift, false));
-        continue;
-      }
-      const { point_count: count, cluster_id: id } = properties as { point_count: number; cluster_id: number };
-      const size = Math.round(26 + Math.min(26, Math.log2(count) * 2.6));
-      const icon = L.divIcon({
-        className: 'directory-cluster',
-        html: `<span>${compact(count)}</span>`,
-        iconSize: [size, size]
-      });
-      const marker = L.marker([lat, lon + shift], { icon, alt: String(count) });
-      marker.on('click', () =>
-        map!.setView([lat, lon + shift], Math.min(index!.getClusterExpansionZoom(id), CLUSTER_MAX_ZOOM + 1))
-      );
-      layer.addLayer(marker);
+  // Stations with a long record on top
+  for (const station of ordered) {
+    if (station.lat < bounds.getSouth() || station.lat > bounds.getNorth()) continue;
+    // The map can show several copies of the world
+    for (let lon = station.lon + Math.ceil((west - station.lon) / 360) * 360; lon <= east; lon += 360) {
+      layer.addLayer(dot(station, lon));
     }
   }
   if (props.selected) {
@@ -99,6 +59,12 @@ function render() {
     const lon = props.selected.lon + Math.round((map.getCenter().lng - props.selected.lon) / 360) * 360;
     layer.addLayer(dot(props.selected, lon, true));
   }
+}
+
+let ordered: StationRecord[] = [];
+function rebuild() {
+  ordered = [...props.stations].sort((a, b) => Number(a.active) - Number(b.active) || a.years - b.years);
+  render();
 }
 
 /** Leaflet ignores a new target while it's still zooming to another */
@@ -139,12 +105,10 @@ function fit(stations: StationRecord[]) {
     bounds = L.latLngBounds([south, west], [north, east]);
   }
   if (!fits(bounds)) moveTo(() => map!.setView(bounds.getCenter(), WORLD.zoom, { animate: false }));
-  else moveTo(() => map!.fitBounds(bounds, { padding: [30, 30], maxZoom: 9, animate: false }));
+  else moveTo(() => map!.fitBounds(bounds, { padding: [30, 30], maxZoom: STATION_ZOOM, animate: false }));
 }
 function show(station: StationRecord) {
-  moveTo(() =>
-    map?.setView([station.lat, station.lon], Math.max(map.getZoom(), CLUSTER_MAX_ZOOM + 1), { animate: false })
-  );
+  moveTo(() => map?.setView([station.lat, station.lon], Math.max(map.getZoom(), STATION_ZOOM), { animate: false }));
 }
 const world = () => moveTo(() => map?.setView(WORLD.center, WORLD.zoom, { animate: false }));
 
@@ -170,6 +134,8 @@ onMounted(async () => {
   map = L.map(element.value, {
     minZoom: 1,
     maxZoom: 14,
+    // Small dots are easier to hit with some tolerance
+    renderer: L.canvas({ tolerance: 5 }),
     // Only the observer below: otherwise a new size looks like the visitor had moved the map
     trackResize: false,
     worldCopyJump: true,
@@ -225,25 +191,5 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   background: #e8eef3;
-}
-</style>
-
-<style lang="scss">
-.directory-cluster {
-  display: grid;
-  place-items: center;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: rgba(6, 120, 190, 0.9);
-  box-shadow: 0 2px 6px rgba(15, 27, 45, 0.25);
-  color: #fff;
-  font-size: 0.72rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-
-  &:hover,
-  &:focus-visible {
-    background: #04456f;
-  }
 }
 </style>
