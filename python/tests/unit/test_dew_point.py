@@ -200,7 +200,14 @@ def _with_dew_points(rows, **args):
         [(station, pd.Timestamp(START), "metar") for station, *_ in rows],
         names=["station", "time", "source"],
     )
-    df = pd.DataFrame([r[1:] for r in rows], index, ["temp", "rhum", "dwpt"])
+    df = pd.DataFrame(
+        {
+            "temp": [r[1] for r in rows],
+            "rhum": [r[2] for r in rows],
+            "dwpt": [r[3] for r in rows],
+        },
+        index=index,
+    )
     ts = ms.TimeSeries(
         ms.Granularity.HOURLY,
         stations_to_df(STATIONS),
