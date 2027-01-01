@@ -295,14 +295,15 @@ class InventoryResponse(Response):
 
 class _Row(BaseModel):
     """
-    Base class of data rows: ``sources`` is serialized last
+    Base class of data rows: the nested objects are serialized last
     """
 
     @model_serializer(mode="wrap")
     def _sources_last(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         data = handler(self)
-        if "sources" in data:
-            data["sources"] = data.pop("sources")
+        for key in ("anomalies", "sources"):
+            if key in data:
+                data[key] = data.pop(key)
         return data
 
 
@@ -311,6 +312,8 @@ class DataRow(_Row):
     A row of a time series: ``time`` and one key per requested parameter
 
     With ``sources=true``, ``sources`` names the provider(s) of each value.
+    With ``anomalies=true``, ``anomalies`` compares the values with the
+    climate normals.
     """
 
     model_config = ConfigDict(
@@ -330,20 +333,15 @@ class DataRow(_Row):
 
     time: str | int = Field(
         description="Hourly: ISO 8601 datetime with offset; daily: YYYY-MM-DD; "
-        "monthly: YYYY-MM; normals: month (1-12)"
+        "monthly: YYYY-MM; annual: YYYY; normals: month (1-12)"
+    )
+    anomalies: dict[str, float | None] | None = Field(
+        default=None,
+        description="Difference of each value from its normal (with anomalies=true)",
     )
     sources: dict[str, str] | None = Field(
         default=None, description="Provider(s) of each value (with sources=true)"
     )
-
-
-class TimeSeriesResponse(Response):
-    """
-    A time series
-    """
-
-    meta: DataMeta
-    data: list[DataRow]
 
 
 class Period(Model):
@@ -355,6 +353,58 @@ class Period(Model):
     end: int = Field(examples=[2020])
 
 
+class Trend(Model):
+    """
+    The linear trend of a parameter's annual values
+    """
+
+    start: int = Field(description="First year with data", examples=[1970])
+    end: int = Field(description="Last year with data", examples=[2025])
+    slope: float = Field(description="Change per decade", examples=[0.45])
+    start_value: float = Field(
+        description="Value of the trend line in the first year", examples=[9.8]
+    )
+    end_value: float = Field(
+        description="Value of the trend line in the last year", examples=[12.3]
+    )
+    significant: bool = Field(
+        description="Whether the trend is distinguishable from random variations "
+        "(about 95 %, taking autocorrelation into account)"
+    )
+
+
+class TimeSeriesMeta(DataMeta):
+    """
+    Meta data of time series
+    """
+
+    normals: dict[str, list[float | None]] | None = Field(
+        default=None,
+        description="Monthly climate normals (January to December) which the "
+        "anomalies refer to (with anomalies=true), null if there are none",
+        examples=[{"temp": [2, 3, 6.8, 11, 15, 18.5, 20.5, 20, 15.5, 10.7, 6, 3]}],
+    )
+    normals_period: Period | None = Field(
+        default=None,
+        description="Reference period of the climate normals (with "
+        "anomalies=true), null if there are none",
+    )
+    trends: dict[str, Trend] | None = Field(
+        default=None,
+        description="Linear trends of annual data by parameter (with trends=true), "
+        "without parameters which have less than 30 years of data",
+    )
+
+
+class TimeSeriesResponse(Response):
+    """
+    A time series
+    """
+
+    meta: TimeSeriesMeta
+    data: list[DataRow]
+
+
 class NormalsMeta(DataMeta):
     """
     Meta data of climate normals
@@ -364,6 +414,12 @@ class NormalsMeta(DataMeta):
     completeness: int = Field(
         description="Share of available monthly values in the period, in percent",
         examples=[99],
+    )
+    climate: str | None = Field(
+        description="Köppen-Geiger climate class (Peel et al., 2007), null "
+        "without temperature and precipitation for all months (both have to be "
+        "requested)",
+        examples=["Cfb"],
     )
 
 
@@ -396,7 +452,7 @@ class StationRef(Model):
     distance: int = Field(description="Distance in meters", examples=[7310])
 
 
-class PointMeta(DataMeta):
+class PointMeta(TimeSeriesMeta):
     """
     Meta data of point data
     """
@@ -441,7 +497,7 @@ class TimeSeriesResult(Response):
     A time series for a weather station or a point
     """
 
-    meta: PointMeta | DataMeta
+    meta: PointMeta | TimeSeriesMeta
     data: list[DataRow]
 
 

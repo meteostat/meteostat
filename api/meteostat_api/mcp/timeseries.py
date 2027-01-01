@@ -16,6 +16,7 @@ from meteostat_api.core.models import NormalsResult, TimeSeriesResult
 from meteostat_api.mcp.dependencies import context_dependency
 from meteostat_api.mcp.errors import map_errors
 from meteostat_api.mcp.params import (
+    Anomalies,
     Elevation,
     HourlyTimezone,
     Lat,
@@ -23,13 +24,14 @@ from meteostat_api.mcp.params import (
     Model,
     OptionalStationId,
     Sources,
+    Trends,
     Units,
     parameters,
 )
 from meteostat_api.mcp.results import READ_ONLY, output_schema, result
 
 WeatherParameters = parameters(
-    Granularity.HOURLY, Granularity.DAILY, Granularity.MONTHLY
+    Granularity.HOURLY, Granularity.DAILY, Granularity.MONTHLY, Granularity.ANNUAL
 )
 NormalsParameters = parameters(Granularity.NORMALS)
 
@@ -46,9 +48,9 @@ def register(mcp: FastMCP, context: Context) -> None:
         annotations=READ_ONLY,
         output_schema=output_schema(TimeSeriesResult),
         description=cleandoc(f"""
-        Get historical weather data (hourly, daily or monthly) for a weather
-        station, or for any location (lat/lon, optionally elevation), which
-        is computed from nearby weather stations.
+        Get historical weather data (hourly, daily, monthly or annual) for a
+        weather station, or for any location (lat/lon, optionally elevation),
+        which is computed from nearby weather stations.
 
         Date formats and limits by granularity (end is inclusive):
         - hourly: start/end as ISO 8601 date or datetime (e.g. '2024-07-01'
@@ -57,9 +59,14 @@ def register(mcp: FastMCP, context: Context) -> None:
         - daily: start/end as YYYY-MM-DD, required, at most
           {settings.daily_max_days} days.
         - monthly: start/end as YYYY-MM, optional.
+        - annual: start/end as YYYY, optional. Complete years only, so use
+          monthly data for the current year. For long-term trends, use
+          trends=true and a single station with a long record, not lat/lon:
+          the stations which a location is computed from change over the
+          years, which looks like warming or cooling.
 
         Returns `meta` (units, attribution, licenses) and `data`: one row per
-        hour/day/month with data (periods without any data are left out;
+        hour/day/month/year with data (periods without any data are left out;
         missing values within a row are null). For locations, `meta` also has
         the rounded `location` and the `stations` used.
 
@@ -75,8 +82,8 @@ def register(mcp: FastMCP, context: Context) -> None:
         granularity: Annotated[
             str,
             Field(
-                description="hourly, daily or monthly",
-                json_schema_extra={"enum": ["hourly", "daily", "monthly"]},
+                description="hourly, daily, monthly or annual",
+                json_schema_extra={"enum": [str(g) for g in timeseries.SERIES]},
             ),
         ],
         station: OptionalStationId = None,
@@ -84,18 +91,23 @@ def register(mcp: FastMCP, context: Context) -> None:
         lon: Lon = None,
         elevation: Elevation = None,
         start: Annotated[
-            str | None, Field(description="Start of the period (see formats)")
+            str | int | None, Field(description="Start of the period (see formats)")
         ] = None,
         end: Annotated[
-            str | None, Field(description="End of the period, inclusive")
+            str | int | None, Field(description="End of the period, inclusive")
         ] = None,
         parameters: WeatherParameters = None,  # type: ignore[valid-type]
         units: Units = "metric",
         timezone: HourlyTimezone = None,
         model: Model = True,
         sources: Sources = False,
+        anomalies: Anomalies = False,
+        trends: Trends = False,
         context: Context = ContextDep,  # type: ignore[assignment]
     ) -> ToolResult:
+        # Years are often sent as numbers
+        start = None if start is None else str(start)
+        end = None if end is None else str(end)
         if points.is_point(station, lat, lon, elevation):
             return result(
                 points.point_timeseries(
@@ -111,6 +123,8 @@ def register(mcp: FastMCP, context: Context) -> None:
                     model,
                     timezone,
                     sources,
+                    anomalies,
+                    trends,
                 )
             )
         return result(
@@ -125,6 +139,8 @@ def register(mcp: FastMCP, context: Context) -> None:
                 model,
                 timezone,
                 sources,
+                anomalies,
+                trends,
             )
         )
 
@@ -135,12 +151,12 @@ def register(mcp: FastMCP, context: Context) -> None:
         Get climate normals (long-term monthly averages) for a weather
         station or any location (lat/lon, optionally elevation; computed
         from nearby weather stations): one row per month (`time` 1-12).
-        Without start/end, the standard reference period
-        {normals_start}-{normals_end} is used. Custom periods are given as
+        Without start/end, the latest reference period with enough data is
+        used: {normals_start}-{normals_end} or an earlier one. Custom periods are given as
         years and must span at least {settings.normals_min_years} years,
         otherwise no data is returned. `meta.period` is the period
         used, `meta.completeness` the share of available monthly values in
-        percent.
+        percent, `meta.climate` the Köppen-Geiger climate class.
         """),
     )
     @map_errors
@@ -163,7 +179,15 @@ def register(mcp: FastMCP, context: Context) -> None:
         if points.is_point(station, lat, lon, elevation):
             return result(
                 points.point_normals(
-                    context, lat, lon, elevation, start, end, parameters, units, model
+                    context,
+                    lat,
+                    lon,
+                    elevation,
+                    start,
+                    end,
+                    parameters,
+                    units,
+                    model,
                 )
             )
         return result(

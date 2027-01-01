@@ -12,7 +12,7 @@ import pandas as pd
 from meteostat.api.monthly import DEFAULT_PARAMETERS, monthly
 from meteostat.api.point import Point
 from meteostat.api.timeseries import TimeSeries
-from meteostat.core.aggregation import reshape_aggregated
+from meteostat.core.aggregation import AGGREGATIONS, reshape_aggregated
 from meteostat.core.parameters import parameter_service
 from meteostat.core.schema import schema_service
 from meteostat.enumerations import Granularity, Parameter, Provider
@@ -20,14 +20,6 @@ from meteostat.providers.meteostat.monthly import SETTLING_TIME
 from meteostat.typing import Station
 from meteostat.utils.data import aggregate_sources_by
 from meteostat.utils.parsers import parse_year
-
-# How monthly values are aggregated to a year (default: mean)
-AGGREGATIONS: dict[str, str] = {
-    Parameter.TXMN: "min",
-    Parameter.TXMX: "max",
-    Parameter.PRCP: "sum",
-    Parameter.TSUN: "sum",
-}
 
 
 def annual(

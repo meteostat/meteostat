@@ -16,10 +16,14 @@ from meteostat_api.core.models import (
 from meteostat_api.http.dependencies import ContextDep
 from meteostat_api.http.errors import ERROR_RESPONSES
 from meteostat_api.http.params import (
+    AnnualEnd,
+    AnnualStart,
+    AnomaliesQuery,
     DailyEnd,
     DailyStart,
     ElevationQuery,
     HiddenTimezoneQuery,
+    HiddenTrendsQuery,
     HourlyEnd,
     HourlyStart,
     LatQuery,
@@ -55,6 +59,8 @@ def point_hourly(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    anomalies: AnomaliesQuery = None,
+    trends: HiddenTrendsQuery = None,
 ) -> Response:
     """
     Get hourly data for a point
@@ -81,6 +87,8 @@ def point_hourly(
             model,
             timezone,
             sources,
+            anomalies,
+            trends,
         ),
     )
 
@@ -100,6 +108,8 @@ def point_daily(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    anomalies: AnomaliesQuery = None,
+    trends: HiddenTrendsQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -125,6 +135,8 @@ def point_daily(
             model,
             timezone,
             sources,
+            anomalies,
+            trends,
         ),
     )
 
@@ -144,6 +156,8 @@ def point_monthly(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    anomalies: AnomaliesQuery = None,
+    trends: HiddenTrendsQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -169,6 +183,61 @@ def point_monthly(
             model,
             timezone,
             sources,
+            anomalies,
+            trends,
+        ),
+    )
+
+
+@router.get(
+    "/point/annual",
+    response_model=PointTimeSeriesResponse,
+)
+def point_annual(
+    context: ContextDep,
+    lat: LatQuery = None,
+    lon: LonQuery = None,
+    elevation: ElevationQuery = None,
+    start: AnnualStart = None,
+    end: AnnualEnd = None,
+    parameters: ParametersQuery = None,
+    units: UnitsQuery = None,
+    model: ModelQuery = None,
+    sources: SourcesQuery = None,
+    anomalies: AnomaliesQuery = None,
+    trends: HiddenTrendsQuery = None,
+    timezone: HiddenTimezoneQuery = None,
+) -> Response:
+    """
+    Get annual data for a point
+
+    Aggregated from monthly data: the mean of the monthly temperatures and
+    air pressure, the total precipitation and sunshine duration, and the
+    absolute temperature extremes. Only years with data for all twelve months
+    have a value, so the current year isn't included.
+
+    Interpolated from the nearest `MS_API_POINT_STATIONS` (default 10)
+    weather stations within `MS_API_POINT_RADIUS` (default 100 km) that have
+    data for the request, using the library's interpolation. Coordinates are rounded to 3 decimals:
+    `meta.location` has the rounded coordinates and `meta.stations` the
+    stations used, with their distance in meters.
+    """
+    return respond(
+        points.point_timeseries(
+            context,
+            lat,
+            lon,
+            elevation,
+            Granularity.ANNUAL,
+            start,
+            end,
+            parameters,
+            units,
+            model,
+            timezone,
+            sources,
+            anomalies,
+            trends,
         ),
     )
 
@@ -192,7 +261,7 @@ def point_normals(
     Get climate normals for a point
 
     One row per month (`time` 1-12), with `meta.period` and
-    `meta.completeness` like the station endpoint.
+    `meta.completeness` and `meta.climate` like the station endpoint.
 
     Interpolated from the nearest `MS_API_POINT_STATIONS` (default 10)
     weather stations within `MS_API_POINT_RADIUS` (default 100 km) that have

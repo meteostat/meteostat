@@ -33,8 +33,8 @@ def list_parameters(context: Context, units: str | None = None) -> ParametersRes
     """
     system = validation.units(units)
     data = []
-    for granularity, parameters in catalog.PARAMETERS.items():
-        for parameter in parameters:
+    for granularity in catalog.PARAMETERS:
+        for parameter in catalog.allowed_parameters(granularity):
             spec = catalog.parameter_spec(parameter, granularity)
             assert spec is not None
             item = Parameter(

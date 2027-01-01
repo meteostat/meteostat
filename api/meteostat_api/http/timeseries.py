@@ -11,9 +11,13 @@ from meteostat_api.core.models import NormalsResponse, TimeSeriesResponse
 from meteostat_api.http.dependencies import ContextDep
 from meteostat_api.http.errors import ERROR_RESPONSES, NOT_FOUND_RESPONSE
 from meteostat_api.http.params import (
+    AnnualEnd,
+    AnnualStart,
+    AnomaliesQuery,
     DailyEnd,
     DailyStart,
     HiddenTimezoneQuery,
+    HiddenTrendsQuery,
     HourlyEnd,
     HourlyStart,
     ModelQuery,
@@ -25,6 +29,7 @@ from meteostat_api.http.params import (
     SourcesQuery,
     StationPath,
     TimezoneQuery,
+    TrendsQuery,
     UnitsQuery,
 )
 from meteostat_api.http.responses import respond
@@ -49,6 +54,8 @@ def station_hourly(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    anomalies: AnomaliesQuery = None,
+    trends: HiddenTrendsQuery = None,
 ) -> Response:
     """
     Get a weather station's hourly data
@@ -69,6 +76,8 @@ def station_hourly(
             model,
             timezone,
             sources,
+            anomalies,
+            trends,
         ),
     )
 
@@ -86,6 +95,8 @@ def station_daily(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    anomalies: AnomaliesQuery = None,
+    trends: HiddenTrendsQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -103,6 +114,8 @@ def station_daily(
             model,
             timezone,
             sources,
+            anomalies,
+            trends,
         ),
     )
 
@@ -120,6 +133,8 @@ def station_monthly(
     units: UnitsQuery = None,
     model: ModelQuery = None,
     sources: SourcesQuery = None,
+    anomalies: AnomaliesQuery = None,
+    trends: HiddenTrendsQuery = None,
     timezone: HiddenTimezoneQuery = None,
 ) -> Response:
     """
@@ -137,6 +152,51 @@ def station_monthly(
             model,
             timezone,
             sources,
+            anomalies,
+            trends,
+        ),
+    )
+
+
+@router.get(
+    "/stations/{station}/annual",
+    response_model=TimeSeriesResponse,
+)
+def station_annual(
+    context: ContextDep,
+    station: StationPath,
+    start: AnnualStart = None,
+    end: AnnualEnd = None,
+    parameters: ParametersQuery = None,
+    units: UnitsQuery = None,
+    model: ModelQuery = None,
+    sources: SourcesQuery = None,
+    anomalies: AnomaliesQuery = None,
+    trends: TrendsQuery = None,
+    timezone: HiddenTimezoneQuery = None,
+) -> Response:
+    """
+    Get a weather station's annual data
+
+    Aggregated from monthly data: the mean of the monthly temperatures and
+    air pressure, the total precipitation and sunshine duration, and the
+    absolute temperature extremes. Only years with data for all twelve months
+    have a value, so the current year isn't included.
+    """
+    return respond(
+        timeseries.station_timeseries(
+            context,
+            station,
+            Granularity.ANNUAL,
+            start,
+            end,
+            parameters,
+            units,
+            model,
+            timezone,
+            sources,
+            anomalies,
+            trends,
         ),
     )
 
@@ -159,7 +219,7 @@ def station_normals(
 
     One row per month (`time` 1-12). `meta.period` is the reference period
     used and `meta.completeness` the share of available monthly values in
-    percent. Periods shorter than `MS_API_NORMALS_MIN_YEARS` (default 10)
+    percent. `meta.climate` is the Köppen-Geiger climate class. Periods shorter than `MS_API_NORMALS_MIN_YEARS` (default 10)
     return no data.
     """
     return respond(

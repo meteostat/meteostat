@@ -4,7 +4,12 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from meteostat_api.core import validation
-from meteostat_api.core.catalog import PARAMETERS, Granularity, Units
+from meteostat_api.core.catalog import (
+    PARAMETERS,
+    Granularity,
+    Units,
+    allowed_parameters,
+)
 from meteostat_api.core.errors import ValidationError
 
 
@@ -27,7 +32,7 @@ def test_as_list_too_many_items():
 
 
 def test_parameters_too_many():
-    allowed = PARAMETERS[Granularity.HOURLY]
+    allowed = allowed_parameters(Granularity.HOURLY)
     error = _error(
         validation.parameters, [f"x{i}" for i in range(100_000)], Granularity.HOURLY
     )
