@@ -27,6 +27,9 @@
     "noData": "Aucune donnée",
     "someDataMissing": "Certaines données sont manquantes",
     "loadError": "Impossible de charger les données. Vérifiez votre connexion et réessayez.",
+    "busy": "Le serveur est très sollicité en ce moment. Réessayez dans quelques secondes.",
+    "limited": "Trop de requêtes ont été envoyées depuis votre connexion, aucune autre donnée ne peut donc être chargée pour l’instant. Réessayez plus tard.",
+    "limitedUntil": "Trop de requêtes ont été envoyées depuis votre connexion, aucune autre donnée ne peut donc être chargée pour l’instant. Réessayez {time}.",
     "retry": "Réessayer"
   },
   "$meteo": {

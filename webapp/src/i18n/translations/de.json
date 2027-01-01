@@ -27,6 +27,9 @@
     "noData": "Keine Daten",
     "someDataMissing": "Daten unvollständig",
     "loadError": "Die Daten konnten nicht geladen werden. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+    "busy": "Der Server ist gerade stark ausgelastet. Bitte versuchen Sie es in ein paar Sekunden erneut.",
+    "limited": "Über Ihre Internetverbindung kamen zu viele Anfragen, daher können vorerst keine weiteren Daten geladen werden. Bitte versuchen Sie es später erneut.",
+    "limitedUntil": "Über Ihre Internetverbindung kamen zu viele Anfragen, daher können vorerst keine weiteren Daten geladen werden. Bitte versuchen Sie es {time} erneut.",
     "retry": "Erneut versuchen"
   },
   "$meteo": {

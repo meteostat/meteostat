@@ -9,7 +9,7 @@
  */
 import fs from 'node:fs';
 
-const API = 'https://d.meteostat.net/app/proxy/stations/monthly';
+const API = 'https://api.meteostat.net/stations';
 const OUT = new URL('../src/data/stripes.json', import.meta.url);
 
 /** Shared time axis for all stations */
@@ -27,15 +27,15 @@ const STATIONS = [
 
 const result = [];
 for (const { key, id } of STATIONS) {
-  const response = await fetch(`${API}?station=${id}&start=${FIRST_YEAR}-01-01&end=${LAST_YEAR}-12-31`);
+  const response = await fetch(`${API}/${id}/monthly?start=${FIRST_YEAR}-01&end=${LAST_YEAR}-12&parameters=temp`);
   if (!response.ok) throw new Error(`${id}: HTTP ${response.status}`);
-  const { data } = (await response.json()) as { data: { date: string; tavg: number | null }[] };
+  const { data } = (await response.json()) as { data: { time: string; temp: number | null }[] };
 
   const months = new Map<number, number[]>();
-  for (const { date, tavg } of data) {
-    if (tavg === null) continue;
-    const year = Number(date.slice(0, 4));
-    months.set(year, [...(months.get(year) ?? []), tavg]);
+  for (const { time, temp } of data) {
+    if (temp === null) continue;
+    const year = Number(time.slice(0, 4));
+    months.set(year, [...(months.get(year) ?? []), temp]);
   }
 
   const tavg: Record<string, number | null> = {};
