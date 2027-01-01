@@ -97,17 +97,23 @@ const source = computed<Source>(() => ({
 /* The reference station of a place is looked up once a tab needs it (undefined: not yet) */
 const reference = ref<ReferenceStation | null>(null);
 const resolved = ref(false);
+const comparisonError = ref<unknown>(null);
 let lookup: Promise<void> | null = null;
 function resolveReference() {
   lookup ??= findReference({ ...source.value, station: null }, locale.value)
     .then((station) => {
+      // Without a reference station, the place's own data is used
       reference.value = station;
-    })
-    // Without a reference station, the place's own data is used
-    .catch(() => {})
-    .then(() => {
       resolved.value = true;
+    })
+    .catch((error) => {
+      comparisonError.value = error;
     });
+}
+function retryComparison() {
+  lookup = null;
+  comparisonError.value = null;
+  resolveReference();
 }
 const interpolated = computed(() => props.type === 'place' && !props.station);
 watch(
@@ -131,6 +137,8 @@ provide(LOCATION, {
   timezone: props.timezone,
   source,
   comparison,
+  comparisonError,
+  retryComparison,
   reference: computed(() => (interpolated.value ? reference.value : null)),
   tabLink
 });

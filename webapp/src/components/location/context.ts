@@ -31,6 +31,9 @@ export interface LocationContext {
    * The data for comparisons over time: the same station, or a place's reference station. Null while it's determined.
    */
   comparison: ComputedRef<Source | null>;
+  /** Why it couldn't be determined */
+  comparisonError: Ref<unknown>;
+  retryComparison: () => void;
   /** The reference station of a place, if its own data isn't used for comparisons */
   reference: Ref<ReferenceStation | null>;
   /** Link to another tab */
@@ -60,7 +63,8 @@ export const climateOptions = (
 export interface AsyncData<T> {
   data: Ref<T | null>;
   loading: ComputedRef<boolean>;
-  error: Ref<boolean>;
+  /** What went wrong, null if nothing did */
+  error: Ref<unknown>;
   retry: () => void;
 }
 
@@ -71,7 +75,7 @@ export interface AsyncData<T> {
  */
 export function useAsync<T>(load: (signal: AbortSignal) => Promise<T> | null): AsyncData<T> {
   const data = ref(null) as Ref<T | null>;
-  const error = ref(false);
+  const error = ref<unknown>(null);
   const attempt = ref(0);
   let current = 0;
   let controller: AbortController | null = null;
@@ -88,14 +92,14 @@ export function useAsync<T>(load: (signal: AbortSignal) => Promise<T> | null): A
     () => [attempt.value, start()] as const,
     async ([, promise]) => {
       const request = ++current;
-      error.value = false;
+      error.value = null;
       data.value = null;
       if (!promise) return;
       try {
         const result = await promise;
         if (request === current) data.value = result;
-      } catch {
-        if (request === current) error.value = true;
+      } catch (e) {
+        if (request === current) error.value = e ?? new Error('Loading failed');
       }
     },
     { immediate: true }
@@ -106,6 +110,16 @@ export function useAsync<T>(load: (signal: AbortSignal) => Promise<T> | null): A
   });
 
   return { data, error, loading: computed(() => data.value === null && !error.value), retry: () => attempt.value++ };
+}
+
+/** Load the data for comparisons over time, which for places need their reference station first */
+export function useComparison<T>(load: (from: Source) => Promise<T>): AsyncData<T> {
+  const { comparison, comparisonError, retryComparison } = useLocation();
+  const result = useAsync(() => {
+    if (comparisonError.value) return Promise.reject(comparisonError.value);
+    return comparison.value && load(comparison.value);
+  });
+  return { ...result, retry: () => (comparisonError.value ? retryComparison() : result.retry()) };
 }
 
 /** For stations with a short record, once `needed`: a nearby station with a long one */

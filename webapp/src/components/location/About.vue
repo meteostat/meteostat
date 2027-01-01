@@ -32,7 +32,7 @@
     <template v-if="levels.length > 1" #actions>
       <Pills v-model="level" class="d-none d-md-inline-flex" :options="levelOptions" :label="t('history.resolution')" />
     </template>
-    <LoadError v-if="error" @retry="retry" />
+    <LoadError v-if="error" :error="error" @retry="retry" />
     <Skeleton v-else-if="!inventory" :height="420" />
     <p v-else-if="!levels.length" class="chart-note mt-0">{{ t('about.noData') }}</p>
     <template v-else>
@@ -88,7 +88,7 @@
   </Section>
 
   <Section v-if="nearby.length || nearbyError" id="nearby" :title="t('nearbyStations')">
-    <LoadError v-if="nearbyError" @retry="retryNearby" />
+    <LoadError v-if="nearbyError" :error="nearbyError" @retry="retryNearby" />
     <ul v-else class="about-nearby">
       <li v-for="other in nearby" :key="other.id">
         <router-link :to="$lp(`/station/${other.id}`)">{{ stationLabel(other, format.locale.value) }}</router-link>

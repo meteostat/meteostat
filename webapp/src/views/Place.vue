@@ -50,7 +50,7 @@
   </template>
   <NotFound v-else-if="notFound" />
   <div v-else-if="error" class="container my-5">
-    <LoadError @retry="load" />
+    <LoadError :error="error" @retry="load" />
   </div>
 </template>
 
@@ -89,7 +89,7 @@ const { $loading, $loaded } = getCurrentInstance()!.appContext.config.globalProp
 const place = ref<Place | null>(null);
 /** The API does not know this place */
 const notFound = ref(false);
-const error = ref(false);
+const error = ref<unknown>(null);
 /** Number of stations to choose from */
 const NEARBY = 7;
 /** Nearby weather stations */
@@ -102,7 +102,7 @@ useHead({
 });
 
 async function load() {
-  error.value = false;
+  error.value = null;
   $loading('meta');
   try {
     const { data } = await fetchJson(`${API}/app/places/${route.params.id}?lang=${locale.value}`);
@@ -113,7 +113,7 @@ async function load() {
   } catch (e) {
     // Unknown place: 404 page; offline, timeout or server error: retry
     if (e instanceof ApiError && e.status === 404) notFound.value = true;
-    else error.value = true;
+    else error.value = e;
   } finally {
     $loaded('meta');
   }

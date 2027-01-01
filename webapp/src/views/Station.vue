@@ -33,7 +33,7 @@
   </LocationPage>
   <NotFound v-else-if="notFound" />
   <div v-else-if="error" class="container my-5">
-    <LoadError @retry="load" />
+    <LoadError :error="error" @retry="load" />
   </div>
 </template>
 
@@ -62,7 +62,7 @@ const station = ref<Station | null>(null);
 const name = computed(() => (station.value ? stationLabel(station.value, locale.value) : ''));
 /** The API does not know this station */
 const notFound = ref(false);
-const error = ref(false);
+const error = ref<unknown>(null);
 /** Date of the last commit to the station's file (null if unknown) */
 const modified = ref<string | undefined>();
 
@@ -71,7 +71,7 @@ useHead({
 });
 
 async function load() {
-  error.value = false;
+  error.value = null;
   $loading('meta');
   try {
     station.value = await fetchStation(String(route.params.id));
@@ -79,7 +79,7 @@ async function load() {
   } catch (e) {
     // Unknown station: 404 page; offline, timeout or server error: retry
     if (e instanceof ApiError && e.status === 404) notFound.value = true;
-    else error.value = true;
+    else error.value = e;
   } finally {
     $loaded('meta');
   }
