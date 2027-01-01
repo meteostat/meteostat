@@ -6,6 +6,9 @@ from meteostat.enumerations import Granularity, Parameter, Unit
 from meteostat.typing import ParameterSpec
 from meteostat.utils.validators import maximum, minimum
 
+# The records are -89.2 °C (Vostok, 1983) and 56.7 °C (Death Valley, 1913). Wider
+# limits let placeholders for missing values (-99.9, -99) and broken sensors pass.
+TEMPERATURE_LIMITS = [minimum(-90), maximum(57)]
 
 DEFAULT_PARAMETERS = [
     ParameterSpec(
@@ -14,7 +17,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.HOURLY,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TEMP,
@@ -22,7 +25,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.DAILY,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TEMP,
@@ -30,7 +33,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.MONTHLY,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TEMP,
@@ -38,7 +41,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.ANNUAL,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TEMP,
@@ -46,7 +49,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.NORMALS,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TMIN,
@@ -54,7 +57,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.DAILY,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TMIN,
@@ -62,7 +65,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.MONTHLY,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TMIN,
@@ -70,7 +73,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.ANNUAL,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TMIN,
@@ -78,7 +81,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.NORMALS,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TMAX,
@@ -86,7 +89,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.DAILY,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TMAX,
@@ -94,7 +97,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.MONTHLY,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TMAX,
@@ -102,7 +105,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.ANNUAL,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TMAX,
@@ -110,7 +113,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.NORMALS,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TXMN,
@@ -118,7 +121,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.MONTHLY,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TXMN,
@@ -126,7 +129,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.ANNUAL,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TXMN,
@@ -134,7 +137,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.NORMALS,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TXMX,
@@ -142,7 +145,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.MONTHLY,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TXMX,
@@ -150,7 +153,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.ANNUAL,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.TXMX,
@@ -158,7 +161,7 @@ DEFAULT_PARAMETERS = [
         granularity=Granularity.NORMALS,
         unit=Unit.CELSIUS,
         dtype="Float64",
-        validators=[minimum(-100), maximum(65)],
+        validators=TEMPERATURE_LIMITS,
     ),
     ParameterSpec(
         id=Parameter.DWPT,
