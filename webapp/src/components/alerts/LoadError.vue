@@ -1,7 +1,7 @@
 <template>
   <div class="load-error" role="alert">
     <icon :icon="['fas', 'exclamation-circle']" class="load-error-icon" />
-    <p class="load-error-text">{{ t('$phrases.loadError') }}</p>
+    <p class="load-error-text">{{ message }}</p>
     <button type="button" class="btn btn-light" @click="$emit('retry')">
       <icon :icon="['fas', 'redo']" class="me-2" />
       {{ t('$phrases.retry') }}
@@ -10,18 +10,46 @@
 </template>
 
 <script lang="ts">
-import { defineComponent } from 'vue';
+import { computed, defineComponent, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { ApiError } from '~/utils/api';
 
-/** A request failed (offline, timeout, server error): explain and offer a retry */
+/**
+ * A request failed (offline, timeout, server error, too many requests): explain, say when to try
+ * again if that's known, and offer a retry
+ */
 export default defineComponent({
   name: 'LoadError',
 
+  props: {
+    /** What went wrong, for a more precise explanation */
+    error: { type: null, default: null }
+  },
+
   emits: ['retry'],
 
-  setup() {
-    const { t } = useI18n();
-    return { t };
+  setup(props) {
+    const { t, locale } = useI18n();
+
+    // The remaining time goes on while the message is shown
+    const now = ref(Date.now());
+    let timer: ReturnType<typeof setInterval> | undefined;
+    onMounted(() => (timer = setInterval(() => (now.value = Date.now()), 15_000)));
+    onBeforeUnmount(() => clearInterval(timer));
+
+    const message = computed(() => {
+      const error = props.error;
+      if (!(error instanceof ApiError)) return t('$phrases.loadError');
+      if (error.status === 503) return t('$phrases.busy');
+      if (error.status !== 429) return t('$phrases.loadError');
+      if (error.retryAt === undefined) return t('$phrases.limited');
+      const minutes = Math.max(1, Math.ceil((error.retryAt - Math.max(now.value, Date.now())) / 60_000));
+      const format = new Intl.RelativeTimeFormat(locale.value);
+      const time = minutes <= 90 ? format.format(minutes, 'minute') : format.format(Math.ceil(minutes / 60), 'hour');
+      return t('$phrases.limitedUntil', { time });
+    });
+
+    return { t, message };
   }
 });
 </script>

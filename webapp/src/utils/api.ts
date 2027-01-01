@@ -9,11 +9,19 @@ export type ApiErrorKind = 'timeout' | 'network' | 'http' | 'parse';
 export class ApiError extends Error {
   constructor(
     readonly kind: ApiErrorKind,
-    readonly status?: number
+    readonly status?: number,
+    /** When the request may be repeated (ms since 1970), if the API says so */
+    readonly retryAt?: number
   ) {
     super(status ? `API request failed (${kind} ${status})` : `API request failed (${kind})`);
     this.name = 'ApiError';
   }
+}
+
+/** `Retry-After` of a response in seconds (the API doesn't send dates) */
+function retryTime(response: Response): number | undefined {
+  const seconds = Number(response.headers.get('retry-after') ?? NaN);
+  return Number.isFinite(seconds) ? Date.now() + seconds * 1000 : undefined;
 }
 
 /** Default time a request (including reading the body) may take before it's aborted */
@@ -47,7 +55,7 @@ export async function fetchJson<T = any>(
     } catch {
       throw failure('network');
     }
-    if (!response.ok) throw new ApiError('http', response.status);
+    if (!response.ok) throw new ApiError('http', response.status, retryTime(response));
     try {
       return (await response.json()) as T;
     } catch {

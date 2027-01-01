@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { API, cachedJson, fetchReference, fetchAnnual, isStationId, seriesUrl, stationLabel } from './meteostat';
+import type { ApiError } from './api';
 
 const POINT = { station: null, lat: 52.52, lon: 13.405, elevation: 34.4 };
 
@@ -141,6 +142,30 @@ describe('busy API', () => {
     await vi.advanceTimersByTimeAsync(7000);
     await failed;
     expect(fetch).toHaveBeenCalledTimes(6);
+  });
+
+  it('does not repeat requests over the hourly or daily limit', async () => {
+    const fetch = vi.fn(async () => new Response('', { status: 429, headers: { 'retry-after': '1500' } }));
+    vi.stubGlobal('fetch', fetch);
+    const error = (await cachedJson('https://example.com/quota').catch((e) => e)) as ApiError;
+    expect(error.status).toBe(429);
+    expect(Math.round((error.retryAt! - Date.now()) / 1000)).toBe(1500);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes room at once if a request is aborted before it is repeated', async () => {
+    const fetch = vi.fn(async (url: string) =>
+      url.includes('busy') ? new Response('', { status: 429 }) : new Response('{}')
+    );
+    vi.stubGlobal('fetch', fetch);
+    const controller = new AbortController();
+    const outdated = [1, 2, 3].map((i) =>
+      cachedJson(`${API}/point/daily?busy=${i}`, controller.signal).catch((e) => e)
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    controller.abort();
+    await expect(cachedJson(`${API}/point/daily?new`)).resolves.toEqual({});
+    expect((await Promise.all(outdated)).map((e) => (e as Error).name)).toEqual(Array(3).fill('AbortError'));
   });
 });
 

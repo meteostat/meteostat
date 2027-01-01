@@ -15,7 +15,9 @@ describe('sourceUrl', () => {
   });
 
   it('leaves out a missing elevation and rounds a fractional one', () => {
-    expect(sourceUrl(API, 'hourly', null, { lat: 1, lon: 2, alt: null })).toBe(`${API}/app/proxy/point/hourly?lat=1&lon=2`);
+    expect(sourceUrl(API, 'hourly', null, { lat: 1, lon: 2, alt: null })).toBe(
+      `${API}/app/proxy/point/hourly?lat=1&lon=2`
+    );
     expect(sourceUrl(API, 'hourly', null, { lat: 1, lon: 2 })).toBe(`${API}/app/proxy/point/hourly?lat=1&lon=2`);
     expect(sourceUrl(API, 'hourly', null, { lat: 1, lon: 2, alt: 12.6 })).toBe(
       `${API}/app/proxy/point/hourly?lat=1&lon=2&alt=13`
