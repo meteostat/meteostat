@@ -5,6 +5,8 @@ The Network Service provides methods to send HTTP requests
 considering the Meteostat configuration.
 """
 
+import os
+import threading
 import time
 from io import BytesIO
 from typing import Any, Optional
@@ -25,6 +27,23 @@ def get_user_agent(default: Optional[str] = None) -> Optional[str]:
     ``config.user_agent``. None if none is set.
     """
     return default or config.user_agent
+
+
+_local = threading.local()
+
+
+def get_session() -> requests.Session:
+    """
+    Get the session of the current thread
+
+    It keeps connections open, so that several files of a host are downloaded
+    without connecting again. Sessions are not shared between threads, nor with
+    forked processes.
+    """
+    if getattr(_local, "pid", None) != os.getpid():
+        _local.session = requests.Session()
+        _local.pid = os.getpid()
+    return _local.session
 
 
 class NetworkService:
@@ -65,9 +84,9 @@ class NetworkService:
 
         for attempt in range(max_retries + 1):
             try:
-                response = requests.get(
+                response = get_session().get(
                     url,
-                    params,
+                    params=params,
                     headers=headers,
                     stream=stream,
                     proxies=config.network_proxies,
