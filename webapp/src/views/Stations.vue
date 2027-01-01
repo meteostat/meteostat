@@ -882,9 +882,11 @@ onMounted(load);
     align-items: center;
     gap: 0.6rem;
     min-width: 0;
-    padding: 0.55rem 0;
+    // The same as the stations in the lists above
+    margin: 0 -0.6rem;
+    padding: 0.55rem 0.6rem;
     border: 0;
-    border-bottom: 1px solid var(--ms-surface-2);
+    border-radius: 8px;
     background: none;
     color: var(--ms-ink);
     font-size: 0.875rem;
@@ -893,7 +895,7 @@ onMounted(load);
     &:hover,
     &:focus-visible {
       outline: 0;
-      border-color: var(--ms-primary);
+      background: var(--ms-surface);
       color: var(--ms-primary);
     }
 
