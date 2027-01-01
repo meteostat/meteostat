@@ -8,6 +8,8 @@ import { createMeteostatApp } from './app';
 import { extractLocaleFromPath, SUPPORTED_LOCALES } from './i18n';
 import { activatePreferredLocale, initLocales, isEnglishOnlyPath, loadedLocale } from './i18n/path';
 import { preloadContent } from './docs/pages';
+import { devSiteRedirect } from './seo/redirects';
+import { SITE_URL } from './seo/meta';
 import 'v-calendar/style.css';
 import './style/default.scss';
 
@@ -62,6 +64,13 @@ const useChart = async () => {
 
 async function bootstrap(): Promise<void> {
   const { pathname, search, hash } = window.location;
+
+  // Former docs site: the worker, which browsers usually bypass, answers these with a 301
+  if (window.location.hostname === 'dev.meteostat.net') {
+    window.location.replace(`${SITE_URL}${devSiteRedirect(pathname)}${search}`);
+    return;
+  }
+
   const englishOnly = isEnglishOnlyPath(pathname);
 
   // The docs are English-only; every other URL carries a locale prefix (/station/10637 -> /en/station/10637)
