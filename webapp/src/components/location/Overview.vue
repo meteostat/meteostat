@@ -1,10 +1,10 @@
 <template>
-  <LoadError v-if="error" @retry="retry" />
+  <LoadError v-if="error" :error="error" @retry="retry" />
 
   <template v-else>
     <!-- Climate normals -->
     <Section
-      v-if="!normalsData.error.value"
+      v-if="!normalsError"
       id="typical"
       first
       :title="t('overview.typical')"
@@ -28,12 +28,13 @@
         :alternative="alternative"
       />
     </Section>
+    <LoadError v-else-if="!monthlyError" :error="normalsError" @retry="retry" />
 
     <div class="dash-slot">
       <Ad slot-id="3216865845" />
     </div>
 
-    <LoadError v-if="monthlyError || normalsData.error.value" class="mt-4" @retry="retry" />
+    <LoadError v-if="monthlyError" :error="monthlyError" class="mt-4" @retry="retry" />
 
     <!-- Last months compared with the normals -->
     <Section v-else id="months" :title="t('overview.last12')" :subtitle="monthsPeriod">
@@ -96,7 +97,7 @@
     </Section>
 
     <!-- Long term: warming stripes and records -->
-    <LoadError v-if="historyError" class="mt-4" @retry="retry" />
+    <LoadError v-if="historyError" :error="historyError" class="mt-4" @retry="retry" />
     <div v-else class="dash-pair">
       <Section id="stripes" class="stripes-section" :title="t('overview.stripes')">
         <template v-if="stripes.length" #tools>
@@ -185,7 +186,7 @@ import {
   valueAxis
 } from './chart';
 import Climograph from './Climograph.vue';
-import { climateOptions, useAlternative, useAsync, useLocation } from './context';
+import { climateOptions, useAlternative, useAsync, useComparison, useLocation } from './context';
 import { useFormat } from './format';
 import KpiRow, { type Kpi } from './KpiRow.vue';
 import Placeholder from './Placeholder.vue';
@@ -199,7 +200,7 @@ import WarmingStripes from './WarmingStripes.vue';
 const { t } = useI18n();
 const format = useFormat();
 const { settings } = format;
-const { source, comparison, reference, tabLink } = useLocation();
+const { source, reference, tabLink } = useLocation();
 
 /* Data ----------------------------------------------------------------------- */
 
@@ -217,11 +218,10 @@ const monthly = monthlyData.data;
 const monthlyError = monthlyData.error;
 const normalsData = useAsync(() => fetchSeries('normals', source.value, climateOptions(source.value, settings)));
 const normals = normalsData.data;
+const normalsError = normalsData.error;
 
 /* Warming stripes and records: a place's reference station */
-const historyData = useAsync(() => {
-  const from = comparison.value;
-  if (!from) return null;
+const historyData = useComparison((from) => {
   const options = climateOptions(from, settings);
   return Promise.all([fetchSeries('monthly', from, options), fetchAnnual(from, options)]).then(([monthly, annual]) => ({
     monthly,
@@ -232,7 +232,7 @@ const history = historyData.data;
 const historyError = historyData.error;
 
 const requests = [monthlyData, normalsData, historyData];
-const error = computed(() => requests.every((request) => request.error.value));
+const error = computed(() => (requests.every((request) => request.error.value) ? monthlyError.value : null));
 const retry = () => requests.forEach((request) => request.error.value && request.retry());
 
 /* Last months ---------------------------------------------------------------- */

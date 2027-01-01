@@ -166,15 +166,15 @@ export const known = (
 
 /**
  * Without a few isolated years long before the actual record: starts where at least half of the
- * following 20 years have a value
+ * following 20 years have a value. Records without such a period stay as they are.
  */
 export function trimIsolated(values: YearValue[]): YearValue[] {
   const start = values.findIndex((v, i) => {
     if (v.value === null) return false;
     const window = values.slice(i, i + 20);
-    return known(window).length * 2 >= window.length;
+    return window.length === 20 && known(window).length >= 10;
   });
-  return start < 0 ? [] : values.slice(start);
+  return start < 0 ? values : values.slice(start);
 }
 
 /** Share of years a period needs to have to count as covered */

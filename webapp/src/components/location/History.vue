@@ -56,7 +56,7 @@
 
   <slot v-if="stations.length" name="notice" :sources="stations" />
 
-  <LoadError v-if="error" class="mt-3" @retry="retry" />
+  <LoadError v-if="error" :error="error" class="mt-3" @retry="retry" />
 
   <template v-else-if="!rows">
     <Skeleton :height="100" class="mt-3" />
@@ -324,6 +324,7 @@ const rows = computed<Row[] | null>(() => data.value && fillGaps(data.value.data
 const COLUMNS: Parameter[] = [
   'coco',
   'temp',
+  'dwpt',
   'tmin',
   'tmax',
   'txmn',
@@ -915,6 +916,7 @@ const columns = computed<TableColumn[]>(() => {
   const hourly = resolution.value === 'hourly';
   const all: TableColumn[] = [
     { key: 'temp', label: t('$meteo.temp'), unit: unitOf('temp'), digits: 1 },
+    { key: 'dwpt', label: t('$params.dwpt'), digits: 1 },
     { key: 'tmin', label: t('history.columns.min'), digits: 1 },
     { key: 'tmax', label: t('history.columns.max'), digits: 1 },
     { key: 'txmn', label: t('history.columns.lowest'), digits: 1 },

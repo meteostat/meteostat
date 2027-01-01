@@ -17,7 +17,8 @@ import {
   rowNormals,
   shiftRange,
   summarize,
-  timeTicks
+  timeTicks,
+  type Resolution
 } from './history';
 
 const range = (text: string) => parseRange(text)!;
@@ -80,7 +81,8 @@ describe('defaultRange', () => {
 });
 
 describe('shiftRange', () => {
-  const shift = (text: string, direction: 1 | -1) => rangeQuery(shiftRange(range(text), direction));
+  const shift = (text: string, direction: 1 | -1, resolution: Resolution = 'daily') =>
+    rangeQuery(shiftRange(range(text), direction, resolution));
   it('keeps calendar months and years', () => {
     expect(shift('2026-03-01/2026-03-31', -1)).toBe('2026-02-01/2026-02-28');
     expect(shift('2026-02-01/2026-02-28', 1)).toBe('2026-03-01/2026-03-31');
@@ -100,6 +102,10 @@ describe('shiftRange', () => {
     expect(next('2026-12-01/2026-12-31', 'daily')).toBe('2027-01-01/2027-01-31');
     expect(next('2026-12-24/2026-12-30', 'hourly')).toBe('2026-12-31/2027-01-06');
     expect(next('2027-01-02/2027-01-08', 'hourly')).toBeNull();
+  });
+  it('keeps hourly ranges short enough', () => {
+    expect(shift('2026-06-01/2026-06-30', 1, 'hourly')).toBe('2026-07-01/2026-07-30');
+    expect(shift('2026-06-01/2026-06-30', -1, 'hourly')).toBe('2026-05-02/2026-05-31');
   });
   it('moves other ranges by their length', () => {
     expect(shift('2026-03-02/2026-03-08', -1)).toBe('2026-02-23/2026-03-01');
@@ -154,6 +160,21 @@ describe('fillGaps', () => {
     expect(india[5].temp).toBe(1);
   });
   it('is empty without any data', () => {
+    // Venezuela moved its clocks from -04:30 to -04:00 on 1 May 2016, 02:30
+    const caracas = [
+      { time: '2016-05-01T00:30:00-04:30', temp: 1 },
+      { time: '2016-05-01T01:30:00-04:30', temp: 2 },
+      { time: '2016-05-01T03:00:00-04:00', temp: 3 },
+      { time: '2016-05-01T05:00:00-04:00', temp: 4 }
+    ];
+    const filled = fillGaps(caracas, 'hourly', range('2016-05-01/2016-05-01'));
+    expect(filled.slice(0, 5).map((row) => [row.time.slice(11), row.temp])).toEqual([
+      ['00:30', 1],
+      ['01:30', 2],
+      ['03:00', 3],
+      ['04:00', null],
+      ['05:00', 4]
+    ]);
     expect(fillGaps([], 'daily', range('2026-01-01/2026-01-03'))).toEqual([]);
   });
 });

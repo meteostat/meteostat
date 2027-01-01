@@ -187,14 +187,32 @@ async function queued<T>(load: () => Promise<T>, signal: AbortSignal): Promise<T
   }
 }
 
-/** Repeat requests which were rejected because of too many at a time, e.g. from another tab */
-async function patient<T>(load: () => Promise<T>): Promise<T> {
+const wait = (time: number, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal.aborted) return reject(signal.reason);
+    const abort = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', abort);
+      resolve();
+    }, time);
+    signal.addEventListener('abort', abort, { once: true });
+  });
+
+/**
+ * Repeat requests which were rejected because of too many at a time, e.g. from another tab. Not if
+ * the hourly or daily limit is reached: then the API says how long to wait.
+ */
+async function patient<T>(load: () => Promise<T>, signal: AbortSignal): Promise<T> {
   for (const delay of RETRY_DELAYS) {
     try {
       return await load();
     } catch (error) {
       if (!(error instanceof ApiError && (error.status === 429 || error.status === 503))) throw error;
-      await new Promise((resolve) => setTimeout(resolve, delay));
+      if (error.retryAt !== undefined && error.retryAt > Date.now() + delay) throw error;
+      await wait(delay, signal);
     }
   }
   return load();
@@ -229,7 +247,8 @@ export function cachedJson<T>(url: string, signal?: AbortSignal): Promise<T> {
     return use(entry, signal);
   }
   const controller = new AbortController();
-  const load = () => patient(() => fetchJson<T>(url, { timeout: TIMEOUT, signal: controller.signal }));
+  const load = () =>
+    patient(() => fetchJson<T>(url, { timeout: TIMEOUT, signal: controller.signal }), controller.signal);
   const promise = HEAVY.some((prefix) => url.startsWith(prefix)) ? queued(load, controller.signal) : load();
   const added: CacheEntry = { time: Date.now(), promise, controller, users: 0, settled: false };
   cache.delete(url);

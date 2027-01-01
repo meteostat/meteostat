@@ -111,10 +111,13 @@ export function defaultRange(resolution: Resolution, last: Date | null, today = 
   return last && last < rolling.start ? until(last) : rolling;
 }
 
-/** The previous (-1) or next (1) period: calendar months and years stay such */
-export function shiftRange(range: DateRange, direction: 1 | -1): DateRange {
+/**
+ * The previous (-1) or next (1) period: calendar months and years stay such. Not for hourly data,
+ * which is limited to 30 days.
+ */
+export function shiftRange(range: DateRange, direction: 1 | -1, resolution: Resolution): DateRange {
   const { start, end } = range;
-  if (wholeMonths(range)) {
+  if (resolution !== 'hourly' && wholeMonths(range)) {
     const months = differenceInCalendarMonths(end, start) + 1;
     if (months % 12 === 0) {
       const years = (months / 12) * direction;
@@ -131,7 +134,7 @@ export const FORECAST_DAYS = 7;
 
 /** The next period, as long as it has data: null without a complete month or enough complete years */
 export function nextRange(range: DateRange, resolution: Resolution, today = new Date()): DateRange | null {
-  const next = shiftRange(range, 1);
+  const next = shiftRange(range, 1, resolution);
   const last = addDays(today, FORECAST_DAYS);
   if (next.start > last || !isAllowed(resolution, next, today)) return null;
   if (resolution === 'monthly' && next.start >= startOfMonth(today)) return null;
@@ -150,16 +153,18 @@ const offset = (time: string) => time.slice(19);
 
 /**
  * Rows for each hour, day, month or year of the range: the API leaves out those without any data.
- * Hours skipped or repeated when the clocks change stay as they are.
+ * Hours skipped or repeated when the clocks change stay as they are. Hours are compared without the
+ * minutes: some time zones are off by half an hour, and a few have changed that.
  */
 export function fillGaps(rows: Row[], resolution: Resolution, range: DateRange): Row[] {
   if (!rows.length) return [];
+  const keyOf = (time: string) => (resolution === 'hourly' ? time.slice(0, 13) : time);
   const byTime = new Map<string, Row[]>();
   for (const row of rows) {
-    const time = label(row.time, resolution);
-    byTime.set(time, [...(byTime.get(time) ?? []), { ...row, time }]);
+    const key = keyOf(row.time);
+    byTime.set(key, [...(byTime.get(key) ?? []), { ...row, time: label(row.time, resolution) }]);
   }
-  const offsets = new Map(rows.map((row) => [label(row.time, resolution), offset(row.time)]));
+  const offsets = new Map(rows.map((row) => [keyOf(row.time), offset(row.time)]));
   const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))].filter((key) => key !== 'time');
   const empty = Object.fromEntries(columns.map((key) => [key, null]));
 
@@ -173,22 +178,22 @@ export function fillGaps(rows: Row[], resolution: Resolution, range: DateRange):
     // In UTC, so that the browser's own time zone doesn't matter
     const first = Date.parse(`${isoDate(range.start)}T00:00:00Z`);
     const steps = rangeDays(range) * (resolution === 'hourly' ? 24 : 1);
-    // Some time zones are off by half an hour
-    const minutes = resolution === 'hourly' ? Number(label(rows[0].time, resolution).slice(14, 16)) : 0;
     const step = resolution === 'hourly' ? 3_600_000 : 86_400_000;
     for (let i = 0; i < steps; i++) {
-      times.push(
-        new Date(first + i * step + minutes * 60_000).toISOString().slice(0, resolution === 'hourly' ? 16 : 10)
-      );
+      times.push(new Date(first + i * step).toISOString().slice(0, resolution === 'hourly' ? 13 : 10));
     }
   }
 
+  let minutes = rows[0].time.slice(13, 16);
   return times.flatMap((time, i) => {
     const existing = byTime.get(time);
-    if (existing) return existing;
+    if (existing) {
+      minutes = existing.at(-1)!.time.slice(13, 16);
+      return existing;
+    }
     const [before, after] = [offsets.get(times[i - 1]), offsets.get(times[i + 1])];
     if (resolution === 'hourly' && before && after && before !== after) return [];
-    return [{ time, ...empty } as Row];
+    return [{ time: resolution === 'hourly' ? time + minutes : time, ...empty } as Row];
   });
 }
 

@@ -7,6 +7,7 @@ const ORDER = [
   'tmax',
   'txmn',
   'txmx',
+  'dwpt',
   'rhum',
   'prcp',
   'snwd',
