@@ -16,7 +16,10 @@ export const docsRoutes: RouteRecordRaw = {
       name: 'Doc',
       component: () => import('./DocPage.vue'),
       // Removed pages (the worker, which browsers usually bypass, answers these with a 301)
-      beforeEnter: (to) => docsRedirect(to.path) ?? true
+      beforeEnter: (to) => {
+        const path = docsRedirect(to.path);
+        return path ? { path, query: to.query, hash: to.hash } : true;
+      }
     }
   ]
 };
