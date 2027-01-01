@@ -40,10 +40,10 @@
           href="#"
           @click.prevent="emit('change', s.id)"
         >
-          <span class="d-inline-block text-truncate me-3" :class="{ 'text-muted': !s.active && s.id !== selected }">
+          <span class="d-inline-block text-truncate me-3">
             {{ s.name }}
           </span>
-          <span class="station-selector-distance ms-auto">{{ Math.round(s.distance / 1000) }} km</span>
+          <span class="station-selector-distance ms-auto">{{ distance(s.distance / 1000) }}</span>
         </a>
       </li>
     </ul>
@@ -53,6 +53,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useFormat } from '~/components/location/format';
 
 /**
  * Picks the source of a place's data: interpolated point data for the place itself (default),
@@ -61,7 +62,7 @@ import { useI18n } from 'vue-i18n';
 const props = defineProps<{
   /** Name of the place, for the explanation */
   place: string;
-  stations: Array<Record<string, any>>;
+  stations: Array<{ id: string; name: string; distance: number }>;
   /** ID of the selected station; null: interpolated point data */
   selected: string | null;
   /** Open the menu towards the left (near the right edge of the page) */
@@ -69,6 +70,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ change: [station: string | null] }>();
 const { t } = useI18n();
+const { distance } = useFormat();
 
 const label = computed(() =>
   props.selected
@@ -92,11 +94,23 @@ const label = computed(() =>
   white-space: nowrap;
   // Generate the caret automatically
   @include caret();
+
+  // Phones: only the icon
+  @include media-breakpoint-down(md) {
+    &::after {
+      display: none;
+    }
+  }
 }
 
 .station-selector-name {
   display: inline-block;
   max-width: 160px;
+
+  // Phones: the tabs need the space, the icon tells whether a station is selected
+  @include media-breakpoint-down(md) {
+    display: none;
+  }
 
   // Tablets: the sub-navbar also holds the tabs and the date range
   @include media-breakpoint-only(md) {

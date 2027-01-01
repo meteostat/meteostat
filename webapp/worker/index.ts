@@ -20,16 +20,16 @@ import { SUPPORTED_LOCALES, DEFAULT_LOCALE } from '../src/i18n/locales';
 import {
   appTitle,
   appDescription,
-  dashboardTitle,
-  stationName,
-  stationDescription,
-  placeDescription,
+  locationTitle,
+  locationDescription,
   mapsTitle,
   mapsDescription,
   localizedUrl,
   alternateLinks,
   SITE_URL
 } from '../src/seo/meta';
+import { LOCATION_TABS, isHistoryQuery, tabPath, type LocationTab } from '../src/seo/tabs';
+import { inventoryRange, type Granularity, type InventoryRow } from '../src/utils/inventory';
 import metaLabels from '../src/components/panels/Meta.i18n.json';
 import { devSiteRedirect, blogRedirect, docsRedirect } from '../src/seo/redirects';
 
@@ -37,14 +37,10 @@ interface Env {
   ASSETS: Fetcher;
   /** Meteostat API base URL (wrangler.jsonc vars; overridable for testing) */
   API_BASE?: string;
-  /** Search and places API base URL (GeoNames places) */
-  PLACES_API_BASE?: string;
 }
 
-const DEFAULT_API = 'https://d.meteostat.net';
+const DEFAULT_API = 'https://api.meteostat.net';
 let API = DEFAULT_API;
-const DEFAULT_PLACES_API = 'https://api.meteostat.net';
-let PLACES_API = DEFAULT_PLACES_API;
 const API_TIMEOUT_MS = 4000;
 const API_CACHE_TTL = 60 * 60 * 24; // 1 day at the edge
 
@@ -99,9 +95,9 @@ type ApiResult<T> = { ok: true; data: T | null } | { ok: false };
  * Fetch from the Meteostat API. Distinguishes "does not exist" (ok + null) from
  * "API unavailable" (not ok) so an API outage never turns pages into 404s.
  */
-async function api<T>(path: string, base: string = API): Promise<ApiResult<T>> {
+async function api<T>(path: string): Promise<ApiResult<T>> {
   try {
-    const response = await fetch(`${base}${path}`, {
+    const response = await fetch(`${API}${path}`, {
       headers: { origin: SITE_URL },
       cf: { cacheTtl: API_CACHE_TTL, cacheEverything: true },
       signal: AbortSignal.timeout(API_TIMEOUT_MS)
@@ -109,9 +105,7 @@ async function api<T>(path: string, base: string = API): Promise<ApiResult<T>> {
     if (response.status === 404) return { ok: true, data: null };
     if (!response.ok) return { ok: false };
     const json = (await response.json()) as { data?: unknown };
-    // Unknown stations return null, unknown places return []
-    const data = json?.data && !Array.isArray(json.data) ? (json.data as T) : null;
-    return { ok: true, data };
+    return { ok: true, data: (json?.data as T | undefined) ?? null };
   } catch {
     return { ok: false };
   }
@@ -151,34 +145,37 @@ function notFound(locale: string): PageMeta {
 
 interface Station {
   id: string;
-  name: Record<string, string>;
+  name: string;
+  names?: Record<string, string>;
   country: string;
   region: string | null;
-  identifier?: { national?: string; wmo?: string; icao?: string };
-  location: { latitude: number; longitude: number; elevation: number | null };
-  timezone: string;
-  inventory?: Record<string, { start: string | number | null; end: string | number | null }>;
+  latitude: number;
+  longitude: number;
+  elevation: number | null;
+  timezone: string | null;
+  identifiers?: Record<string, string>;
 }
 
-async function stationPage(locale: string, id: string): Promise<PageMeta> {
-  const path = `/station/${id}`;
-  const result = await api<Station>(`/app/proxy/stations/meta?id=${encodeURIComponent(id)}`);
+async function stationPage(locale: string, id: string, tab: LocationTab): Promise<PageMeta> {
+  const path = `/station/${id}${tabPath(tab)}`;
+  const endpoint = `/stations/${encodeURIComponent(id)}`;
+  const [result, inventory] = await Promise.all([api<Station>(endpoint), api<InventoryRow[]>(`${endpoint}/inventory`)]);
   if (!result.ok) return defaultPage(locale, path, true);
   const station = result.data;
   if (!station?.id) return notFound(locale);
 
-  const name = stationName(station.name, locale);
-  const description = stationDescription(name, station.country, locale);
+  const name = station.names?.[locale] || station.name;
+  const description = locationDescription(tab, 'station', name, station.country, locale);
   const l = labels(locale);
-  const range = (key: string) => {
-    const r = station.inventory?.[key];
-    return r?.start && r?.end ? `${r.start} – ${r.end}` : null;
+  const range = (granularity: Granularity) => {
+    const period = inventory.ok && inventory.data ? inventoryRange(inventory.data, granularity) : null;
+    return period ? `${period.start} – ${period.end}` : null;
   };
 
   return {
     status: 200,
     locale,
-    title: dashboardTitle(name, locale),
+    title: locationTitle(tab, 'station', name, locale),
     description,
     canonicalPath: path,
     translated: true,
@@ -187,21 +184,23 @@ async function stationPage(locale: string, id: string): Promise<PageMeta> {
       factList([
         [l.country, station.country],
         [l.region, station.region],
-        [l.elevation, station.location?.elevation != null ? `${station.location.elevation} m` : null],
+        [l.elevation, station.elevation != null ? `${station.elevation} m` : null],
         [l.timezone, station.timezone],
-        [l.coordinates, station.location ? `${station.location.latitude}, ${station.location.longitude}` : null]
+        [l.coordinates, `${station.latitude}, ${station.longitude}`]
       ]) +
       `<h2>${esc(l.stationIdentifiers)}</h2>` +
       factList([
         ['Meteostat', station.id],
-        [l.national, station.identifier?.national],
-        ['WMO', station.identifier?.wmo],
-        ['ICAO', station.identifier?.icao]
+        [l.national, station.identifiers?.national],
+        ['WMO', station.identifiers?.wmo],
+        ['ICAO', station.identifiers?.icao],
+        ['IATA', station.identifiers?.iata]
       ]) +
       `<h2>${esc(l.inventory)}</h2>` +
       factList([
         [l.hourly, range('hourly')],
-        [l.daily, range('daily')]
+        [l.daily, range('daily')],
+        [l.monthly, range('monthly')]
       ])
   };
 }
@@ -215,22 +214,22 @@ interface Place {
   timezone: string;
 }
 
-async function placePage(locale: string, id: string): Promise<PageMeta> {
-  const path = `/place/${id}`;
-  const result = await api<Place>(`/app/places/${encodeURIComponent(id)}?lang=${locale}`, PLACES_API);
+async function placePage(locale: string, id: string, tab: LocationTab): Promise<PageMeta> {
+  const path = `/place/${id}${tabPath(tab)}`;
+  const result = await api<Place>(`/app/places/${encodeURIComponent(id)}?lang=${locale}`);
   if (!result.ok) return defaultPage(locale, path, true);
   const place = result.data;
   if (!place?.id) return notFound(locale);
 
-  const description = placeDescription(place.name, place.country, locale);
+  const description = locationDescription(tab, 'place', place.name, place.country, locale);
   const l = labels(locale);
 
   return {
     status: 200,
     locale,
-    title: dashboardTitle(place.name, locale),
+    title: locationTitle(tab, 'place', place.name, locale),
     description,
-    canonicalPath: `/place/${place.id}`,
+    canonicalPath: `/place/${place.id}${tabPath(tab)}`,
     translated: true,
     body:
       `<h1>${esc(place.name)}</h1><p>${esc(description)}</p>` +
@@ -244,14 +243,23 @@ async function placePage(locale: string, id: string): Promise<PageMeta> {
   };
 }
 
+/** Links from before there were tabs: the date range and the table view belong to the history */
+const historyPath = (url: URL): string =>
+  isHistoryQuery(Object.fromEntries(url.searchParams)) ? tabPath('history') : '';
+
 /** Old place URLs (/place/:country/:slug) → 301 to /place/:geonameid */
-async function legacyPlaceRedirect(locale: string, url: URL, country: string, id: string): Promise<Response | PageMeta> {
+async function legacyPlaceRedirect(
+  locale: string,
+  url: URL,
+  country: string,
+  id: string
+): Promise<Response | PageMeta> {
   const path = `/app/places/legacy?country=${encodeURIComponent(country)}&id=${encodeURIComponent(id)}`;
-  const result = await api<{ id: string }>(path, PLACES_API);
+  const result = await api<{ id: string }>(path);
   // API unavailable: serve the shell (the SPA router resolves it), but never declare the legacy URL canonical
   if (!result.ok) return { ...defaultPage(locale, '', false), canonicalPath: undefined };
   if (!result.data?.id) return notFound(locale);
-  return redirect(new URL(`/${locale}/place/${result.data.id}${url.search}`, url), 301);
+  return redirect(new URL(`/${locale}/place/${result.data.id}${historyPath(url)}${url.search}`, url), 301);
 }
 
 async function resolvePage(locale: string, path: string, url: URL): Promise<Response | PageMeta> {
@@ -267,11 +275,17 @@ async function resolvePage(locale: string, path: string, url: URL): Promise<Resp
   const [section, a, b] = segments;
   const n = segments.length;
 
-  if (section === 'station' && n === 2) return stationPage(locale, a);
+  // Stations and places: the overview, or one of the other tabs
+  const isLocation = section === 'station' || (section === 'place' && /^\d+$/.test(a ?? ''));
+  const tab = n === 2 ? 'overview' : LOCATION_TABS.find((key) => key !== 'overview' && key === b);
+  if (isLocation && a && tab && (n === 2 || n === 3)) {
+    if (n === 2 && historyPath(url))
+      return redirect(new URL(`/${locale}${path}${historyPath(url)}${url.search}`, url), 301);
+    return section === 'station' ? stationPage(locale, a, tab) : placePage(locale, a, tab);
+  }
   if (section === 'station' && n === 3 && b === 'climate') {
     return redirect(new URL(`/${locale}/station/${encodeURIComponent(a)}${url.search}`, url), 301);
   }
-  if (section === 'place' && n === 2 && /^\d+$/.test(a)) return placePage(locale, a);
   if (section === 'place' && n === 3 && /^[a-zA-Z]{2}$/.test(a)) return legacyPlaceRedirect(locale, url, a, b);
 
   return notFound(locale);
@@ -410,11 +424,17 @@ async function renderShell(env: Env, url: URL, meta: PageMeta, isHead: boolean):
 export default {
   async fetch(request, env): Promise<Response> {
     API = env.API_BASE || DEFAULT_API;
-    PLACES_API = env.PLACES_API_BASE || DEFAULT_PLACES_API;
     const url = new URL(request.url);
 
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return env.ASSETS.fetch(request);
+    }
+
+    // Malformed percent-encoding, which can't be decoded below
+    try {
+      decodeURIComponent(url.pathname);
+    } catch {
+      return new Response('Bad Request', { status: 400 });
     }
 
     // www.meteostat.net → meteostat.net

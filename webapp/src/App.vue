@@ -8,8 +8,7 @@
 
     <!-- Router View -->
     <main class="flex-shrink-0">
-      <!-- Docs keep their layout (sidebar, scroll position) across pages -->
-      <router-view :key="$route.path.startsWith('/docs') ? '/docs' : $route.path" />
+      <router-view :key="viewKey" />
     </main>
 
     <!-- Footer -->
@@ -58,6 +57,16 @@ export default defineComponent({
     });
 
     return { t, settings };
+  },
+
+  computed: {
+    /** Views which stay mounted between pages: the docs (sidebar, scroll position) and the tabs of a location */
+    viewKey(): string {
+      const { path, name, params } = this.$route;
+      if (path.startsWith('/docs')) return '/docs';
+      if (name === 'Station' || name === 'Place') return `/${String(name)}/${params.id}`;
+      return path;
+    }
   },
 
   mounted() {

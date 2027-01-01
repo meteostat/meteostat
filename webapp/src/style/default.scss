@@ -42,9 +42,6 @@
 /* Sticky section bar (docs, stations, places) */
 @import './subbar';
 
-/* KPI tiles (dashboard briefing, climate) */
-@import './kpi';
-
 /* Utilities */
 @import './utils';
 
@@ -299,3 +296,5 @@ section > .card {
     cursor: pointer;
   }
 }
+
+@import './page';

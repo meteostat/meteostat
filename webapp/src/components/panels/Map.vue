@@ -1,6 +1,6 @@
 <template>
   <div>
-    <div ref="map" class="map rounded-top" />
+    <div ref="map" class="map" />
   </div>
 </template>
 
@@ -10,6 +10,10 @@ import '../../../node_modules/leaflet/dist/leaflet.css';
 
 export default {
   name: 'Map',
+
+  data: () => ({
+    remove: null as (() => void) | null
+  }),
 
   props: {
     lat: {
@@ -24,15 +28,17 @@ export default {
 
   async mounted(): Promise<void> {
     const L = await useLeaflet();
+    // The page was left while Leaflet was loading
+    const element = this.$refs.map as HTMLElement | undefined;
+    if (!element) return;
 
-    let map = L.map(this.$refs.map as HTMLElement).setView([this.lat, this.lon], 4);
+    // Swiping over the map scrolls the page on phones; two fingers zoom
+    const map = L.map(element, { dragging: !L.Browser.mobile }).setView([this.lat, this.lon], 9);
 
-    map.dragging.disable();
-    map.touchZoom.disable();
-    map.doubleClickZoom.disable();
+    this.remove = () => map.remove();
+
+    // The scroll wheel scrolls the page
     map.scrollWheelZoom.disable();
-    map.boxZoom.disable();
-    map.keyboard.disable();
     map.attributionControl.setPrefix(false);
 
     L.tileLayer(TILE_URL, {
@@ -48,6 +54,10 @@ export default {
       fillColor: '#0678BE',
       fillOpacity: 1
     }).addTo(map);
+  },
+
+  beforeUnmount(): void {
+    this.remove?.();
   }
 };
 </script>
@@ -55,6 +65,6 @@ export default {
 <style lang="scss" scoped>
 .map {
   width: 100%;
-  height: 240px;
+  height: 100%;
 }
 </style>

@@ -60,6 +60,10 @@
     "wpgt": "Rafale maximale",
     "pres": "Pression atmosphérique",
     "tsun": "Durée d'ensoleillement",
-    "coco": "Code de condition météo"
+    "coco": "Code de condition météo",
+    "snwd": "Hauteur de neige",
+    "cldc": "Couverture nuageuse",
+    "txmn": "Température la plus basse",
+    "txmx": "Température la plus élevée"
   }
 }

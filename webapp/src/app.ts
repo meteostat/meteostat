@@ -69,7 +69,8 @@ import {
   faSun,
   faSliders,
   faList,
-  faMountain
+  faMountain,
+  faGlobe
 } from '@fortawesome/free-solid-svg-icons';
 import {
   faPatreon,
@@ -83,12 +84,14 @@ import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import routes from './router';
 import { installI18n } from './i18n';
 import { localePath } from './i18n/path';
+import { API } from './utils/meteostat';
 import { scrollBehavior } from './utils/scroll';
 import App from './App.vue';
 
 fontAwesomeConfig.autoAddCss = false;
 
 library.add(
+  faGlobe,
   faSearch,
   faMountain,
   faEllipsisV,
@@ -208,9 +211,8 @@ export async function createMeteostatApp({ locale, history, head, hydrate = fals
 
   app.config.globalProperties.$locale = locale;
   app.config.globalProperties.$lp = localePath;
-  app.config.globalProperties.$api = 'https://d.meteostat.net';
-  // Search and places (GeoNames), served by the Meteostat API
-  app.config.globalProperties.$placesApi = import.meta.env.VITE_PLACES_API || 'https://api.meteostat.net';
+  // Meteostat API (src/utils/meteostat.ts), also serves the search and places (GeoNames)
+  app.config.globalProperties.$api = API;
   // Loading state: a non-blocking progress bar (App.vue) while any task is pending.
   // A task that never finishes is dropped after LOADING_LIMIT, so the bar can't stick.
   const LOADING_LIMIT = 30_000;

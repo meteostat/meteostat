@@ -60,6 +60,10 @@
     "wpgt": "Peak Gust",
     "pres": "Air Pressure",
     "tsun": "Sunshine Duration",
-    "coco": "Weather Condition Code"
+    "coco": "Weather Condition Code",
+    "snwd": "Snow Depth",
+    "cldc": "Cloud Cover",
+    "txmn": "Lowest Temperature",
+    "txmx": "Highest Temperature"
   }
 }

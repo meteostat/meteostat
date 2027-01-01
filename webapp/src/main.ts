@@ -36,31 +36,22 @@ const useChart = async () => {
     LineController,
     BarElement,
     BarController,
-    RadarController,
-    TimeScale,
     LinearScale,
-    RadialLinearScale,
     CategoryScale,
     Filler,
     Tooltip,
     Legend
   } = await import('chart.js');
 
-  // Import date adapter
-  await import('chartjs-adapter-date-fns');
-
   // Register Chart.js components
   await Chart.register(
     LineElement,
     LineController,
-    TimeScale,
     LinearScale,
-    RadialLinearScale,
     CategoryScale,
     BarElement,
     PointElement,
     BarController,
-    RadarController,
     Filler,
     Tooltip,
     Legend
@@ -115,7 +106,8 @@ async function bootstrap(): Promise<void> {
     // Set loading state
     app.config.globalProperties.$loading('router');
     // Reset page state (scrolling is handled by scrollBehavior)
-    (document?.activeElement as HTMLElement)?.blur();
+    // Same page (e.g. a filter in the URL): keep the focus in the field the visitor is typing in
+    if (to.path !== from.path) (document?.activeElement as HTMLElement)?.blur();
   });
   // A route that fails to load (e.g. its code chunk is gone after a deploy) must not leave
   // the loading state on; a fresh page load fetches the current chunks
@@ -130,12 +122,7 @@ async function bootstrap(): Promise<void> {
     // Remove loading state
     app.config.globalProperties.$loaded('router');
     // Exclude replace navigations
-    if (
-      to.fullPath === from.fullPath ||
-      (to.path === from.path && to.hash !== from.hash) ||
-      (to.name === 'Place' && !(to.query.s || to.query.t)) ||
-      (to.name === 'Station' && !to.query.t)
-    ) {
+    if (to.fullPath === from.fullPath || (to.path === from.path && to.hash !== from.hash)) {
       return true;
     }
     // Track page view. Docs pages set a meaningful document.title once their

@@ -19,7 +19,7 @@ const contentReady = () =>
 
 /**
  * Router scroll behaviour: back/forward restores the position, #anchors scroll to
- * the heading (waiting for lazily loaded content), everything else starts at the top.
+ * the heading (waiting for lazily loaded content), new pages start at the top.
  */
 export const scrollBehavior: RouterScrollBehavior = async (to, from, saved) => {
   if (to.path !== from.path && /^\/docs(\/|$)/.test(to.path) && (saved || to.hash)) await contentReady();
@@ -28,5 +28,7 @@ export const scrollBehavior: RouterScrollBehavior = async (to, from, saved) => {
     const el = document.getElementById(safeDecode(to.hash.slice(1)));
     if (el) return { el, top: SCROLL_OFFSET, behavior: to.path === from.path ? 'smooth' : 'auto' };
   }
+  // Only the query changed (date range, period, filters): stay where the control is
+  if (to.path === from.path) return false;
   return { top: 0 };
 };
