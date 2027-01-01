@@ -8,59 +8,24 @@ import { createMeteostatApp } from './app';
 import { extractLocaleFromPath, SUPPORTED_LOCALES } from './i18n';
 import { activatePreferredLocale, initLocales, isEnglishOnlyPath, loadedLocale } from './i18n/path';
 import { preloadContent } from './docs/pages';
-import 'v-calendar/style.css';
 import './style/default.scss';
 
+/** Registers the data-bs-* attributes as well */
 const useBootstrap = async () => {
-  const Collapse = await import('bootstrap/js/dist/collapse.js');
-  const Offcanvas = await import('bootstrap/js/dist/offcanvas.js');
-  const Modal = await import('bootstrap/js/dist/modal.js');
-  const Alert = await import('bootstrap/js/dist/alert.js');
-  const Dropdown = await import('bootstrap/js/dist/dropdown.js');
-  const Tooltip = await import('bootstrap/js/dist/tooltip.js');
-  return {
-    Offcanvas,
-    Modal,
-    Alert,
-    Dropdown,
-    Collapse,
-    Tooltip
-  };
-};
-
-const useChart = async () => {
-  const {
-    Chart,
-    LineElement,
-    PointElement,
-    LineController,
-    BarElement,
-    BarController,
-    LinearScale,
-    CategoryScale,
-    Filler,
-    Tooltip,
-    Legend
-  } = await import('chart.js');
-
-  // Register Chart.js components
-  await Chart.register(
-    LineElement,
-    LineController,
-    LinearScale,
-    CategoryScale,
-    BarElement,
-    PointElement,
-    BarController,
-    Filler,
-    Tooltip,
-    Legend
-  );
-
-  return Chart;
+  const [Collapse, Offcanvas, Modal, Alert, Dropdown, Tooltip] = await Promise.all([
+    import('bootstrap/js/dist/collapse.js'),
+    import('bootstrap/js/dist/offcanvas.js'),
+    import('bootstrap/js/dist/modal.js'),
+    import('bootstrap/js/dist/alert.js'),
+    import('bootstrap/js/dist/dropdown.js'),
+    import('bootstrap/js/dist/tooltip.js')
+  ]);
+  return { Collapse, Offcanvas, Modal, Alert, Dropdown, Tooltip };
 };
 
 async function bootstrap(): Promise<void> {
+  // Loads while the app is created
+  const bootstrapJs = useBootstrap();
   const { pathname, search, hash } = window.location;
   const englishOnly = isEnglishOnlyPath(pathname);
 
@@ -141,12 +106,7 @@ async function bootstrap(): Promise<void> {
     else track();
   });
 
-  // Browser-only libraries
-  app.config.globalProperties.$bs = await useBootstrap();
-  app.config.globalProperties.$chart = await useChart();
-  const { DatePicker } = await import('v-calendar');
-  app.component('DatePicker', DatePicker);
-
+  app.config.globalProperties.$bs = await bootstrapJs;
   await router.isReady();
   // The page's Markdown chunk must be loaded before hydration, so the first client render matches the HTML
   if (englishOnly) await preloadContent(router.currentRoute.value.path);

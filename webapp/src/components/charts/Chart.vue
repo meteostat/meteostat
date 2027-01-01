@@ -13,6 +13,7 @@
 
 <script lang="js">
 import { defineComponent } from 'vue';
+import ChartJs from './chartjs.ts';
 import DebounceMixin from '../Debounce.mixin.ts';
 import BandsPlugin from './Bands.plugin.ts';
 import IconRowPlugin from './IconRow.plugin.ts';
@@ -31,6 +32,8 @@ const LegendSpacingPlugin = {
     legend._spaced = true;
   }
 };
+
+ChartJs.register(LegendSpacingPlugin, BandsPlugin, IconRowPlugin);
 
 export default defineComponent({
   name: 'Chart',
@@ -87,10 +90,6 @@ export default defineComponent({
 
   async mounted() {
     this.applyTheme();
-    // Register plugins
-    this.$chart.register(LegendSpacingPlugin);
-    this.$chart.register(BandsPlugin);
-    this.$chart.register(IconRowPlugin);
     // Create chart
     await this.createChart();
     // Update on resize
@@ -106,7 +105,7 @@ export default defineComponent({
   methods: {
     /** Chart.js defaults matching the app's design tokens (src/style/tokens.scss) */
     applyTheme() {
-      const d = this.$chart.defaults;
+      const d = ChartJs.defaults;
       d.font.family = getComputedStyle(document.body).fontFamily;
       d.font.size = 12;
       d.color = '#8693a5';
@@ -140,10 +139,10 @@ export default defineComponent({
       // Mobile device?
       const isMobile = window.matchMedia('(max-width: 768px)').matches;
       // Numbers in the language of the page, not of the browser
-      this.$chart.defaults.locale = document.documentElement.lang || undefined;
+      ChartJs.defaults.locale = document.documentElement.lang || undefined;
       // Chart defaults
-      this.$chart.defaults.aspectRatio = isMobile ? 1.5 : 2;
-      this.$chart.defaults.scale.title.display = isMobile ? false : true;
+      ChartJs.defaults.aspectRatio = isMobile ? 1.5 : 2;
+      ChartJs.defaults.scale.title.display = isMobile ? false : true;
       // Get canvas
       let ctx = this.$refs.chart;
       // Chart options
@@ -157,7 +156,7 @@ export default defineComponent({
         await this.instance.destroy();
       }
       // Create chart
-      this.instance = new this.$chart(ctx, {
+      this.instance = new ChartJs(ctx, {
         type: this.type,
         data: this.data,
         options

@@ -12,8 +12,9 @@
 </template>
 
 <script setup lang="ts">
-import { getCurrentInstance, ref } from 'vue';
+import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import Chart from '~/components/charts/chartjs';
 import { drawImage, type ChartConfig } from '~/components/charts/image';
 import type { Stripe } from '~/utils/climate';
 import { downloadBlob } from '~/utils/download';
@@ -38,7 +39,6 @@ const props = defineProps<{
 }>();
 const { t } = useI18n();
 const { name: location } = useLocation();
-const { $chart } = getCurrentInstance()!.appContext.config.globalProperties;
 
 const busy = ref(false);
 async function save() {
@@ -49,7 +49,7 @@ async function save() {
     const unique = (list: string[]) => [...new Set(list.filter(Boolean))];
     const providers = unique(metas.flatMap((meta) => (meta.attribution ?? '').split(', ')));
     const licenses = unique(metas.flatMap((meta) => (meta.licenses ?? []).map((license) => license.name)));
-    const blob = await drawImage($chart, {
+    const blob = await drawImage(Chart, {
       title: props.title,
       subtitle: [name, props.period].filter(Boolean).join(' · '),
       source: [`${t('data')}: ${providers.join(', ') || 'Meteostat'}`, ...licenses].join(' · '),
