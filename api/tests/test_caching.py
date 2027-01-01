@@ -21,6 +21,8 @@ NOW = datetime(2024, 6, 15, 12, tzinfo=UTC)
         (Granularity.MONTHLY, None, 21600),
         (Granularity.MONTHLY, date(2024, 5, 31), 21600),
         (Granularity.MONTHLY, date(2020, 12, 31), 86400),
+        (Granularity.ANNUAL, None, 86400),
+        (Granularity.ANNUAL, date(2020, 12, 31), 86400),
     ],
 )
 def test_timeseries(granularity, end, expected):
@@ -48,6 +50,7 @@ def _cache_control(client, url: str) -> str | None:
             "public, max-age=86400",
         ),
         ("/stations/10637/monthly", "public, max-age=21600"),
+        ("/stations/10637/annual", "public, max-age=86400"),
         ("/stations/10637/normals", "public, max-age=604800"),
         (
             "/point/daily?lat=50.11&lon=8.68&start=2024-01-01&end=2024-01-02",

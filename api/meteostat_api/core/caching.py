@@ -29,6 +29,7 @@ TIMESERIES = {
     Granularity.HOURLY: (10 * MINUTE, HOUR, DAY),
     Granularity.DAILY: (HOUR, 6 * HOUR, DAY),
     Granularity.MONTHLY: (6 * HOUR, 6 * HOUR, DAY),
+    Granularity.ANNUAL: (DAY, DAY, DAY),
 }
 
 # How far back data counts as recent, and as data of the last weeks
@@ -52,7 +53,7 @@ def timeseries(
     """
     Cache time of a time series, by the end of the requested period
 
-    Open-ended periods (monthly data without ``end``) count as recent.
+    Open-ended periods (monthly and annual data without ``end``) count as recent.
     """
     now = now or datetime.now(UTC)
     recent, last_weeks, older = TIMESERIES[granularity]

@@ -14,7 +14,12 @@ from datetime import UTC, date, datetime, time, timedelta
 from functools import cache
 from zoneinfo import ZoneInfo, available_timezones
 
-from meteostat_api.core.catalog import PARAMETERS, Granularity, Units
+from meteostat_api.core.catalog import (
+    PARAMETERS,
+    Granularity,
+    Units,
+    allowed_parameters,
+)
 from meteostat_api.core.errors import ValidationError
 
 ListValue = str | Sequence[str] | None
@@ -63,12 +68,13 @@ def parameters(value: ListValue, granularity: Granularity) -> list[str]:
     """
     Validate the requested meteorological parameters
 
-    Defaults to all parameters of the granularity, in their canonical order.
+    Defaults to the parameters of the granularity, in their canonical order,
+    without the calculated ones.
     """
-    allowed = PARAMETERS[granularity]
+    allowed = allowed_parameters(granularity)
     requested = as_list(value, "parameters", len(allowed))
     if requested is None:
-        return list(allowed)
+        return list(PARAMETERS[granularity])
     if not requested:
         raise ValidationError.param("parameters", "'parameters' must not be empty")
     for parameter in requested:
@@ -181,9 +187,9 @@ class Period:
     """
     A validated date range
 
-    Hourly: aware datetimes in the requested time zone. Daily and monthly:
-    dates (monthly: first day of the start month, last day of the end
-    month). Normals: years. ``None`` means open.
+    Hourly: aware datetimes in the requested time zone. Daily, monthly and
+    annual: dates (monthly and annual: first day of the start month or year,
+    last day of the end month or year). Normals: years. ``None`` means open.
     """
 
     start: datetime | date | int | None
@@ -273,6 +279,17 @@ def _year(value: int | str, name: str) -> int:
     if not YEAR_PATTERN.match(text) or int(text) < 1000:
         raise _invalid(name, value, "a year as YYYY")
     return int(text)
+
+
+def annual_period(start: str | None, end: str | None) -> Period:
+    """
+    Validate the date range of annual data (``end`` inclusive, both optional)
+    """
+    start_date = date(_year(start, "start"), 1, 1) if start else None
+    end_date = date(_year(end, "end"), 12, 31) if end else None
+    if start_date and end_date:
+        _order(start_date, end_date)
+    return Period(start_date, end_date)
 
 
 def normals_period(start: int | str | None, end: int | str | None) -> Period:

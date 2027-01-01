@@ -13,6 +13,7 @@ from datetime import date, datetime
 from typing import Protocol, runtime_checkable
 
 import pandas as pd
+from meteostat import Trend
 
 
 @dataclass(frozen=True)
@@ -118,16 +119,26 @@ class TimeSeriesRequest:
     """
     A time series request
 
-    ``start`` and ``end`` are inclusive. Hourly: aware datetimes. Daily and
-    monthly: dates (monthly: first and last day of the months), which may
-    be None for monthly data (no limit). Normals: years.
+    ``start`` and ``end`` are inclusive. Hourly: aware datetimes. Daily,
+    monthly and annual: dates (monthly and annual: first and last day of the
+    months or years), which may be None for monthly and annual data (no
+    limit). Normals: years, or None for the latest reference period with
+    enough data.
+
+    With ``anomalies``, time series are compared with the latest climate
+    normals: the DataFrame has the additional column ``<parameter>_anomaly``
+    (difference from the normal) for parameters which have normals, and the
+    result includes the ``normals``. With ``trends``, the result includes the
+    ``trends`` of the period.
     """
 
-    granularity: str  # hourly, daily, monthly or normals
+    granularity: str  # hourly, daily, monthly, annual or normals
     parameters: list[str]
     start: datetime | date | int | None = None
     end: datetime | date | int | None = None
     model: bool = True  # Include model data
+    anomalies: bool = False  # Compare with climate normals
+    trends: bool = False  # Add linear trends (annual data of stations only)
 
 
 @dataclass(frozen=True)
@@ -171,11 +182,21 @@ class TimeSeriesData:
     For normals, ``completeness`` is the share of available monthly values
     in the requested period, in percent.
     For point data, ``stations`` are the IDs of the stations used.
+    ``normals_period`` is the reference period (years) of climate normals and
+    of comparisons with them, None if there are none. ``normals`` are the
+    monthly climate normals (1-12, with source columns) which a time series is
+    compared with. ``trends`` are the linear trends of annual data in metric
+    units, by parameter (only those with enough data). ``climate`` is the Köppen-Geiger climate class of climate
+    normals.
     """
 
     df: pd.DataFrame | None
     completeness: int | None = None
     stations: list[str] | None = None
+    normals_period: tuple[int, int] | None = None
+    normals: pd.DataFrame | None = None
+    trends: dict[str, Trend] | None = None
+    climate: str | None = None
 
 
 @runtime_checkable

@@ -20,6 +20,8 @@ All fixtures are **real data**, trimmed to a few records, except where marked _c
 | `noaa/ghcnd/.../USW00021504.dly` | GHCNd | Hilo International Airport | TMAX/TMIN March 2021 (TMIN on the 31st has quality flag G, downloaded 2026-12-14) |
 | `noaa/ghcnd/.../CONSTRUCTED.dly` | _constructed_ | – | ACMC 0, 25, 50, 75, 100 %: every ACMC value in GHCNd is 0 (checked at all 10 stations that have the element) |
 | `noaa/ghcnh/2024/psv/GHCNh_USW00094846_2024.psv` | GHCNh | Chicago O'Hare | 2024-01-07 11 UTC, 2024-01-09 15–16 UTC |
+| `noaa/ghcnh/2006/psv/GHCNh_USW00004201_2006.psv` | GHCNh | Scappoose Industrial Airpark | 2006-09-01 12–14 UTC, 2006-09-02 09–12 UTC (temperatures with quality code 6, downloaded 2026-12-31) |
+| `noaa/ghcnh/2005/psv/GHCNh_USC00410518_2005.psv` | GHCNh | US cooperative station USC00410518 | 2005-04-22 14–16 UTC (precipitation with quality code R, downloaded 2026-12-31) |
 | `noaa/isd_lite/2024/725300-94846-2024.gz` | ISD-Lite | Chicago O'Hare | 2024-01-09 15–17 UTC, 2024-01-01 01 UTC (trace precipitation) |
 | `noaa/metar/*.txt` | aviationweather.gov (raw METAR) | KJFK, PANC (US units), EDDF (knots, hPa), UUEE (m/s) | 2026-12-06/07 |
 | `era5/constructed_raw.csv` | _constructed_ | – | raw values in ERA5-Land units (K, m, m/s): real data needs a Climate Data Store key |
