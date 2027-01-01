@@ -224,22 +224,16 @@ class TestDeprecations:
         assert len(record) == 1
 
 
-def _stations(rows):
-    return pd.DataFrame(
-        rows, columns=["id", "latitude", "longitude", "elevation"]
-    ).set_index("id")
-
-
 @pytest.fixture
 def valley(monkeypatch):
-    df = _stations(
-        [
-            ("SUMMIT", 50.1, 8.0, 800),
-            ("UNKNOWN", 50.05, 8.0, None),
-            ("VALLEY", 50.3, 8.0, 150),
-            ("FAR", 50.5, 8.0, 160),
-        ]
-    ).astype({"elevation": "Int64"})
+    df = pd.DataFrame(
+        {
+            "latitude": [50.1, 50.05, 50.3, 50.5],
+            "longitude": [8.0, 8.0, 8.0, 8.0],
+            "elevation": pd.array([800, None, 150, 160], dtype="Int64"),
+        },
+        index=pd.Index(["SUMMIT", "UNKNOWN", "VALLEY", "FAR"], name="id"),
+    )
     monkeypatch.setattr(nearby_module, "stations", df.copy)
 
 
