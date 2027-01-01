@@ -4,6 +4,7 @@ Test NetworkService retry and timeout configuration
 The code is licensed under the MIT license.
 """
 
+import time
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -263,17 +264,25 @@ class TestSession:
         with patch("os.getpid", return_value=-1):
             assert get_session() is not session
 
-    def test_keeps_the_connection_open(self):
-        """Several requests should use the same connection"""
-        requested = []
+    def test_replaced_when_idle(self):
+        """Connections which may have been dropped should not be used"""
+        session = get_session()
+        with patch("time.monotonic", return_value=time.monotonic() + 60):
+            assert get_session() is not session
+
+    def test_keeps_the_connection_open_without_cookies(self):
+        """Several requests should use the same connection, but send no cookies"""
+        requested, cookies = [], []
 
         class Handler(BaseHTTPRequestHandler):
             protocol_version = "HTTP/1.1"
 
             def do_GET(self):
                 requested.append((self.client_address, self.path))
+                cookies.append(self.headers.get("Cookie"))
                 self.send_response(200)
                 self.send_header("Content-Length", "0")
+                self.send_header("Set-Cookie", "id=1")
                 self.end_headers()
 
             def log_message(self, *args):
@@ -290,3 +299,4 @@ class TestSession:
 
         assert [path for _, path in requested] == ["/?n=1", "/?n=2"]
         assert len({address for address, _ in requested}) == 1
+        assert cookies == [None, None]

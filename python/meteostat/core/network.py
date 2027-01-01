@@ -8,6 +8,7 @@ considering the Meteostat configuration.
 import os
 import threading
 import time
+from http.cookiejar import DefaultCookiePolicy
 from io import BytesIO
 from typing import Any, Optional
 
@@ -29,6 +30,9 @@ def get_user_agent(default: Optional[str] = None) -> Optional[str]:
     return default or config.user_agent
 
 
+# Servers and firewalls may drop connections which are idle for longer (seconds)
+MAX_IDLE_TIME = 10
+
 _local = threading.local()
 
 
@@ -36,13 +40,19 @@ def get_session() -> requests.Session:
     """
     Get the session of the current thread
 
-    It keeps connections open, so that several files of a host are downloaded
-    without connecting again. Sessions are not shared between threads, nor with
-    forked processes.
+    It keeps connections open for a short time, so that several files of a host
+    are downloaded without connecting again. Sessions are not shared between
+    threads, nor with forked processes, and don't store cookies.
     """
-    if getattr(_local, "pid", None) != os.getpid():
+    now = time.monotonic()
+    if (
+        getattr(_local, "pid", None) != os.getpid()
+        or now - _local.last_used > MAX_IDLE_TIME
+    ):
         _local.session = requests.Session()
+        _local.session.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
         _local.pid = os.getpid()
+    _local.last_used = now
     return _local.session
 
 
