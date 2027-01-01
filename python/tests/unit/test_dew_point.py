@@ -194,7 +194,7 @@ def test_interpolation_of_dew_points_only(mocker, no_observations):
     assert df.iloc[0]["dwpt_source"] == "metar"
 
 
-def _with_dew_points(rows, **args):
+def _with_dew_points(rows):
     """Interpolate rows of station, temperature, humidity and dew point"""
     index = pd.MultiIndex.from_tuples(
         [(station, pd.Timestamp(START), "metar") for station, *_ in rows],
@@ -216,15 +216,12 @@ def _with_dew_points(rows, **args):
         START,
         multi_station=True,
     )
-    return ms.interpolate(ts, ms.Point(50.0, 8.0, 100), **args).fetch()
+    return ms.interpolate(ts, ms.Point(50.0, 8.0, 100)).fetch()
 
 
 def test_dew_point_without_temperature():
     rows = [("A", None, None, 15), ("B", None, None, 10)]
     df = _with_dew_points(rows)
-    assert df is not None and df["dwpt"].tolist() == [15]
-    with pytest.warns(DeprecationWarning):
-        df = _with_dew_points(rows, distance_threshold=50000)
     assert df is not None and df["dwpt"].tolist() == [15]
 
 
@@ -234,6 +231,3 @@ def test_dew_point_of_a_station_at_the_point():
     df = _with_dew_points(rows)
     assert df is not None
     assert df.iloc[0].tolist() == [20, 40, 15]
-    with pytest.warns(DeprecationWarning):
-        df = _with_dew_points(rows, distance_threshold=50000)
-    assert df is not None and df["dwpt"].tolist() == [15]

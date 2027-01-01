@@ -187,31 +187,25 @@ def _apply_gust_excess(
     return result
 
 
-def _apply_dew_point(
-    result: pd.DataFrame, df: pd.DataFrame, nearest: Optional[pd.DataFrame] = None
-) -> None:
+def _apply_dew_point(result: pd.DataFrame, df: pd.DataFrame) -> None:
     """
     Calculate the dew point from the interpolated temperature and humidity
 
     Separate averages of the stations' dew points and temperatures can
     contradict each other, as they often come from different stations. Dew
     points are only used where there is no temperature or humidity, or if the
-    station is at the point (or the nearest neighbor is used).
+    station is at the point.
     """
     temp, rhum, dwpt = Parameter.TEMP, Parameter.RHUM, Parameter.DWPT
     if dwpt not in result or temp not in result:
         return
     # Never above the temperature
-    result[dwpt] = result[dwpt].mask(
-        (result[dwpt] > result[temp]).fillna(False).astype(bool), result[temp]
-    )
+    result[dwpt] = result[dwpt].where(~(result[dwpt] > result[temp]), result[temp])
     if rhum not in result:
         return
     calculated = temp_rhum_to_dwpt(result[temp], result[rhum])
     at_point = df.loc[(df["distance"] == 0) & df[dwpt].notna()]
     direct = result.index.isin(at_point.index.get_level_values("time"))
-    if nearest is not None and dwpt in nearest:
-        direct |= result.index.isin(nearest.index[nearest[dwpt].notna()])
     use = calculated.notna().to_numpy(dtype=bool) & ~direct
     result[dwpt] = calculated.where(use, result[dwpt])
     times = result.index[use]
@@ -627,7 +621,7 @@ def interpolate(
         return _create_timeseries(ts, point)
 
     result = _apply_gust_excess(result, point_gusts)
-    _apply_dew_point(result, df, df_nearest if use_nearest else None)
+    _apply_dew_point(result, df)
 
     # Post-process result
     df = df.drop(columns=[_GUST_EXCESS, f"{_GUST_EXCESS}_source"], errors="ignore")
