@@ -89,6 +89,30 @@ def test_dew_point(requests):
     assert df["dwpt_source"].iloc[0] == "dwd_hourly"
 
 
+@pytest.mark.parametrize("parameter, value", [("rhum", 103), ("temp", 70)])
+@pytest.mark.parametrize("parameters", [["dwpt"], ["temp", "rhum", "dwpt"]])
+def test_dew_point_of_invalid_values(
+    requests, monkeypatch, parameters, parameter, value
+):
+    original = data.timeseries
+
+    def timeseries(granularity, station):
+        df = original(granularity, station).copy()
+        df.iloc[0, df.columns.get_loc(parameter)] = value
+        return df
+
+    monkeypatch.setattr(data, "timeseries", timeseries)
+    source = LibraryTimeSeriesSource()
+    point = PointRequest(**FRANKFURT, stations=["10637"])
+    for result in (
+        source.station("10637", _hours(parameters)),
+        source.point(point, _hours(parameters)),
+    ):
+        assert result.df is not None
+        known = result.df["dwpt"].notna()
+        assert list(known.index[known].hour) == [1, 2]
+
+
 def test_without_data(requests):
     request = TimeSeriesRequest("daily", ["prcp"], *JANUARY)
     assert LibraryTimeSeriesSource().station("D5225", request).df is None
