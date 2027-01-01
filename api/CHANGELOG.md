@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/meteostat/meteostat/compare/api-v0.4.0...api-v0.4.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **api:** use the library's dew points ([#451](https://github.com/meteostat/meteostat/issues/451)) ([8c68f3a](https://github.com/meteostat/meteostat/commit/8c68f3ab42adc3ef03c0c951da48a78346bd0cdc))
+
 ## [0.4.0](https://github.com/meteostat/meteostat/compare/api-v0.3.0...api-v0.4.0) (2026-12-31)
 
 
