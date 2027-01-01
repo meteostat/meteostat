@@ -39,12 +39,19 @@ interface Env {
   ASSETS: Fetcher;
   /** Meteostat API base URL (wrangler.jsonc vars; overridable for testing) */
   API_BASE?: string;
+  /** Identifies the worker to the API, which then doesn't limit it like a single visitor (secret) */
+  API_SECRET?: string;
 }
 
 const DEFAULT_API = 'https://api.meteostat.net';
 let API = DEFAULT_API;
+let API_SECRET: string | undefined;
 const API_TIMEOUT_MS = 4000;
-const API_CACHE_TTL = 60 * 60 * 24; // 1 day at the edge
+/**
+ * Seconds at the edge by status. Other responses (rate limit, outages) are never cached: with a
+ * plain cacheTtl, a single error would stay on the page for the whole time.
+ */
+const API_CACHE_TTL = { '200-299': 60 * 60 * 24, '300-403': -1, '404': 60 * 60, '405-599': -1 };
 
 /** Pages that exist in every language (mirrors translateableRoutes in Footer.vue) */
 const TRANSLATED_STATIC_PAGES = new Set(['/sponsor', '/about', '/support']);
@@ -100,8 +107,8 @@ type ApiResult<T> = { ok: true; data: T | null } | { ok: false };
 async function api<T>(path: string): Promise<ApiResult<T>> {
   try {
     const response = await fetch(`${API}${path}`, {
-      headers: { origin: SITE_URL },
-      cf: { cacheTtl: API_CACHE_TTL, cacheEverything: true },
+      headers: { origin: SITE_URL, ...(API_SECRET && { 'x-webapp-secret': API_SECRET }) },
+      cf: { cacheTtlByStatus: API_CACHE_TTL, cacheEverything: true },
       signal: AbortSignal.timeout(API_TIMEOUT_MS)
     });
     if (response.status === 404) return { ok: true, data: null };
@@ -430,6 +437,7 @@ async function renderShell(env: Env, url: URL, meta: PageMeta, isHead: boolean):
 export default {
   async fetch(request, env): Promise<Response> {
     API = env.API_BASE || DEFAULT_API;
+    API_SECRET = env.API_SECRET;
     const url = new URL(request.url);
 
     if (request.method !== 'GET' && request.method !== 'HEAD') {
