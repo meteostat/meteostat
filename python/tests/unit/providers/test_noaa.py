@@ -205,6 +205,19 @@ class TestGhcnhPrecipitationQuality:
         )
         assert df.loc[datetime(2024, 1, 9, 14), P.PRCP] == 4.0
 
+    def test_bufr_totals_are_dropped(self, get):
+        """Hourly values of BUFR reports (source 412) cover unknown periods"""
+        df = get(
+            [
+                ("2024-01-09T12:00:00", 253.5, None, "412"),
+                ("2024-01-09T12:30:00", 1.5, None, "343"),
+                ("2024-01-09T13:00:00", 253.0, None, "412"),
+            ]
+        )
+        assert pd.isna(df.loc[datetime(2024, 1, 9, 12), P.PRCP])
+        # Another source's value of the same hour is kept
+        assert df.loc[datetime(2024, 1, 9, 13), P.PRCP] == 1.5
+
 
 class TestIsdLite:
     """ISD-Lite: tenths of °C, hPa, m/s and mm; okta codes; trace precipitation -1"""

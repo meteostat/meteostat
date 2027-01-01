@@ -40,6 +40,10 @@ FAILED_QUALITY_CODES = set("2367abcdefhiklmnoprstuvwxzGKNOQXYZ")
 # Other sources use A and R for accepted values.
 CHPD_SOURCE_CODE = "382"
 CHPD_FAILED_QUALITY_CODES = set("ADR")
+# BUFR reports (since April 2026). Their "hourly" precipitation is often a total
+# of another period, without any indication: of the last 24 hours in Japan, of
+# several weeks or months in Singapore. Quality codes only catch some of them.
+BUFR_SOURCE_CODE = "412"
 
 
 def get_ttl(_station: str, year: int) -> int:
@@ -95,6 +99,9 @@ def get_df(station: str, year: int) -> Optional[pd.DataFrame]:
 
         # Drop values which failed NOAA's quality checks
         precipitation_source = df.pop("precipitation_Source_Code")
+        df["precipitation"] = df["precipitation"].mask(
+            precipitation_source.eq(BUFR_SOURCE_CODE)
+        )
         for quality_column, column in quality_columns.items():
             quality = df.pop(quality_column)
             if column == "precipitation":
