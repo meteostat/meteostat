@@ -161,7 +161,7 @@ import {
   valueAxis,
   withAlpha
 } from './chart';
-import { climateOptions, useAlternative, useAsync, useLocation } from './context';
+import { climateOptions, useAlternative, useAsync, useComparison, useLocation } from './context';
 import ExportMenu from './ExportMenu.vue';
 import { useFormat } from './format';
 import KpiRow, { type Kpi } from './KpiRow.vue';
@@ -174,7 +174,7 @@ import { climateText, periodLabel } from './text';
 const { t } = useI18n();
 const format = useFormat();
 const { settings } = format;
-const { source, comparison, reference } = useLocation();
+const { source, reference } = useLocation();
 const options = computed(() => climateOptions(source.value, settings));
 
 /* Normals -------------------------------------------------------------------- */
@@ -192,9 +192,7 @@ const {
   data: history,
   error: historyError,
   retry: retryHistory
-} = useAsync(() => {
-  const from = comparison.value;
-  if (!from) return null;
+} = useComparison((from) => {
   const all = climateOptions(from, settings);
   return Promise.all([fetchSeries('monthly', from, all), fetchSeries('annual', from, all)]).then(
     ([monthly, annual]) => ({ monthly, annual })
