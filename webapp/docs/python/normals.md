@@ -45,7 +45,7 @@ time
 
 ## 📅 Default Period {#period}
 
-Without `start` and `end`, `ms.normals` uses the latest reference period with enough data. It starts with 1991–2020 and goes back in steps of ten years, down to 1881–1910, until there are temperature normals for all months. Precipitation decides if a period has no temperature normals, and the first requested parameter with normals if you request neither of them. A gap in another parameter doesn't lead to an earlier period. If there's no such period, it uses the latest one with some normals.
+Without `start` and `end`, `ms.normals` uses the latest reference period with enough data. It starts with 1991–2020 and goes back in steps of ten years, down to 1881–1910, until there are temperature normals for all months. Precipitation decides if a period has no temperature normals, and the first requested parameter with normals if you request neither of them. A gap in another parameter doesn't lead to an earlier period, with one exception: if precipitation has no normals, but would have them in the period with at most three missing years, it's that period. If there's no such period, it uses the latest one with some normals.
 
 ```python
 ts = ms.normals('10637')
@@ -53,7 +53,7 @@ ts = ms.normals('10637')
 print(ts.start.year, ts.end.year)  # 1991 2020
 ```
 
-A month has normals if at least 80 % of the years have a value, i.e. 24 of 30. Use `max_missing` to change how many years may be missing. By default, short periods may always lack three years.
+A month has normals if at least 80 % of the years have a value, i.e. 24 of 30. Use `max_missing` to change how many years may be missing. By default, short periods may always lack three years. Long periods may lack more years, e.g. 12 of 60, also in a row: if the last ones are missing, the normals are usually a bit too cold. Pass a lower `max_missing` if that matters.
 
 If you request several stations, the period is the same for all of them, and one station with enough data is sufficient. Pass `start` and `end` if you need a certain period. If only one of them is given, the other one defaults to 1991 or 2020.
 

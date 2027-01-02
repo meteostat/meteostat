@@ -75,7 +75,9 @@ def normals(
     if providers is None:
         providers = [Provider.MONTHLY]
 
-    def calculate(start: int, end: int) -> TimeSeries:
+    def calculate(
+        start: int, end: int, max_missing: Optional[int] = max_missing
+    ) -> TimeSeries:
         ts = monthly(
             station,
             parse_year(start),
@@ -93,7 +95,17 @@ def normals(
 
     default_start, default_end = PERIODS[0]
     if start is None and end is None:
-        latest = find_latest(calculate, parameters)
+        latest = find_latest(
+            calculate,
+            parameters,
+            # More missing years lead to later periods, but not at the cost of
+            # precipitation
+            strict=(
+                (lambda start, end: calculate(start, end, MIN_MISSING))
+                if max_missing is None
+                else None
+            ),
+        )
         if latest is not None:
             return latest
 

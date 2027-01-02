@@ -26,6 +26,7 @@ EXTREMES = (Parameter.TXMN, Parameter.TXMX)
 def find_latest(
     fetch: Callable[[int, int], Optional[TimeSeries]],
     parameters: Sequence[Parameter | str],
+    strict: Optional[Callable[[int, int], Optional[TimeSeries]]] = None,
 ) -> Optional[TimeSeries]:
     """
     Get the climate normals of the latest reference period with enough data
@@ -41,7 +42,38 @@ def find_latest(
     or with those of any other parameter. None if there are no normals since
     1881.
 
-    ``fetch`` returns the climate normals between two years.
+    ``fetch`` returns the climate normals between two years. ``strict`` does
+    the same, but allows fewer missing years: if the latest period has no
+    precipitation normals for all months, it's the one which ``strict`` leads
+    to, provided that this one has them.
+    """
+    latest = _find(fetch, parameters)
+    if (
+        strict is None
+        or latest is None
+        or not set(MAIN_PARAMETERS) <= set(parameters)
+        or _complete(latest, Parameter.PRCP)
+        or not _complete(latest, Parameter.TEMP)
+    ):
+        return latest
+    earlier = _find(strict, parameters)
+    if (
+        earlier is not None
+        and earlier.start is not None
+        and earlier.end is not None
+        and _complete(earlier, Parameter.TEMP)
+        and _complete(earlier, Parameter.PRCP)
+    ):
+        return fetch(earlier.start.year, earlier.end.year)
+    return latest
+
+
+def _find(
+    fetch: Callable[[int, int], Optional[TimeSeries]],
+    parameters: Sequence[Parameter | str],
+) -> Optional[TimeSeries]:
+    """
+    The latest period with enough data, or else with some of it
     """
     deciding = (
         [p for p in MAIN_PARAMETERS if p in parameters]
@@ -66,6 +98,14 @@ def find_latest(
         elif df.notna().any(axis=None):
             other = ts if other is None else other
     return other if partial is None else partial
+
+
+def _complete(ts: TimeSeries, parameter: Parameter) -> bool:
+    """
+    Whether there are normals of a parameter for all months
+    """
+    df = ts.fetch()
+    return df is not None and parameter in df.columns and _months(df[parameter]) == 12
 
 
 def _months(values: pd.Series) -> int:
