@@ -258,10 +258,14 @@ const tempMissing = computed(() =>
 );
 const hasPrcp = computed(() => prcpMonths.value.some((m) => m.value !== null));
 const hasPrcpNormals = computed(() => prcpMonths.value.some((m) => m.normal !== null));
-/** Compared with normals which the section above doesn't show, e.g. because it couldn't be loaded */
-const unexplained = computed(
-  () => (normals.value || normalsError.value) && !typical.value && (hasTemp.value || hasPrcpNormals.value)
-);
+/**
+ * Compared with normals which the section above doesn't show: it couldn't be loaded, or those of a
+ * place come from other stations and another period
+ */
+const unexplained = computed(() => {
+  if (!(normals.value || normalsError.value) || !(hasTemp.value || hasPrcpNormals.value)) return false;
+  return !typical.value || normals.value?.meta.period?.end !== monthly.value?.meta.normals_period?.end;
+});
 const tempTitle = computed(() => t(hasTemp.value ? 'overview.monthsTemp' : '$meteo.temp'));
 const prcpTitle = computed(() => t(hasPrcp.value && hasPrcpNormals.value ? 'overview.monthsPrcp' : '$meteo.prcp'));
 /** The same key figures as of the typical year, compared with it. Only for twelve complete months */
