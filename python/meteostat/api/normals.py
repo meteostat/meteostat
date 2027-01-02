@@ -10,6 +10,7 @@ import pandas as pd
 
 from meteostat.enumerations import Parameter, Provider, Granularity
 from meteostat.core.aggregation import reshape_aggregated
+from meteostat.core.providers import provider_service
 from meteostat.core.normals import PERIODS, find_latest
 from meteostat.api.monthly import DEFAULT_PARAMETERS, monthly
 from meteostat.api.timeseries import TimeSeries
@@ -57,7 +58,8 @@ def normals(
     model : bool, optional
         Include model, forecast and reanalysis data (e.g. DWD MOSMIX, ERA5),
         whether it comes from a provider directly or from Meteostat's
-        merged data. Defaults to ``config.include_model_data``.
+        merged data. It's only used for parameters without enough
+        observations in the period. Defaults to ``config.include_model_data``.
 
     Returns
     -------
@@ -93,6 +95,39 @@ def normals(
     )
 
 
+def _prefer_observations(
+    df: pd.DataFrame, years: int, max_missing: int
+) -> pd.DataFrame:
+    """
+    Remove the model data of each station and parameter with enough observations
+
+    There are enough if no calendar month lacks more than ``max_missing`` of the
+    years. Otherwise, all data is kept, for all months alike.
+    """
+    df = df.copy()
+    required = max(1, years - max_missing)
+    for source in [col for col in df.columns if col.endswith("_source")]:
+        col = source.removesuffix("_source")
+        model = provider_service.model_mask(pd.Index(df[source].fillna("")))
+        if not model.any():
+            continue
+        months = (
+            df[col]
+            .mask(model)
+            .groupby([df.index.get_level_values("station"), df["month"]])
+        ).count()
+        enough = (
+            months.unstack(fill_value=0)
+            .reindex(columns=range(1, 13), fill_value=0)
+            .ge(required)
+            .all(axis=1)
+        )
+        stations = df.index.get_level_values("station")
+        drop = model & stations.isin(enough.index[enough])
+        df.loc[drop, [col, source]] = None
+    return df
+
+
 def _aggregate(
     ts: TimeSeries,
     start: int,
@@ -117,6 +152,8 @@ def _aggregate(
 
         # Extract month from time index
         df["month"] = df.index.get_level_values("time").month
+
+        df = _prefer_observations(df, end - start + 1, max_missing)
 
         # Aggregate the monthly values of each station and calendar month
         # with vectorized groupby reductions (and a single pass for the

@@ -55,6 +55,12 @@ print(ts.start.year, ts.end.year)  # 1991 2020
 
 If you request several stations, the period is the same for all of them, and one station with enough data is sufficient. Pass `start` and `end` if you need a certain period. If only one of them is given, the other one defaults to 1991 or 2020.
 
+## 🛰 Model Data {#model-data}
+
+Normals are based on observations wherever there are enough of them. Only if a parameter lacks too many years in a period, `ms.normals` also uses model data, such as reanalysis, for that parameter and station. If that isn't enough either, the default period is an earlier one.
+
+Pass `model=False` to never use model data. The sources of each value are available with `ts.fetch(sources=True)`.
+
 ## 🌥 Default Parameters {#default-parameters}
 
 The default parameters for normals data requests are [listed here](/parameters?g=normals&d=1).
