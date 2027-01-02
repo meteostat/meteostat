@@ -18,7 +18,7 @@ __appname__ = "meteostat"
 try:
     __version__ = version("meteostat")
 except PackageNotFoundError:  # pragma: no cover
-    __version__ = "2.7.1"
+    __version__ = "2.7.2"
 
 from meteostat.api.annual import annual
 from meteostat.api.anomalies import anomalies

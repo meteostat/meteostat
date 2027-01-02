@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.7.2](https://github.com/meteostat/meteostat/compare/v2.7.1...v2.7.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **python:** drop hourly precipitation of GHCNh BUFR reports ([#456](https://github.com/meteostat/meteostat/issues/456)) ([b7321cd](https://github.com/meteostat/meteostat/commit/b7321cd9e8459180f57e01e9127ec50dcf7b2d2c))
+* **python:** drop temperatures beyond the world records ([#457](https://github.com/meteostat/meteostat/issues/457)) ([94e35c0](https://github.com/meteostat/meteostat/commit/94e35c01d9625e1d7f3fbe09111dca89793bc12a))
+
+
+### Performance Improvements
+
+* **python:** reuse connections when downloading data ([#463](https://github.com/meteostat/meteostat/issues/463)) ([441b78e](https://github.com/meteostat/meteostat/commit/441b78ec22db0dcde242e9f40eaaeb8f1887b158))
+
 ## [2.7.1](https://github.com/meteostat/meteostat/compare/v2.7.0...v2.7.1) (2027-01-01)
 
 
