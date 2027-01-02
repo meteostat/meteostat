@@ -7,6 +7,7 @@ The code is licensed under the MIT license.
 
 from datetime import datetime, timedelta
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -154,3 +155,84 @@ class TestIsModelSource:
 
     def test_model_mask_empty(self):
         assert provider_service.model_mask(pd.Index([], dtype=object)).size == 0
+
+
+class TestNormals:
+    """
+    Climate normals only use model data without enough observations
+    """
+
+    @pytest.fixture
+    def normals(self, mocker):
+        def calculate(observed_years, model=None, months=range(1, 13), **options):
+            """Observations of 10 degrees, model data of 20 degrees in the other years"""
+            times = pd.date_range("1991-01-01", "2020-12-01", freq="MS")
+            observed = [t.year in observed_years and t.month in months for t in times]
+            df = pd.DataFrame(
+                {"temp": np.where(observed, 10.0, 20.0), "prcp": 50.0},
+                index=pd.MultiIndex.from_arrays(
+                    [times, np.where(observed, "dwd_monthly", "reanalysis")],
+                    names=["time", "source"],
+                ),
+            )
+            mocker.patch("meteostat.providers.meteostat.monthly.fetch", return_value=df)
+            ts = ms.normals(
+                "10637",
+                1991,
+                2020,
+                parameters=[ms.Parameter.TEMP],
+                model=model,
+                **options,
+            )
+            return ts.fetch(sources=True)
+
+        return calculate
+
+    def test_enough_observations(self, normals):
+        df = normals(range(1991, 2018))
+        assert (df["temp"] == 10).all()
+        assert (df["temp_source"] == "dwd_monthly").all()
+
+    def test_not_enough_observations(self, normals):
+        df = normals(range(1991, 2006))
+        assert (df["temp"] == 15).all()
+        assert set(df["temp_source"].iloc[0].split()) == {"dwd_monthly", "reanalysis"}
+
+    def test_all_months_alike(self, normals):
+        """A single month without enough observations: model data for all"""
+        df = normals(range(1991, 2018), months=range(1, 12))
+        assert df["temp"].iloc[0] == pytest.approx(11)
+        assert df["temp"].iloc[11] == 20
+
+    def test_without_observations(self, normals):
+        assert (normals([])["temp"] == 20).all()
+        assert (normals([], max_missing=30)["temp"] == 20).all()
+
+    def test_few_observations_with_many_missing_years(self, normals):
+        """A high max_missing doesn't make a few observed years enough"""
+        df = normals(range(1991, 2014), max_missing=30)
+        assert (df["temp"] > 10).all()
+        assert (normals(range(1991, 2015), max_missing=30)["temp"] == 10).all()
+
+    def test_extremes_keep_all_data(self, mocker):
+        times = pd.date_range("1991-01-01", "2020-12-01", freq="MS")
+        recent = [time.year > 2017 for time in times]
+        df = pd.DataFrame(
+            {"temp": 10.0, "txmx": np.where(recent, 39.0, 30.0)},
+            index=pd.MultiIndex.from_arrays(
+                [times, np.where(recent, "isd_lite metno_forecast", "dwd_monthly")],
+                names=["time", "source"],
+            ),
+        )
+        mocker.patch("meteostat.providers.meteostat.monthly.fetch", return_value=df)
+        parameters = [ms.Parameter.TEMP, ms.Parameter.TXMX]
+        result = ms.normals("10637", 1991, 2020, parameters=parameters).fetch(
+            sources=True
+        )
+        assert result is not None
+        assert (result["txmx"] == 39).all()
+        assert (result["temp_source"] == "dwd_monthly").all()
+
+    def test_excluded_model_data(self, normals):
+        df = normals(range(1991, 2006), model=False)
+        assert df is None or df["temp"].isna().all()

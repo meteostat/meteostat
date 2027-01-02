@@ -25,6 +25,8 @@ Get climate normals data for a specific station or location.
 
 Without `start` and `end`, the latest reference period with enough data is used: 1991–2020 or, e.g. for closed stations, an earlier one. See [Climate Normals](../normals.md#period).
 
+Model data is only used for parameters without enough observations. See [Model Data](../normals.md#model-data).
+
 ## Returns
 
 [`TimeSeries`](./meteostat.TimeSeries.md)
