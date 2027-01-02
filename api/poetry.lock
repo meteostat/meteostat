@@ -1212,14 +1212,14 @@ files = [
 
 [[package]]
 name = "meteostat"
-version = "2.7.1"
+version = "2.7.2"
 description = "Access and analyze historical weather and climate data with Python."
 optional = false
 python-versions = "<4.0,>=3.11"
 groups = ["main"]
 files = [
-    {file = "meteostat-2.7.1-py3-none-any.whl", hash = "sha256:10d8a290edb32af0571e7cda20fa24fc31e63b7a6ef5be9033736c8a07de9122"},
-    {file = "meteostat-2.7.1.tar.gz", hash = "sha256:2c4b8caa61601aca324eb6f061ac9bbce47e9e1b57aa546e375a05574a6778ba"},
+    {file = "meteostat-2.7.2-py3-none-any.whl", hash = "sha256:1fc67229e42bb7d98ba829e8fd700f8185e42df51ae4439513bfa09d5b2aab32"},
+    {file = "meteostat-2.7.2.tar.gz", hash = "sha256:c0ec2735f50a53606dd0c757b0721ef7ef77cf249ee10a26e1f6e2040bdd9a58"},
 ]
 
 [package.dependencies]
@@ -2826,4 +2826,4 @@ files = [
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.11"
-content-hash = "15b08f7f26b1b675c2eb4711de0cb122633e45856b2e1a14afdac6007ba91247"
+content-hash = "3dcb1e13b19c1974b7b06c0b5368bd8fc0018d26d16aea2d1556317a68265011"
