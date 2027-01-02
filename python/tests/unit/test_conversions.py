@@ -255,6 +255,10 @@ class TestRadiationConversions:
         result = jcm2_to_wm2(100)
         assert result == 278
 
+    def test_jcm2_to_wm2_hourly_energy(self):
+        """360 J/cm² over one hour is exactly 1000 W/m²."""
+        assert jcm2_to_wm2(360) == 1000
+
     def test_jcm2_to_wm2_zero(self):
         """Test joule per cm² to watt per m² conversion with zero"""
         assert jcm2_to_wm2(0) == 0
