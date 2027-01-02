@@ -64,6 +64,8 @@
   </template>
 
   <template v-else>
+    <OlderNormals v-if="compared" :period="data?.meta.normals_period" comparison />
+
     <!-- Key figures -->
     <KpiRow v-if="kpis.length" :items="kpis" class="history-kpis" />
     <p v-if="hasForecast || hasModel" class="history-origin">
@@ -202,6 +204,7 @@ import HistoryTable, { type TableColumn } from './HistoryTable.vue';
 import { iconsReady, loadIcons, weatherIcons, windArrows } from './icons';
 import KpiRow, { type Kpi } from './KpiRow.vue';
 import Pills from './Pills.vue';
+import OlderNormals from './OlderNormals.vue';
 import Placeholder from './Placeholder.vue';
 import Skeleton from './Skeleton.vue';
 import { periodLabel } from './text';
@@ -342,6 +345,8 @@ const COLUMNS: Parameter[] = [
 const present = computed(() => COLUMNS.filter((key) => hasValues(rows.value ?? [], key)));
 const has = (key: Parameter) => present.value.includes(key);
 const hasData = computed(() => present.value.length > 0);
+/** Any value is compared with what's normal */
+const compared = computed(() => (['temp', 'prcp'] as const).some((key) => comparison(rows.value ?? [], key)));
 const hasForecast = computed(() => {
   const now = isoDate(today);
   return !isLong.value && (rows.value ?? []).some((row) => row.time.slice(0, 10) > now);

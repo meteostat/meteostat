@@ -17,6 +17,11 @@
     "versusNormal": "{value} vs. normal",
     "percentOfNormal": "{value} of normal",
     "averages": "Averages for the years {period}.",
+    "olderNormals": {
+      "title": "Older reference period: {period}.",
+      "text": "There isn’t enough data for {latest}. It’s usually warmer today, so take care when comparing these values with other places or recent years.",
+      "comparison": "“Normal” refers to these years, as there are no normals for {latest} which fit this data. It’s usually warmer today, so recent years seem warmer in comparison."
+    },
     "legend": {
       "mean": "Average",
       "range": "Min. to max."
@@ -234,6 +239,11 @@
     "versusNormal": "{value} zum Normalwert",
     "percentOfNormal": "{value} des Normalwerts",
     "averages": "Mittelwerte der Jahre {period}.",
+    "olderNormals": {
+      "title": "Ältere Referenzperiode: {period}.",
+      "text": "Für {latest} gibt es nicht genügend Daten. Heute ist es meist wärmer: Vorsicht beim Vergleich dieser Werte mit anderen Orten oder den letzten Jahren.",
+      "comparison": "Die Normalwerte beziehen sich auf diese Jahre, da es für {latest} keine gibt, die zu diesen Daten passen. Heute ist es meist wärmer, daher wirken die letzten Jahre im Vergleich wärmer."
+    },
     "legend": {
       "mean": "Durchschnitt",
       "range": "Min. bis Max."
@@ -451,6 +461,11 @@
     "versusNormal": "{value} rispetto alla norma",
     "percentOfNormal": "{value} della norma",
     "averages": "Medie degli anni {period}.",
+    "olderNormals": {
+      "title": "Periodo di riferimento meno recente: {period}.",
+      "text": "Non ci sono abbastanza dati per {latest}. Oggi fa generalmente più caldo: attenzione a confrontare questi valori con altri luoghi o con gli ultimi anni.",
+      "comparison": "I valori normali si riferiscono a questi anni, perché per {latest} non ce ne sono di adatti a questi dati. Oggi fa generalmente più caldo, quindi gli ultimi anni sembrano più caldi al confronto."
+    },
     "legend": {
       "mean": "Media",
       "range": "Da min. a max."
@@ -668,6 +683,11 @@
     "versusNormal": "{value} respecto a lo normal",
     "percentOfNormal": "{value} de lo normal",
     "averages": "Promedios de los años {period}.",
+    "olderNormals": {
+      "title": "Período de referencia anterior: {period}.",
+      "text": "No hay suficientes datos para {latest}. Hoy suele hacer más calor: cuidado al comparar estos valores con otros lugares o con los últimos años.",
+      "comparison": "Los valores normales se refieren a estos años, porque para {latest} no hay ninguno adecuado para estos datos. Hoy suele hacer más calor, por lo que los últimos años parecen más cálidos en comparación."
+    },
     "legend": {
       "mean": "Promedio",
       "range": "De mín. a máx."
@@ -885,6 +905,11 @@
     "versusNormal": "{value} t.o.v. normaal",
     "percentOfNormal": "{value} van normaal",
     "averages": "Gemiddelden over de jaren {period}.",
+    "olderNormals": {
+      "title": "Oudere referentieperiode: {period}.",
+      "text": "Er zijn niet genoeg gegevens voor {latest}. Tegenwoordig is het meestal warmer: wees voorzichtig bij het vergelijken met andere plaatsen of de laatste jaren.",
+      "comparison": "De normalen hebben betrekking op deze jaren, omdat er voor {latest} geen zijn die bij deze gegevens passen. Tegenwoordig is het meestal warmer, dus de laatste jaren lijken in vergelijking warmer."
+    },
     "legend": {
       "mean": "Gemiddelde",
       "range": "Min. tot max."
@@ -1102,6 +1127,11 @@
     "versusNormal": "{value} par rapport à la normale",
     "percentOfNormal": "{value} de la normale",
     "averages": "Moyennes des années {period}.",
+    "olderNormals": {
+      "title": "Période de référence plus ancienne : {period}.",
+      "text": "Il n’y a pas assez de données pour {latest}. Il fait généralement plus chaud aujourd’hui : prudence en comparant ces valeurs à d’autres lieux ou aux dernières années.",
+      "comparison": "Les normales se rapportent à ces années, car il n’y en a pas pour {latest} qui correspondent à ces données. Il fait généralement plus chaud aujourd’hui : les dernières années paraissent donc plus chaudes en comparaison."
+    },
     "legend": {
       "mean": "Moyenne",
       "range": "Du min. au max."
@@ -1319,6 +1349,11 @@
     "versusNormal": "{value} face ao normal",
     "percentOfNormal": "{value} do normal",
     "averages": "Médias dos anos {period}.",
+    "olderNormals": {
+      "title": "Período de referência mais antigo: {period}.",
+      "text": "Não há dados suficientes para {latest}. Hoje costuma estar mais quente: cuidado ao comparar estes valores com outros locais ou com os últimos anos.",
+      "comparison": "Os valores normais referem-se a estes anos, porque não há nenhuns para {latest} adequados a estes dados. Hoje costuma estar mais quente, pelo que os últimos anos parecem mais quentes em comparação."
+    },
     "legend": {
       "mean": "Média",
       "range": "De mín. a máx."
@@ -1536,6 +1571,11 @@
     "versusNormal": "{value} к норме",
     "percentOfNormal": "{value} от нормы",
     "averages": "Средние значения за {period} гг.",
+    "olderNormals": {
+      "title": "Более ранний базовый период: {period}.",
+      "text": "Для периода {latest} недостаточно данных. Сейчас обычно теплее, поэтому сравнивайте эти значения с другими местами и последними годами с осторожностью.",
+      "comparison": "Норма относится к этим годам, так как для периода {latest} нет норм, подходящих к этим данным. Сейчас обычно теплее, поэтому последние годы на её фоне кажутся теплее."
+    },
     "legend": {
       "mean": "Среднее",
       "range": "От мин. до макс."

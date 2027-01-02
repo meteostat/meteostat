@@ -3,6 +3,7 @@ import {
   annualValue,
   baselinePeriod,
   decades,
+  isOlderPeriod,
   lastCompleteMonth,
   monthlyMeans,
   movingAverage,
@@ -221,5 +222,12 @@ describe('warming stripes', () => {
     expect(stripes.find((s) => s.year === 2000)?.color).toBe(STRIPES_NO_DATA);
     expect(STRIPES_PALETTE.indexOf(stripes[0].color)).toBeGreaterThan(7);
     expect(warmingStripes(values, [1900, 1930])).toEqual([]);
+  });
+});
+
+describe('isOlderPeriod', () => {
+  it('only recognises periods before the latest', () => {
+    expect(isOlderPeriod({ end: 2000 })).toBe(true);
+    expect(isOlderPeriod({ end: 2020 })).toBe(false);
   });
 });

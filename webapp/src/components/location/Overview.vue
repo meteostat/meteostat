@@ -18,6 +18,7 @@
       </template>
       <Skeleton v-if="!normals" :height="460" />
       <template v-else-if="typical">
+        <OlderNormals :period="normals.meta.period" />
         <KpiRow :items="typical" class="section-kpis" />
         <Climograph :normals="normals" :period="normalsPeriod" />
       </template>
@@ -47,6 +48,7 @@
       <Skeleton v-if="!monthly" :height="310" />
       <Placeholder v-else-if="!hasTemp && !hasPrcp" :visuals="['difference', 'precipitation']" :text="tempMissing" />
       <template v-else>
+        <OlderNormals v-if="unexplained" :period="monthly.meta.normals_period" comparison />
         <KpiRow v-if="monthsKpis.length" :items="monthsKpis" class="section-kpis" />
         <div class="chart-pair">
           <div>
@@ -189,6 +191,7 @@ import Climograph from './Climograph.vue';
 import { climateOptions, useAlternative, useAsync, useComparison, useLocation } from './context';
 import { useFormat } from './format';
 import KpiRow, { type Kpi } from './KpiRow.vue';
+import OlderNormals from './OlderNormals.vue';
 import Placeholder from './Placeholder.vue';
 import Records from './Records.vue';
 import ReferenceNote from './ReferenceNote.vue';
@@ -255,6 +258,14 @@ const tempMissing = computed(() =>
 );
 const hasPrcp = computed(() => prcpMonths.value.some((m) => m.value !== null));
 const hasPrcpNormals = computed(() => prcpMonths.value.some((m) => m.normal !== null));
+/**
+ * Compared with normals which the section above doesn't show: it couldn't be loaded, or those of a
+ * place come from other stations and another period
+ */
+const unexplained = computed(() => {
+  if (!(normals.value || normalsError.value) || !(hasTemp.value || hasPrcpNormals.value)) return false;
+  return !typical.value || normals.value?.meta.period?.end !== monthly.value?.meta.normals_period?.end;
+});
 const tempTitle = computed(() => t(hasTemp.value ? 'overview.monthsTemp' : '$meteo.temp'));
 const prcpTitle = computed(() => t(hasPrcp.value && hasPrcpNormals.value ? 'overview.monthsPrcp' : '$meteo.prcp'));
 /** The same key figures as of the typical year, compared with it. Only for twelve complete months */
