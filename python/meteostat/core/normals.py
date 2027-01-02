@@ -26,6 +26,7 @@ EXTREMES = (Parameter.TXMN, Parameter.TXMX)
 def find_latest(
     fetch: Callable[[int, int], Optional[TimeSeries]],
     parameters: Sequence[Parameter | str],
+    strict: Optional[Callable[[int, int], Optional[TimeSeries]]] = None,
 ) -> Optional[TimeSeries]:
     """
     Get the climate normals of the latest reference period with enough data
@@ -41,7 +42,38 @@ def find_latest(
     or with those of any other parameter. None if there are no normals since
     1881.
 
-    ``fetch`` returns the climate normals between two years.
+    ``fetch`` returns the climate normals between two years. ``strict`` does
+    the same, but allows fewer missing years: if the latest period lacks one of
+    the main elements, it's the latest one with both of them, or else with
+    temperature, but none before the period which ``strict`` leads to.
+    """
+    latest = _find(fetch, parameters)
+    if (
+        strict is None
+        or latest is None
+        or not set(MAIN_PARAMETERS) <= set(parameters)
+        or _complete(latest, MAIN_PARAMETERS)
+    ):
+        return latest
+    earliest = _find(strict, parameters)
+    if earliest is None or earliest.start is None:
+        return latest
+    periods = [
+        fetch(start, end) for start, end in PERIODS if start >= earliest.start.year
+    ]
+    for elements in (MAIN_PARAMETERS, MAIN_PARAMETERS[:1]):
+        for ts in periods:
+            if _complete(ts, elements):
+                return ts
+    return latest
+
+
+def _find(
+    fetch: Callable[[int, int], Optional[TimeSeries]],
+    parameters: Sequence[Parameter | str],
+) -> Optional[TimeSeries]:
+    """
+    The latest period with enough data, or else with some of it
     """
     deciding = (
         [p for p in MAIN_PARAMETERS if p in parameters]
@@ -66,6 +98,16 @@ def find_latest(
         elif df.notna().any(axis=None):
             other = ts if other is None else other
     return other if partial is None else partial
+
+
+def _complete(ts: Optional[TimeSeries], parameters: Sequence[Parameter]) -> bool:
+    """
+    Whether a station has normals of all these parameters for all months
+    """
+    df = ts.fetch() if ts is not None else None
+    if df is None or not set(parameters) <= set(df.columns):
+        return False
+    return _months(df[list(parameters)].dropna()[parameters[0]]) == 12
 
 
 def _months(values: pd.Series) -> int:

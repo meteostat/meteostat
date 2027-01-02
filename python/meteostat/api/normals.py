@@ -21,13 +21,17 @@ from meteostat.utils.data import aggregate_sources_by
 from meteostat.utils.parsers import parse_year
 
 
+# Missing years which are always allowed by default, for short periods
+MIN_MISSING = 3
+
+
 def normals(
     station: str | Station | Point | List[str | Station | Point] | pd.DataFrame,
     start: Optional[int] = None,
     end: Optional[int] = None,
     parameters: Optional[List[Parameter]] = None,
     providers: Optional[List[Provider]] = None,
-    max_missing: int = 3,
+    max_missing: Optional[int] = None,
     model: Optional[bool] = None,
 ) -> TimeSeries:
     """
@@ -55,7 +59,8 @@ def normals(
         List of data providers to use for the query. Defaults to the monthly provider.
     max_missing : int, optional
         Maximum number of years without a value for a calendar month and parameter
-        allowed when calculating the mean. Defaults to 3.
+        allowed when calculating the mean. Defaults to a fifth of the years (6 of
+        30), but at least 3.
     model : bool, optional
         Include model, forecast and reanalysis data (e.g. DWD MOSMIX, ERA5),
         whether it comes from a provider directly or from Meteostat's
@@ -73,7 +78,9 @@ def normals(
     if providers is None:
         providers = [Provider.MONTHLY]
 
-    def calculate(start: int, end: int) -> TimeSeries:
+    def calculate(
+        start: int, end: int, max_missing: Optional[int] = max_missing
+    ) -> TimeSeries:
         ts = monthly(
             station,
             parse_year(start),
@@ -82,11 +89,26 @@ def normals(
             providers=providers,
             model=model,
         )
-        return _aggregate(ts, start, end, parameters, max_missing)
+        allowed = (
+            max(MIN_MISSING, (end - start + 1) // 5)
+            if max_missing is None
+            else max_missing
+        )
+        return _aggregate(ts, start, end, parameters, allowed)
 
     default_start, default_end = PERIODS[0]
     if start is None and end is None:
-        latest = find_latest(calculate, parameters)
+        latest = find_latest(
+            calculate,
+            parameters,
+            # More missing years lead to later periods, but not at the cost of
+            # temperature or precipitation
+            strict=(
+                (lambda start, end: calculate(start, end, MIN_MISSING))
+                if max_missing is None
+                else None
+            ),
+        )
         if latest is not None:
             return latest
 
