@@ -48,6 +48,7 @@
       <Skeleton v-if="!monthly" :height="310" />
       <Placeholder v-else-if="!hasTemp && !hasPrcp" :visuals="['difference', 'precipitation']" :text="tempMissing" />
       <template v-else>
+        <OlderNormals v-if="unexplained" :period="monthly.meta.normals_period" comparison />
         <KpiRow v-if="monthsKpis.length" :items="monthsKpis" class="section-kpis" />
         <div class="chart-pair">
           <div>
@@ -257,6 +258,10 @@ const tempMissing = computed(() =>
 );
 const hasPrcp = computed(() => prcpMonths.value.some((m) => m.value !== null));
 const hasPrcpNormals = computed(() => prcpMonths.value.some((m) => m.normal !== null));
+/** Compared with normals which the section above doesn't show, e.g. because it couldn't be loaded */
+const unexplained = computed(
+  () => (normals.value || normalsError.value) && !typical.value && (hasTemp.value || hasPrcpNormals.value)
+);
 const tempTitle = computed(() => t(hasTemp.value ? 'overview.monthsTemp' : '$meteo.temp'));
 const prcpTitle = computed(() => t(hasPrcp.value && hasPrcpNormals.value ? 'overview.monthsPrcp' : '$meteo.prcp'));
 /** The same key figures as of the typical year, compared with it. Only for twelve complete months */
