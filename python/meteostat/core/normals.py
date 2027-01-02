@@ -43,29 +43,25 @@ def find_latest(
     1881.
 
     ``fetch`` returns the climate normals between two years. ``strict`` does
-    the same, but allows fewer missing years: if the latest period has no
-    precipitation normals for all months, it's the one which ``strict`` leads
-    to, provided that this one has them.
+    the same, but allows fewer missing years: if the latest period lacks one of
+    the main elements, it's the latest one with both of them, but none before
+    the period which ``strict`` leads to.
     """
     latest = _find(fetch, parameters)
     if (
         strict is None
         or latest is None
         or not set(MAIN_PARAMETERS) <= set(parameters)
-        or _complete(latest, Parameter.PRCP)
-        or not _complete(latest, Parameter.TEMP)
+        or _has_main(latest)
     ):
         return latest
-    earlier = _find(strict, parameters)
-    if (
-        earlier is not None
-        and earlier.start is not None
-        and earlier.end is not None
-        and _complete(earlier, Parameter.TEMP)
-        and _complete(earlier, Parameter.PRCP)
-    ):
-        return fetch(earlier.start.year, earlier.end.year)
-    return latest
+    earliest = _find(strict, parameters)
+    if earliest is None or earliest.start is None:
+        return latest
+    periods = (
+        fetch(start, end) for start, end in PERIODS if start >= earliest.start.year
+    )
+    return next((ts for ts in periods if _has_main(ts)), latest)
 
 
 def _find(
@@ -100,12 +96,14 @@ def _find(
     return other if partial is None else partial
 
 
-def _complete(ts: TimeSeries, parameter: Parameter) -> bool:
+def _has_main(ts: Optional[TimeSeries]) -> bool:
     """
-    Whether there are normals of a parameter for all months
+    Whether there are normals of both main elements for all months
     """
-    df = ts.fetch()
-    return df is not None and parameter in df.columns and _months(df[parameter]) == 12
+    df = ts.fetch() if ts is not None else None
+    return df is not None and all(
+        p in df.columns and _months(df[p]) == 12 for p in MAIN_PARAMETERS
+    )
 
 
 def _months(values: pd.Series) -> int:

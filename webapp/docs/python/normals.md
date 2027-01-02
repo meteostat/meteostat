@@ -45,7 +45,7 @@ time
 
 ## 📅 Default Period {#period}
 
-Without `start` and `end`, `ms.normals` uses the latest reference period with enough data. It starts with 1991–2020 and goes back in steps of ten years, down to 1881–1910, until there are temperature normals for all months. Precipitation decides if a period has no temperature normals, and the first requested parameter with normals if you request neither of them. A gap in another parameter doesn't lead to an earlier period, with one exception: if precipitation has no normals, but would have them in the period with at most three missing years, it's that period. If there's no such period, it uses the latest one with some normals.
+Without `start` and `end`, `ms.normals` uses the latest reference period with enough data. It starts with 1991–2020 and goes back in steps of ten years, down to 1881–1910, until there are temperature normals for all months. Precipitation decides if a period has no temperature normals, and the first requested parameter with normals if you request neither of them. A gap in another parameter doesn't lead to an earlier period, with one exception: if the period lacks temperature or precipitation normals, it's the latest one with both, but none before the period which allowing only three missing years leads to. If there's no such period, it uses the latest one with some normals.
 
 ```python
 ts = ms.normals('10637')

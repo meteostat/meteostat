@@ -99,7 +99,7 @@ def normals(
             calculate,
             parameters,
             # More missing years lead to later periods, but not at the cost of
-            # precipitation
+            # temperature or precipitation
             strict=(
                 (lambda start, end: calculate(start, end, MIN_MISSING))
                 if max_missing is None

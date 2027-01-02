@@ -295,24 +295,26 @@ def test_normals_of_a_station_with_a_gap(
 
 
 @pytest.mark.parametrize(
-    "prcp_gap,prcp_start,expected",
+    "temp_gap,prcp_gap,prcp_start,expected",
     [
-        # Precipitation has normals for 1971-2000 only, like before
-        (7, 1961, (1971, 2000)),
-        # Precipitation has normals for the later period as well
-        (6, 1961, (1991, 2020)),
+        # Only 1971-2000 has both, a later period would lack one of them
+        ((2001, 2006), (2001, 2007), 1961, (1971, 2000)),
+        ((2001, 2007), (2001, 2006), 1961, (1971, 2000)),
+        # A later period has both as well
+        ((2001, 2006), (2001, 2006), 1961, (1991, 2020)),
+        ((2001, 2006), (2008, 2014), 1961, (1981, 2010)),
         # No period has both
-        (7, 1995, (1991, 2020)),
+        ((2001, 2006), (2001, 2007), 1995, (1991, 2020)),
     ],
 )
-def test_normals_keep_precipitation(
-    mocker, df_monthly, mock_stations_database, prcp_gap, prcp_start, expected
+def test_normals_keep_main_parameters(
+    mocker, df_monthly, mock_stations_database, temp_gap, prcp_gap, prcp_start, expected
 ):
-    """More missing years don't lead to a later period without precipitation"""
+    """A later period isn't used at the cost of temperature or precipitation"""
     years = df_monthly.index.get_level_values("time").year
     df = df_monthly.copy()
-    df.loc[(years > 2000) & (years <= 2006), "temp"] = None
-    df.loc[(years > 2000) & (years <= 2000 + prcp_gap), "prcp"] = None
+    df.loc[(years >= temp_gap[0]) & (years <= temp_gap[1]), "temp"] = None
+    df.loc[(years >= prcp_gap[0]) & (years <= prcp_gap[1]), "prcp"] = None
     df.loc[years < prcp_start, "prcp"] = None
     mocker.patch("meteostat.providers.meteostat.monthly.fetch", return_value=df)
     ts = ms.normals("10637")
