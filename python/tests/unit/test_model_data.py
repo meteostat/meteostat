@@ -208,6 +208,31 @@ class TestNormals:
         assert (normals([])["temp"] == 20).all()
         assert (normals([], max_missing=30)["temp"] == 20).all()
 
+    def test_few_observations_with_many_missing_years(self, normals):
+        """A high max_missing doesn't make a few observed years enough"""
+        df = normals(range(1991, 2014), max_missing=30)
+        assert (df["temp"] > 10).all()
+        assert (normals(range(1991, 2015), max_missing=30)["temp"] == 10).all()
+
+    def test_extremes_keep_all_data(self, mocker):
+        times = pd.date_range("1991-01-01", "2020-12-01", freq="MS")
+        recent = [time.year > 2017 for time in times]
+        df = pd.DataFrame(
+            {"temp": 10.0, "txmx": np.where(recent, 39.0, 30.0)},
+            index=pd.MultiIndex.from_arrays(
+                [times, np.where(recent, "isd_lite metno_forecast", "dwd_monthly")],
+                names=["time", "source"],
+            ),
+        )
+        mocker.patch("meteostat.providers.meteostat.monthly.fetch", return_value=df)
+        parameters = [ms.Parameter.TEMP, ms.Parameter.TXMX]
+        result = ms.normals("10637", 1991, 2020, parameters=parameters).fetch(
+            sources=True
+        )
+        assert result is not None
+        assert (result["txmx"] == 39).all()
+        assert (result["temp_source"] == "dwd_monthly").all()
+
     def test_excluded_model_data(self, normals):
         df = normals(range(1991, 2006), model=False)
         assert df is None or df["temp"].isna().all()

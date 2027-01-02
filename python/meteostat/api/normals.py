@@ -4,6 +4,7 @@ Climate Normals
 Access climate normals data for one or multiple weather stations.
 """
 
+from math import ceil
 from typing import List, Optional
 
 import pandas as pd
@@ -11,7 +12,7 @@ import pandas as pd
 from meteostat.enumerations import Parameter, Provider, Granularity
 from meteostat.core.aggregation import reshape_aggregated
 from meteostat.core.providers import provider_service
-from meteostat.core.normals import PERIODS, find_latest
+from meteostat.core.normals import EXTREMES, PERIODS, find_latest
 from meteostat.api.monthly import DEFAULT_PARAMETERS, monthly
 from meteostat.api.timeseries import TimeSeries
 from meteostat.typing import Station
@@ -101,13 +102,17 @@ def _prefer_observations(
     """
     Remove the model data of each station and parameter with enough observations
 
-    There are enough if no calendar month lacks more than ``max_missing`` of the
-    years. Otherwise, all data is kept, for all months alike.
+    There are enough if no calendar month lacks more than ``max_missing`` or a
+    fifth of the years. Otherwise, all data is kept, for all months alike.
+    Absolute extremes keep all data: they aren't averages, and a month with only
+    a few hours of model data may have a record.
     """
     df = df.copy()
-    required = max(1, years - max_missing)
+    required = max(years - max_missing, ceil(0.8 * years))
     for source in [col for col in df.columns if col.endswith("_source")]:
         col = source.removesuffix("_source")
+        if col in EXTREMES:
+            continue
         model = provider_service.model_mask(pd.Index(df[source].fillna("")))
         if not model.any():
             continue

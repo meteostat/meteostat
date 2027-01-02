@@ -57,7 +57,7 @@ If you request several stations, the period is the same for all of them, and one
 
 ## 🛰 Model Data {#model-data}
 
-Normals are based on observations wherever there are enough of them. Only if a parameter lacks too many years in a period, `ms.normals` also uses model data, such as reanalysis, for that parameter and station. If that isn't enough either, the default period is an earlier one.
+Normals are based on observations wherever there are enough of them. Only if a parameter lacks more than a fifth of the years in a period (or more than `max_missing`), `ms.normals` also uses model data, such as reanalysis, for that parameter and station. The absolute extremes `txmn` and `txmx` always include it. If that isn't enough either, the default period is an earlier one.
 
 Pass `model=False` to never use model data. The sources of each value are available with `ts.fetch(sources=True)`.
 
