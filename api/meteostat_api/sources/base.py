@@ -187,7 +187,8 @@ class TimeSeriesData:
     monthly climate normals (1-12, with source columns) which a time series is
     compared with. ``trends`` are the linear trends of annual data in metric
     units, by parameter (only those with enough data). ``climate`` is the Köppen-Geiger climate class of climate
-    normals.
+    normals. ``incomplete`` is set if some data could not be loaded, e.g. because
+    of a failed download: such data is cached for a short time only.
     """
 
     df: pd.DataFrame | None
@@ -197,6 +198,7 @@ class TimeSeriesData:
     normals: pd.DataFrame | None = None
     trends: dict[str, Trend] | None = None
     climate: str | None = None
+    incomplete: bool = False
 
 
 @runtime_checkable

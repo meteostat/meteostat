@@ -19,22 +19,24 @@ META = DAY
 STATIONS = DAY
 # Inventories: the inventory file is reloaded daily
 INVENTORY = 6 * HOUR
-# Climate normals: long-term averages of past data
-NORMALS = 7 * DAY
+# Data could not be loaded completely, e.g. because of a failed download
+INCOMPLETE = 5 * MINUTE
 
-# Time series by granularity: (recent data, data of the last weeks, older data)
-# Recent data is completed with real-time observations and model data, which
-# change often. Data of the last weeks may still be validated and corrected.
+# Time series by granularity: (recent data, data of the last weeks, data of the
+# last year, older data)
+# Recent data is completed with real-time observations and model data. Later,
+# it's validated and corrected, which becomes rare after a year.
 TIMESERIES = {
-    Granularity.HOURLY: (10 * MINUTE, HOUR, DAY),
-    Granularity.DAILY: (HOUR, 6 * HOUR, DAY),
-    Granularity.MONTHLY: (6 * HOUR, 6 * HOUR, DAY),
-    Granularity.ANNUAL: (DAY, DAY, DAY),
+    Granularity.HOURLY: (2 * HOUR, DAY, 7 * DAY, 30 * DAY),
+    Granularity.DAILY: (2 * HOUR, DAY, 7 * DAY, 30 * DAY),
+    Granularity.MONTHLY: (DAY, DAY, 7 * DAY, 30 * DAY),
+    Granularity.ANNUAL: (7 * DAY, 7 * DAY, 7 * DAY, 30 * DAY),
 }
 
-# How far back data counts as recent, and as data of the last weeks
+# How far back data counts as recent, as data of the last weeks and of the last year
 RECENT = timedelta(days=3)
 LAST_WEEKS = timedelta(days=35)
+LAST_YEAR = timedelta(days=365)
 
 
 def _as_datetime(value: datetime | date | None) -> datetime | None:
@@ -56,10 +58,19 @@ def timeseries(
     Open-ended periods (monthly and annual data without ``end``) count as recent.
     """
     now = now or datetime.now(UTC)
-    recent, last_weeks, older = TIMESERIES[granularity]
+    recent, last_weeks, last_year, older = TIMESERIES[granularity]
     end_time = _as_datetime(end)
     if end_time is None or end_time >= now - RECENT:
         return recent
     if end_time >= now - LAST_WEEKS:
         return last_weeks
+    if end_time >= now - LAST_YEAR:
+        return last_year
     return older
+
+
+def normals(end: int, now: datetime | None = None) -> int:
+    """
+    Cache time of climate normals, by the last year of their period
+    """
+    return timeseries(Granularity.ANNUAL, date(end, 12, 31), now)
