@@ -9,7 +9,7 @@ The code is licensed under the MIT license.
 """
 
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from itertools import chain
 from typing import Any, List, Optional, Sequence, cast
 
@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from meteostat.core.providers import provider_service
-from meteostat.enumerations import Frequency
+from meteostat.enumerations import Frequency, Granularity
 from meteostat.typing import Station
 
 
@@ -114,6 +114,34 @@ def squash_df(df: pd.DataFrame, sources: bool = False) -> pd.DataFrame:
 
     # Order columns and return squashed DataFrame
     return df[order_source_columns(df.columns)] if sources else df
+
+
+def count_times(start: datetime, end: datetime, granularity: Granularity) -> int:
+    """
+    Count the timestamps of a complete time series between two dates (inclusive)
+
+    This is calculated without a date range, because pandas 2 can't represent
+    dates before 1677 or after 2262, which may be used to get all data.
+    """
+    # Plain datetime objects support all years, pd.Timestamp may not
+    start, end = (datetime.combine(d.date(), d.time()) for d in (start, end))
+    midnight = datetime.combine(start.date(), time())
+
+    if granularity in (Granularity.MONTHLY, Granularity.ANNUAL):
+        months = 1 if granularity is Granularity.MONTHLY else 12
+        first = start.year * 12 + start.month - 1
+        last = (end.year * 12 + end.month - 1) // months
+        # Round up if the start is after the beginning of its month
+        if start > midnight.replace(day=1):
+            first += 1
+        first = -(-first // months)
+    else:
+        hourly = granularity is Granularity.HOURLY
+        step = timedelta(hours=1) if hourly else timedelta(days=1)
+        first = -((datetime.min - start) // step)
+        last = (end - datetime.min) // step
+
+    return max(last - first + 1, 0)
 
 
 def fill_df(

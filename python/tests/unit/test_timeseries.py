@@ -433,6 +433,133 @@ class TestTimeSeriesStartEnd:
         expected = 6 / 31
         assert abs(completeness - round(expected, 2)) < 0.01
 
+    @pytest.mark.parametrize(
+        "granularity, freq, start, end, rows",
+        [
+            # The start's hour or day is over: its row isn't part of the range
+            (
+                Granularity.HOURLY,
+                "1h",
+                datetime(2024, 1, 1, 10, 20),
+                datetime(2024, 1, 2, 10, 20),
+                24,
+            ),
+            (
+                Granularity.DAILY,
+                "1D",
+                datetime(2024, 1, 1, 10, 20),
+                datetime(2024, 1, 8, 10, 20),
+                7,
+            ),
+            # Both ends are part of the range
+            (
+                Granularity.HOURLY,
+                "1h",
+                datetime(2024, 1, 1, 10),
+                datetime(2024, 1, 2, 10),
+                25,
+            ),
+            (
+                Granularity.DAILY,
+                "1D",
+                datetime(2024, 1, 1),
+                datetime(2024, 1, 8, 23, 59),
+                8,
+            ),
+        ],
+    )
+    def test_completeness_start_time_of_day(
+        self, stations_df, granularity, freq, start, end, rows
+    ):
+        """A gap-free time series is complete whatever time of day it starts"""
+        dates = pd.date_range("2024-01-01", "2024-01-10", freq=freq)
+        dates = dates[(dates >= start) & (dates <= end)]
+        index = pd.MultiIndex.from_arrays(
+            [["TEST"] * len(dates), dates, ["meteostat"] * len(dates)],
+            names=["station", "time", "source"],
+        )
+        ts = TimeSeries(
+            granularity=granularity,
+            stations=stations_df,
+            df=pd.DataFrame({Parameter.TEMP: [20.0] * len(dates)}, index=index),
+            start=start,
+            end=end,
+        )
+
+        assert len(dates) == rows
+        assert ts._target_length == rows
+        assert ts.completeness(Parameter.TEMP) == 1.0
+
+    @pytest.mark.parametrize(
+        "granularity, start, end",
+        [
+            (
+                Granularity.HOURLY,
+                datetime(2024, 1, 1, 10, 20),
+                datetime(2024, 1, 1, 10, 50),
+            ),
+            (
+                Granularity.DAILY,
+                datetime(2024, 1, 1, 10),
+                datetime(2024, 1, 1, 15),
+            ),
+        ],
+    )
+    def test_completeness_range_without_rows(
+        self, stations_df, granularity, start, end
+    ):
+        """A range without a full hour or midnight is 0% complete"""
+        ts = TimeSeries(
+            granularity=granularity,
+            stations=stations_df,
+            df=None,
+            start=start,
+            end=end,
+        )
+
+        assert ts._target_length == 0
+        assert ts.completeness(Parameter.TEMP) == 0.0
+        assert ts.completeness() == 0.0
+
+    @pytest.mark.parametrize(
+        "granularity, rows",
+        [
+            (Granularity.HOURLY, 3652059 * 24),
+            (Granularity.DAILY, 3652059),
+            (Granularity.MONTHLY, 9999 * 12),
+            (Granularity.ANNUAL, 9999),
+        ],
+    )
+    def test_target_length_all_years(self, stations_df, granularity, rows):
+        """Dates which pandas 2 can't represent may be used to get all data"""
+        ts = TimeSeries(
+            granularity=granularity,
+            stations=stations_df,
+            df=None,
+            start=datetime.min,
+            end=datetime.max,
+        )
+
+        assert ts._target_length == rows
+        assert ts.completeness(Parameter.TEMP) == 0.0
+
+    @pytest.mark.parametrize("months, expected", [(12, 1.0), (9, 0.75)])
+    def test_completeness_normals(self, stations_df, months, expected):
+        """Climate normals are complete if all twelve months have a value"""
+        index = pd.MultiIndex.from_arrays(
+            [["TEST"] * months, range(1, months + 1), ["meteostat"] * months],
+            names=["station", "time", "source"],
+        )
+        ts = TimeSeries(
+            granularity=Granularity.NORMALS,
+            stations=stations_df,
+            df=pd.DataFrame({Parameter.TEMP: [20.0] * months}, index=index),
+            start=datetime(1991, 1, 1),
+            end=datetime(2020, 12, 31),
+        )
+
+        assert ts.completeness(Parameter.TEMP) == expected
+
 
 class TestTimeSeriesValidate:
     """Test TimeSeries.validate() method"""

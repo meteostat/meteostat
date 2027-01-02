@@ -7,7 +7,6 @@ A class to handle meteorological time series data.
 from copy import copy
 from datetime import datetime
 from itertools import chain
-from math import floor
 from statistics import mean
 from typing import List, Optional
 
@@ -19,7 +18,7 @@ from meteostat.core.providers import provider_service
 from meteostat.core.schema import schema_service
 from meteostat.enumerations import Parameter, Granularity, UnitSystem
 from meteostat.typing import License
-from meteostat.utils.data import fill_df, localize, squash_df
+from meteostat.utils.data import count_times, fill_df, localize, squash_df
 
 
 class TimeSeries:
@@ -84,26 +83,11 @@ class TimeSeries:
         if self.start is None or self.end is None:
             return 0
 
-        if self.granularity is Granularity.MONTHLY:
-            # Monthly rows sit at midnight on the first of each month, so count
-            # those timestamps; date_range would keep the start's time of day
-            start = pd.Timestamp(self.start)
-            months = pd.date_range(start=start.normalize(), end=self.end, freq="MS")
-            return len(months[months >= start]) * len(self.stations)
+        if self.freq is None:
+            # Climate normals have one row per calendar month
+            return 12 * len(self.stations)
 
-        if self.granularity is Granularity.ANNUAL:
-            # Annual rows sit at midnight on January 1st (see above)
-            start = pd.Timestamp(self.start)
-            years = pd.date_range(start=start.normalize(), end=self.end, freq="YS")
-            return len(years[years >= start]) * len(self.stations)
-
-        diff = self.end - self.start
-
-        return (
-            diff.days + 1
-            if self.granularity is Granularity.DAILY
-            else floor(diff.total_seconds() / 3600) + 1
-        ) * len(self.stations)
+        return count_times(self.start, self.end, self.granularity) * len(self.stations)
 
     @property
     def parameters(self) -> List[Parameter]:
@@ -307,8 +291,9 @@ class TimeSeries:
         """
         Get completeness for a specific parameter or the entire DataFrame.
 
-        Monthly completeness counts month-start timestamps within the requested
-        time range for each station, rather than hours or days.
+        Counts the timestamps within the requested time range for each station,
+        e.g. full hours for hourly and month starts for monthly data. Climate
+        normals are complete if there's a value for all twelve months.
 
         Parameters
         ----------
@@ -320,8 +305,10 @@ class TimeSeries:
         -------
         float or None
             The completeness ratio for the specified parameter or the entire DataFrame.
-            Returns None if completeness cannot be determined (e.g., missing end date).
-            Returns 0.0 if no data but dates are defined.
+            Returns None if completeness cannot be determined (e.g., missing end date
+            or a monthly range without a month start).
+            Returns 0.0 if no data but dates are defined, including hourly and daily
+            ranges too short to contain a full hour or midnight.
             Returns 1 if complete, or a value between 0 and 1 otherwise.
         """
         # Cannot determine completeness without start/end dates
@@ -331,6 +318,12 @@ class TimeSeries:
         # Guard against division by zero
         target_length = self._target_length
         if target_length == 0:
+            # There's no data in a range without a full hour or midnight
+            if len(self.stations) > 0 and self.granularity in (
+                Granularity.HOURLY,
+                Granularity.DAILY,
+            ):
+                return 0.0
             return None
 
         df = self.fetch(clean=False)
