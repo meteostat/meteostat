@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.0](https://github.com/meteostat/meteostat/compare/api-v0.4.1...api-v0.5.0) (2027-01-02)
+
+
+### Features
+
+* **api:** prefer stations at a similar elevation for point data ([#469](https://github.com/meteostat/meteostat/issues/469)) ([21751cc](https://github.com/meteostat/meteostat/commit/21751cc0169fa0fb9f938091ee8fabfc13149cdb))
+
+
+### Bug Fixes
+
+* **api:** bump meteostat from 2.7.1 to 2.7.2 ([#474](https://github.com/meteostat/meteostat/issues/474)) ([d47f7bf](https://github.com/meteostat/meteostat/commit/d47f7bf1783c91ef3761af258cf2511736afd22a))
+
+
+### Performance Improvements
+
+* **api:** cache climate data and older time series for 30 days ([#473](https://github.com/meteostat/meteostat/issues/473)) ([09816c7](https://github.com/meteostat/meteostat/commit/09816c7de6aeab47f4f162b9afc77ba1eff76f4d))
+
 ## [0.4.1](https://github.com/meteostat/meteostat/compare/api-v0.4.0...api-v0.4.1) (2027-01-01)
 
 
