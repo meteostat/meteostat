@@ -42,16 +42,6 @@
     "close": "Close",
     "legend": "Years of temperature data",
     "inactive": "Inactive",
-    "discover": {
-      "title": "Discover",
-      "lead": "Remarkable stations that are still measuring.",
-      "longest": "Longest records",
-      "longestNote": "One per country",
-      "showAll": "Show all"
-    },
-    "countries": "By country",
-    "findCountry": "Find a country",
-    "allShown": "Show all countries",
     "note": "Length of record: years with temperature data from a single source, without gaps. Active: measured in the last 45 days.",
     "filters": "Filters"
   },
@@ -98,16 +88,6 @@
     "close": "Schließen",
     "legend": "Jahre mit Temperaturdaten",
     "inactive": "Inaktiv",
-    "discover": {
-      "title": "Entdecken",
-      "lead": "Bemerkenswerte Stationen, die noch messen.",
-      "longest": "Längste Messreihen",
-      "longestNote": "Eine je Land",
-      "showAll": "Alle anzeigen"
-    },
-    "countries": "Nach Land",
-    "findCountry": "Land suchen",
-    "allShown": "Alle Länder anzeigen",
     "note": "Länge der Messreihe: Jahre mit Temperaturdaten aus einer einzelnen Quelle, ohne Lücken. Aktiv: Messwerte aus den letzten 45 Tagen.",
     "filters": "Filter"
   },
@@ -154,16 +134,6 @@
     "close": "Chiudi",
     "legend": "Anni di dati di temperatura",
     "inactive": "Inattiva",
-    "discover": {
-      "title": "Scopri",
-      "lead": "Stazioni notevoli ancora in attività.",
-      "longest": "Serie più lunghe",
-      "longestNote": "Una per paese",
-      "showAll": "Mostra tutte"
-    },
-    "countries": "Per paese",
-    "findCountry": "Cerca un paese",
-    "allShown": "Mostra tutti i paesi",
     "note": "Durata della serie: anni con dati di temperatura di una singola fonte, senza lacune. Attiva: misurazioni negli ultimi 45 giorni.",
     "filters": "Filtri"
   },
@@ -210,16 +180,6 @@
     "close": "Cerrar",
     "legend": "Años de datos de temperatura",
     "inactive": "Inactiva",
-    "discover": {
-      "title": "Descubrir",
-      "lead": "Estaciones destacadas que siguen midiendo.",
-      "longest": "Series más largas",
-      "longestNote": "Una por país",
-      "showAll": "Mostrar todas"
-    },
-    "countries": "Por país",
-    "findCountry": "Buscar un país",
-    "allShown": "Mostrar todos los países",
     "note": "Duración de la serie: años con datos de temperatura de una sola fuente, sin lagunas. Activa: mediciones en los últimos 45 días.",
     "filters": "Filtros"
   },
@@ -266,16 +226,6 @@
     "close": "Sluiten",
     "legend": "Jaren aan temperatuurgegevens",
     "inactive": "Inactief",
-    "discover": {
-      "title": "Ontdekken",
-      "lead": "Bijzondere stations die nog steeds meten.",
-      "longest": "Langste meetreeksen",
-      "longestNote": "Eén per land",
-      "showAll": "Alle tonen"
-    },
-    "countries": "Per land",
-    "findCountry": "Zoek een land",
-    "allShown": "Alle landen tonen",
     "note": "Lengte van de meetreeks: jaren met temperatuurgegevens uit één bron, zonder hiaten. Actief: gemeten in de laatste 45 dagen.",
     "filters": "Filters"
   },
@@ -322,16 +272,6 @@
     "close": "Fermer",
     "legend": "Années de données de température",
     "inactive": "Inactive",
-    "discover": {
-      "title": "Découvrir",
-      "lead": "Des stations remarquables toujours en service.",
-      "longest": "Séries les plus longues",
-      "longestNote": "Une par pays",
-      "showAll": "Tout afficher"
-    },
-    "countries": "Par pays",
-    "findCountry": "Rechercher un pays",
-    "allShown": "Afficher tous les pays",
     "note": "Durée de la série : années avec des données de température d’une même source, hors lacunes. Active : mesures au cours des 45 derniers jours.",
     "filters": "Filtres"
   },
@@ -378,16 +318,6 @@
     "close": "Fechar",
     "legend": "Anos de dados de temperatura",
     "inactive": "Inativa",
-    "discover": {
-      "title": "Descobrir",
-      "lead": "Estações notáveis que ainda medem.",
-      "longest": "Séries mais longas",
-      "longestNote": "Uma por país",
-      "showAll": "Mostrar todas"
-    },
-    "countries": "Por país",
-    "findCountry": "Procurar um país",
-    "allShown": "Mostrar todos os países",
     "note": "Duração da série: anos com dados de temperatura de uma única fonte, sem lacunas. Ativa: medições nos últimos 45 dias.",
     "filters": "Filtros"
   },
@@ -434,16 +364,6 @@
     "close": "Закрыть",
     "legend": "Лет данных о температуре",
     "inactive": "Не работает",
-    "discover": {
-      "title": "Интересные станции",
-      "lead": "Примечательные станции, которые продолжают измерения.",
-      "longest": "Самые длинные ряды",
-      "longestNote": "По одной на страну",
-      "showAll": "Показать все"
-    },
-    "countries": "По странам",
-    "findCountry": "Найти страну",
-    "allShown": "Показать все страны",
     "note": "Длина ряда: годы с данными о температуре из одного источника, без пропусков. Действующая: измерения за последние 45 дней.",
     "filters": "Фильтры"
   }
