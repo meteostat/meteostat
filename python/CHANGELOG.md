@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.8.0](https://github.com/meteostat/meteostat/compare/v2.7.2...v2.8.0) (2027-01-02)
+
+
+### Features
+
+* **python:** accept climate normals with 80 % of the years ([#475](https://github.com/meteostat/meteostat/issues/475)) ([d426726](https://github.com/meteostat/meteostat/commit/d426726599a55648278fdb507939d99d40ae457f))
+* **python:** prefer observations over model data in climate normals ([#477](https://github.com/meteostat/meteostat/issues/477)) ([e527c53](https://github.com/meteostat/meteostat/commit/e527c5366fb478f6b7959b80c924af71b9762b98))
+
 ## [2.7.2](https://github.com/meteostat/meteostat/compare/v2.7.1...v2.7.2) (2027-01-02)
 
 
