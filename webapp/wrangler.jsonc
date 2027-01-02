@@ -7,9 +7,10 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    // Hashed bundles and root files skip the worker; every page goes through it
-    "run_worker_first": ["/*", "!/assets/*", "!/favicon.ico", "!/robots.txt", "!/ads.txt", "!/site.webmanifest"]
+    // Without run_worker_first, files and page views in browsers (Sec-Fetch-Mode: navigate) are
+    // served without the worker. They're free, and work even if the worker's daily request limit
+    // is exceeded. Only other requests for pages run the worker, e.g. those of crawlers.
+    "not_found_handling": "single-page-application"
   },
   // The meteostat.net route is managed in the Cloudflare dashboard. At docs cutover,
   // dev.meteostat.net must route to this worker too (proxied DNS record + route), e.g.:

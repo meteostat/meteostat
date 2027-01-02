@@ -2,7 +2,9 @@
  * Meteostat edge worker
  *
  * Serves the Vite SPA from Workers Static Assets and pre-renders what crawlers
- * that don't execute JavaScript need (search engines, link previews, AI crawlers):
+ * that don't execute JavaScript need (search engines, link previews, AI crawlers).
+ * Files and page views in browsers bypass it (see wrangler.jsonc), so the SPA has to work
+ * without it:
  *
  *  - <title>, description, canonical, hreflang, Open Graph and <html lang>
  *  - a plain-text summary inside #app (replaced by Vue on mount)
@@ -398,6 +400,12 @@ async function renderShell(env: Env, url: URL, meta: PageMeta, isHead: boolean):
   const shell = await env.ASSETS.fetch(new Request(new URL('/', url)));
 
   const rewritten = new HTMLRewriter()
+    // Defaults of index.html
+    .on('head > [data-edge]', {
+      element(el) {
+        el.remove();
+      }
+    })
     .on('html', {
       element(el) {
         el.setAttribute('lang', meta.locale);

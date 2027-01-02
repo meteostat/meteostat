@@ -5,7 +5,10 @@ The Network Service provides methods to send HTTP requests
 considering the Meteostat configuration.
 """
 
+import os
+import threading
 import time
+from http.cookiejar import DefaultCookiePolicy
 from io import BytesIO
 from typing import Any, Optional
 
@@ -25,6 +28,32 @@ def get_user_agent(default: Optional[str] = None) -> Optional[str]:
     ``config.user_agent``. None if none is set.
     """
     return default or config.user_agent
+
+
+# Servers and firewalls drop idle connections: don't reuse older ones (seconds)
+MAX_SESSION_AGE = 10
+
+_local = threading.local()
+
+
+def get_session() -> requests.Session:
+    """
+    Get the session of the current thread
+
+    It keeps connections open for a short time, so that several files of a host
+    are downloaded without connecting again. Sessions are not shared between
+    threads, nor with forked processes, and don't store cookies.
+    """
+    now = time.monotonic()
+    if (
+        getattr(_local, "pid", None) != os.getpid()
+        or now - _local.created > MAX_SESSION_AGE
+    ):
+        _local.session = requests.Session()
+        _local.session.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+        _local.pid = os.getpid()
+        _local.created = now
+    return _local.session
 
 
 class NetworkService:
@@ -65,9 +94,9 @@ class NetworkService:
 
         for attempt in range(max_retries + 1):
             try:
-                response = requests.get(
+                response = get_session().get(
                     url,
-                    params,
+                    params=params,
                     headers=headers,
                     stream=stream,
                     proxies=config.network_proxies,

@@ -68,7 +68,7 @@ class TestUserAgent:
         """All HTTP requests should include version identification header"""
         from meteostat.core.network import network_service
 
-        with patch("requests.get") as mock_get:
+        with patch("requests.Session.get") as mock_get:
             mock_response = MagicMock()
             mock_response.status_code = 200
             mock_get.return_value = mock_response
@@ -181,7 +181,7 @@ class TestUserAgentHeader:
     def _sent_headers(**kwargs) -> dict:
         from meteostat.core.network import network_service
 
-        with patch("requests.get") as mock_get:
+        with patch("requests.Session.get") as mock_get:
             mock_get.return_value = MagicMock(status_code=200)
             network_service.get("https://example.com", **kwargs)
             return mock_get.call_args.kwargs["headers"]
@@ -234,7 +234,7 @@ class TestUserAgentHeader:
             (daily.get_df, ("10637", 2024)),
             (monthly.get_df, ("10637",)),
         ):
-            with patch("requests.get") as mock_get:
+            with patch("requests.Session.get") as mock_get:
                 mock_get.return_value = MagicMock(status_code=200, content=content)
                 get_df(*args)
                 headers = mock_get.call_args.kwargs["headers"]

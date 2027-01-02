@@ -8,6 +8,8 @@ import { createMeteostatApp } from './app';
 import { extractLocaleFromPath, SUPPORTED_LOCALES } from './i18n';
 import { activatePreferredLocale, initLocales, isEnglishOnlyPath, loadedLocale } from './i18n/path';
 import { preloadContent } from './docs/pages';
+import { devSiteRedirect } from './seo/redirects';
+import { SITE_URL } from './seo/meta';
 import './style/default.scss';
 
 /** Registers the data-bs-* attributes as well */
@@ -24,9 +26,20 @@ const useBootstrap = async () => {
 };
 
 async function bootstrap(): Promise<void> {
+  const { pathname, search, hash } = window.location;
+
+  // Former docs site: the worker, which browsers usually bypass, answers these with a 301
+  if (window.location.hostname === 'dev.meteostat.net') {
+    const target = new URL(devSiteRedirect(pathname), SITE_URL);
+    target.search = search;
+    target.hash ||= hash;
+    window.location.replace(target);
+    return;
+  }
+
   // Loads while the app is created
   const bootstrapJs = useBootstrap();
-  const { pathname, search, hash } = window.location;
+
   const englishOnly = isEnglishOnlyPath(pathname);
 
   // The docs are English-only; every other URL carries a locale prefix (/station/10637 -> /en/station/10637)

@@ -4,8 +4,8 @@
     <nav class="navbar navbar-expand-lg main-navbar">
       <div class="container-fluid">
         <router-link class="navbar-brand" :to="$lp('/')">
-          <img src="/assets/images/logo.svg" class="logo" width="32" height="32" alt="">
-          <span class="wordmark d-none d-xl-inline">Meteostat</span>
+          <img src="/assets/images/logo.svg" class="logo" width="32" height="32" alt="Meteostat">
+          <span class="wordmark d-none d-xl-inline" aria-hidden="true">Meteostat</span>
         </router-link>
         <div class="search ms-lg-3">
           <span class="search-icon">
@@ -21,8 +21,9 @@
             :placeholder="t('$searchPlaceholder')"
             :aria-label="t('$searchPlaceholder')"
             autocomplete="off"
-            @input="debounce(search, 500, 'search')"
-            @keyup.enter="search"
+            @input="debounce(search, 300, 'search')"
+            @keydown.enter="openFirst"
+            @keydown.esc="clearSearch"
           >
           <kbd class="search-hotkey d-none d-lg-inline">/</kbd>
           <div v-if="results.places || results.stations" ref="results" class="search-results list-group">
@@ -37,6 +38,7 @@
             >
               <img
                 :src="flagUrl(place.country)"
+                alt=""
                 class="country-flag me-2"
               />
               <span class="text-truncate">
@@ -58,6 +60,7 @@
             >
               <img
                 :src="flagUrl(station.country)"
+                alt=""
                 class="country-flag me-2"
               />
               <span class="text-truncate me-1">
@@ -172,7 +175,8 @@ export default defineComponent({
       term: null,
       loadingResults: false,
       results: {},
-      activeResult: null,
+      /** Term the results belong to */
+      resultsTerm: null,
       showSettings: false,
       settingsChanged: false
     };
@@ -222,57 +226,73 @@ export default defineComponent({
         ['search-result', 'search-input'].some((r) => document.activeElement?.classList.contains(r))
       ) {
         e.preventDefault();
-        const results = (this.$refs as any).results.getElementsByTagName('a');
-        if (e.key === 'ArrowDown' && document.activeElement?.classList.contains('search-input')) {
-          results[0].focus();
-        } else if (e.key === 'ArrowDown') {
-          const activeIndex = Array.from(results).findIndex((item) => item === document.activeElement);
-          if (activeIndex === results.length - 1) {
-            results[0].focus();
-          } else {
-            results[activeIndex + 1].focus();
-          }
-        } else if (e.key === 'ArrowUp') {
-          const activeIndex = Array.from(results).findIndex((item) => item === document.activeElement);
-          if (activeIndex === 0) {
-            results[results.length - 1].focus();
-          } else {
-            results[activeIndex - 1].focus();
-          }
-        }
+        const links = this.resultLinks();
+        const active = links.indexOf(document.activeElement as HTMLAnchorElement);
+        // From the field to the first or last result, and around at both ends
+        const next = e.key === 'ArrowDown' ? active + 1 : active < 0 ? links.length - 1 : active - 1;
+        links.at(next % links.length)?.focus();
       }
     });
   },
 
   methods: {
+    resultLinks(this: any): HTMLAnchorElement[] {
+      return Array.from(this.$refs.results?.getElementsByTagName('a') ?? []);
+    },
+
     async search(this: any): Promise<void> {
-      if (this.term.length > 2) {
-        this.loadingResults = true;
-        try {
-          const data = await fetchJson(`${this.$api}/app/search?q=${encodeURIComponent(this.term)}&lang=${this.$locale}`, {
-            timeout: 10_000
-          });
-          // Empty lists: hide the category headers
-          const { places, stations } = data.data;
-          this.results = {
-            places: places?.length ? places : undefined,
-            stations: stations?.length ? stations : undefined
-          };
-        } catch {
-          // Keep the search usable: no results, the user can type again
-          this.results = {};
-        } finally {
-          this.loadingResults = false;
-        }
-        window._paq?.push(['trackSiteSearch', this.term, false, false]);
-      } else {
+      const term = this.term?.trim() ?? '';
+      // Results of an earlier term must not replace those of this one
+      this.request?.abort();
+      clearTimeout(this.debounceTimers.search);
+      if (term.length < 3) {
         this.results = {};
+        this.resultsTerm = null;
+        this.loadingResults = false;
+        return;
       }
+      const request = (this.request = new AbortController());
+      this.loadingResults = true;
+      let results = {};
+      let resultsTerm = null;
+      try {
+        const { data } = await fetchJson(`${this.$api}/app/search?q=${encodeURIComponent(term)}&lang=${this.$locale}`, {
+          timeout: 10_000,
+          signal: request.signal
+        });
+        // Empty lists: hide the category headers
+        const { places, stations } = data;
+        results = {
+          places: places?.length ? places : undefined,
+          stations: stations?.length ? stations : undefined
+        };
+        resultsTerm = term;
+      } catch {
+        // Keep the search usable: no results, the user can type again
+      }
+      if (request.signal.aborted) return;
+      this.results = results;
+      this.resultsTerm = resultsTerm;
+      this.loadingResults = false;
+      window._paq?.push(['trackSiteSearch', term, false, false]);
+    },
+
+    /** Enter: open the first result, which may have to be loaded before */
+    async openFirst(this: any, event: KeyboardEvent): Promise<void> {
+      // Confirms a suggestion of an input method, e.g. for Japanese (229: in Safari)
+      if (event.isComposing || event.keyCode === 229) return;
+      const term = this.term?.trim();
+      if (term !== this.resultsTerm) {
+        await this.search();
+        await this.$nextTick();
+      }
+      // Not if the visitor typed on or another search started in the meantime
+      if (term && term === this.term?.trim() && term === this.resultsTerm) this.resultLinks()[0]?.click();
     },
 
     clearSearch(this: any): void {
       this.term = null;
-      this.results = {};
+      this.search();
     }
   }
 });
@@ -327,6 +347,8 @@ $navbar-height: 60px;
   flex: 1;
   align-items: center;
   align-self: center;
+  // The input's default width, which depends on the font, must not push the menu button to a new line
+  min-width: 0;
   max-width: 420px;
   height: 40px;
   margin-left: 0.75rem;

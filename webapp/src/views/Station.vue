@@ -20,6 +20,7 @@
         :elevation="station.elevation"
         :timezone="station.timezone"
         :station="station"
+        @vue:mounted="loadModified(station.id)"
       >
         <!-- Source of the station meta data, link to correct it -->
         <SourceNote
@@ -75,7 +76,6 @@ async function load() {
   $loading('meta');
   try {
     station.value = await fetchStation(String(route.params.id));
-    loadModified(station.value.id);
   } catch (e) {
     // Unknown station: 404 page; offline, timeout or server error: retry
     if (e instanceof ApiError && e.status === 404) notFound.value = true;
@@ -86,10 +86,11 @@ async function load() {
 }
 
 /**
- * Last change of the station's file in the weather-stations repository. Anonymous GitHub API
- * requests are limited (60 per hour and IP): on any error, the date is left out.
+ * Last change of the station's file in the weather-stations repository, for the "About" tab.
+ * Anonymous GitHub API requests are limited (60 per hour and IP): on any error, the date is left out.
  */
 async function loadModified(id: string) {
+  if (modified.value) return;
   try {
     const url = `https://api.github.com/repos/meteostat/weather-stations/commits?path=stations/${encodeURIComponent(id)}.json&per_page=1`;
     const response = await fetch(url, { signal: AbortSignal.timeout(5000) });

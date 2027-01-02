@@ -58,6 +58,8 @@ async function main() {
 
   // The SPA hides <body> until the app has mounted; pre-rendered pages are visible right away
   const shell = template
+    // Each page has its own title and description
+    .replace(/<(title|meta) data-edge[^>]*>([^<]*<\/title>)?\s*/g, '')
     .replace('<html class="h-100">', '<html class="h-100" lang="en">')
     .replace(/<body class="([^"]*)\bloading\b([^"]*)" style="opacity: 0;">/, '<body class="$1$2">');
   if (shell === template) throw new Error('index.html structure changed: update scripts/ssg.ts');

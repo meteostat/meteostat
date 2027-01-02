@@ -31,17 +31,17 @@
         </li>
         <li class="w-100 d-md-none" />
         <li class="d-inline-block mt-3 mt-md-0 ms-md-auto fs-4">
-          <a href="https://github.com/meteostat" v-tooltip="'GitHub'">
+          <a href="https://github.com/meteostat" v-tooltip="'GitHub'" aria-label="GitHub">
             <icon :icon="['fab', 'github']" />
           </a>
         </li>
         <li class="d-inline-block mt-3 mt-md-0 ms-3 fs-4">
-          <a href="https://www.linkedin.com/company/meteostat/" v-tooltip="'LinkedIn'">
+          <a href="https://www.linkedin.com/company/meteostat/" v-tooltip="'LinkedIn'" aria-label="LinkedIn">
             <icon :icon="['fab', 'linkedin']" />
           </a>
         </li>
         <li class="d-inline-block mt-3 mt-md-0 ms-3 fs-4">
-          <a href="https://www.patreon.com/meteostat" v-tooltip="'Patreon'">
+          <a href="https://www.patreon.com/meteostat" v-tooltip="'Patreon'" aria-label="Patreon">
             <icon :icon="['fab', 'patreon']" />
           </a>
         </li>
@@ -54,9 +54,9 @@
       <div class="mb-3">
         <span class="me-2"> {{ t('language') }}: </span>
         <div class="dropdown d-inline">
-          <a class="dropdown-toggle" data-bs-toggle="dropdown">
+          <button type="button" class="dropdown-toggle footer-link" data-bs-toggle="dropdown" aria-expanded="false">
             {{ lang.name }}
-          </a>
+          </button>
           <div class="dropdown-menu">
             <a v-for="language in languages" :key="language" class="dropdown-item" :href="i18nLink(language.locale)">
               {{ language.name }}
