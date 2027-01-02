@@ -521,6 +521,28 @@ class TestTimeSeriesStartEnd:
         assert ts.completeness(Parameter.TEMP) == 0.0
         assert ts.completeness() == 0.0
 
+    @pytest.mark.parametrize(
+        "granularity, rows",
+        [
+            (Granularity.HOURLY, 3652059 * 24),
+            (Granularity.DAILY, 3652059),
+            (Granularity.MONTHLY, 9999 * 12),
+            (Granularity.ANNUAL, 9999),
+        ],
+    )
+    def test_target_length_all_years(self, stations_df, granularity, rows):
+        """Dates which pandas 2 can't represent may be used to get all data"""
+        ts = TimeSeries(
+            granularity=granularity,
+            stations=stations_df,
+            df=None,
+            start=datetime.min,
+            end=datetime.max,
+        )
+
+        assert ts._target_length == rows
+        assert ts.completeness(Parameter.TEMP) == 0.0
+
     @pytest.mark.parametrize("months, expected", [(12, 1.0), (9, 0.75)])
     def test_completeness_normals(self, stations_df, months, expected):
         """Climate normals are complete if all twelve months have a value"""

@@ -18,7 +18,7 @@ from meteostat.core.providers import provider_service
 from meteostat.core.schema import schema_service
 from meteostat.enumerations import Parameter, Granularity, UnitSystem
 from meteostat.typing import License
-from meteostat.utils.data import expected_times, fill_df, localize, squash_df
+from meteostat.utils.data import count_times, fill_df, localize, squash_df
 
 
 class TimeSeries:
@@ -87,7 +87,7 @@ class TimeSeries:
             # Climate normals have one row per calendar month
             return 12 * len(self.stations)
 
-        return len(expected_times(self.start, self.end, self.freq)) * len(self.stations)
+        return count_times(self.start, self.end, self.granularity) * len(self.stations)
 
     @property
     def parameters(self) -> List[Parameter]:
