@@ -305,8 +305,10 @@ class TimeSeries:
         -------
         float or None
             The completeness ratio for the specified parameter or the entire DataFrame.
-            Returns None if completeness cannot be determined (e.g., missing end date).
-            Returns 0.0 if no data but dates are defined.
+            Returns None if completeness cannot be determined (e.g., missing end date
+            or a monthly range without a month start).
+            Returns 0.0 if no data but dates are defined, including hourly and daily
+            ranges too short to contain a full hour or midnight.
             Returns 1 if complete, or a value between 0 and 1 otherwise.
         """
         # Cannot determine completeness without start/end dates
@@ -316,6 +318,12 @@ class TimeSeries:
         # Guard against division by zero
         target_length = self._target_length
         if target_length == 0:
+            # There's no data in a range without a full hour or midnight
+            if len(self.stations) > 0 and self.granularity in (
+                Granularity.HOURLY,
+                Granularity.DAILY,
+            ):
+                return 0.0
             return None
 
         df = self.fetch(clean=False)

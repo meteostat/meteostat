@@ -490,6 +490,37 @@ class TestTimeSeriesStartEnd:
         assert ts._target_length == rows
         assert ts.completeness(Parameter.TEMP) == 1.0
 
+    @pytest.mark.parametrize(
+        "granularity, start, end",
+        [
+            (
+                Granularity.HOURLY,
+                datetime(2024, 1, 1, 10, 20),
+                datetime(2024, 1, 1, 10, 50),
+            ),
+            (
+                Granularity.DAILY,
+                datetime(2024, 1, 1, 10),
+                datetime(2024, 1, 1, 15),
+            ),
+        ],
+    )
+    def test_completeness_range_without_rows(
+        self, stations_df, granularity, start, end
+    ):
+        """A range without a full hour or midnight is 0% complete"""
+        ts = TimeSeries(
+            granularity=granularity,
+            stations=stations_df,
+            df=None,
+            start=start,
+            end=end,
+        )
+
+        assert ts._target_length == 0
+        assert ts.completeness(Parameter.TEMP) == 0.0
+        assert ts.completeness() == 0.0
+
     @pytest.mark.parametrize("months, expected", [(12, 1.0), (9, 0.75)])
     def test_completeness_normals(self, stations_df, months, expected):
         """Climate normals are complete if all twelve months have a value"""
