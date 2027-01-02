@@ -8,6 +8,7 @@
     </template>
 
     <template v-else>
+      <OlderNormals v-if="hasData" :period="current.meta.period" />
       <Section
         v-if="kpis.length"
         id="normals"
@@ -165,6 +166,7 @@ import { climateOptions, useAlternative, useAsync, useComparison, useLocation } 
 import ExportMenu from './ExportMenu.vue';
 import { useFormat } from './format';
 import KpiRow, { type Kpi } from './KpiRow.vue';
+import OlderNormals from './OlderNormals.vue';
 import Placeholder from './Placeholder.vue';
 import Records from './Records.vue';
 import ReferenceNote from './ReferenceNote.vue';

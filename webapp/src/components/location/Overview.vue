@@ -18,6 +18,7 @@
       </template>
       <Skeleton v-if="!normals" :height="460" />
       <template v-else-if="typical">
+        <OlderNormals :period="normals.meta.period" />
         <KpiRow :items="typical" class="section-kpis" />
         <Climograph :normals="normals" :period="normalsPeriod" />
       </template>
@@ -189,6 +190,7 @@ import Climograph from './Climograph.vue';
 import { climateOptions, useAlternative, useAsync, useComparison, useLocation } from './context';
 import { useFormat } from './format';
 import KpiRow, { type Kpi } from './KpiRow.vue';
+import OlderNormals from './OlderNormals.vue';
 import Placeholder from './Placeholder.vue';
 import Records from './Records.vue';
 import ReferenceNote from './ReferenceNote.vue';

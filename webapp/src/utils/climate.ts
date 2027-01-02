@@ -7,6 +7,10 @@ import type { Parameter, Row, Series } from './meteostat';
 
 export type Period = [start: number, end: number];
 
+/** The current reference period of climate normals; the API falls back to earlier ones */
+export const LATEST_PERIOD: Period = [1991, 2020];
+export const isOlderPeriod = ({ end }: { end: number }): boolean => end < LATEST_PERIOD[1];
+
 /** Parameters whose months add up to a year (all others are averaged) */
 const TOTALS = new Set<Parameter>(['prcp', 'tsun']);
 export const isTotal = (parameter: Parameter): boolean => TOTALS.has(parameter);

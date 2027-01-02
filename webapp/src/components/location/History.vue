@@ -64,6 +64,8 @@
   </template>
 
   <template v-else>
+    <OlderNormals v-if="hasData" :period="data?.meta.normals_period" comparison />
+
     <!-- Key figures -->
     <KpiRow v-if="kpis.length" :items="kpis" class="history-kpis" />
     <p v-if="hasForecast || hasModel" class="history-origin">
@@ -202,6 +204,7 @@ import HistoryTable, { type TableColumn } from './HistoryTable.vue';
 import { iconsReady, loadIcons, weatherIcons, windArrows } from './icons';
 import KpiRow, { type Kpi } from './KpiRow.vue';
 import Pills from './Pills.vue';
+import OlderNormals from './OlderNormals.vue';
 import Placeholder from './Placeholder.vue';
 import Skeleton from './Skeleton.vue';
 import { periodLabel } from './text';
