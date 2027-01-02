@@ -102,7 +102,7 @@
                   <span v-for="item in [...RECORD_CLASSES].reverse()" :key="item.min">
                     <i :style="{ background: item.color }" />{{ item.min ? `${item.min}+` : '< 30' }}
                   </span>
-                  <span><i class="outline" />{{ t('inactive') }}</span>
+                  <span><i :style="{ background: INACTIVE_COLOR }" />{{ t('inactive') }}</span>
                 </div>
               </div>
             </div>
@@ -228,6 +228,7 @@ import StationItem from '~/components/stations/StationItem.vue';
 import messages from '~/components/stations/stations.i18n.json';
 import { loadDirectory } from '~/components/stations/loadDirectory';
 import {
+  INACTIVE_COLOR,
   RECORD_CLASSES,
   countStations,
   distanceKm,
@@ -726,11 +727,6 @@ onMounted(load);
     height: 10px;
     margin-right: 0.35rem;
     border-radius: 50%;
-
-    &.outline {
-      border: 2.5px solid #4fa9dc;
-      background: #fff;
-    }
   }
 }
 
