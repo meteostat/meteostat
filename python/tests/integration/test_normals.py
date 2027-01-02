@@ -337,6 +337,30 @@ def test_normals_keep_temperature(mocker, df_monthly, mock_stations_database):
     assert result is not None and result["temp"].notna().all()
 
 
+def test_normals_only_with_more_missing_years(
+    mocker, df_monthly, mock_stations_database
+):
+    """Three missing years wouldn't lead to any period: the latest one is used"""
+    times = df_monthly.index.get_level_values("time")
+    df = df_monthly[times.year % 6 != 0].copy()
+    df["prcp"] = None
+    mocker.patch("meteostat.providers.meteostat.monthly.fetch", return_value=df)
+    parameters = [ms.Parameter.TEMP, ms.Parameter.PRCP]
+    ts = ms.normals("10637", parameters=parameters)
+    assert (ts.start.year, ts.end.year) == (1991, 2020)
+    strict = ms.normals("10637", parameters=parameters, max_missing=3)
+    assert strict.fetch() is None
+
+
+def test_normals_of_some_months(mocker, df_monthly, mock_stations_database):
+    """No period has normals for all months: it's the latest one with some"""
+    times = df_monthly.index.get_level_values("time")
+    df = df_monthly[times.month <= 6]
+    mocker.patch("meteostat.providers.meteostat.monthly.fetch", return_value=df)
+    ts = ms.normals("10637")
+    assert (ts.start.year, ts.end.year) == (1991, 2020)
+
+
 def test_normals_without_any_data(mocker, empty_dataframe, mock_stations_database):
     mocker.patch(
         "meteostat.providers.meteostat.monthly.fetch", return_value=empty_dataframe
