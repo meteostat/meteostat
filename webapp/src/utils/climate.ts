@@ -178,7 +178,7 @@ export function trimIsolated(values: YearValue[]): YearValue[] {
 }
 
 /** Share of years a period needs to have to count as covered */
-const COVERAGE = 0.8;
+export const COVERAGE = 0.8;
 
 export function covers(values: YearValue[], period: Period): boolean {
   return known(values, period).length >= COVERAGE * (period[1] - period[0] + 1);

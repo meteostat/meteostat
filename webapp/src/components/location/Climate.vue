@@ -146,7 +146,7 @@ import Ad from '~/components/Ad.vue';
 import Chart from '~/components/charts/Chart.vue';
 import LoadError from '~/components/alerts/LoadError.vue';
 import Section from '~/components/dashboard/Section.vue';
-import { annualValue, isTotal, normalValues, yearsPerMonth } from '~/utils/climate';
+import { annualValue, COVERAGE, isTotal, normalValues, yearsPerMonth } from '~/utils/climate';
 import { fetchSeries, type Parameter } from '~/utils/meteostat';
 import Attribution from './Attribution.vue';
 import ChartDownload from './ChartDownload.vue';
@@ -211,7 +211,7 @@ const enoughYears = computed(() => {
   const rows = history.value.monthly.data;
   const of = (parameter: Parameter) =>
     yearsPerMonth(rows, parameter, [given.start, given.end]).map(
-      (years) => years >= 0.9 * (given.end - given.start + 1)
+      (years) => years >= COVERAGE * (given.end - given.start + 1)
     );
   return { txmx: of('txmx'), txmn: of('txmn') };
 });

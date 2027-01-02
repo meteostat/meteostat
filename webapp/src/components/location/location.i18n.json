@@ -210,7 +210,7 @@
     "missing": {
       "title": "Not enough data",
       "recent": "There aren’t enough recent measurements.",
-      "normals": "Climate normals need measurements from at least 27 of the 30 years {period}.",
+      "normals": "Climate normals need measurements from at least 24 of the 30 years {period}.",
       "years": "This needs at least 30 complete years of temperature data.",
       "records": "Records need at least ten years of measurements.",
       "comparison": "There are no normal temperatures to compare the last months with."
@@ -427,7 +427,7 @@
     "missing": {
       "title": "Nicht genügend Daten",
       "recent": "Es liegen nicht genügend aktuelle Messwerte vor.",
-      "normals": "Klimanormalwerte brauchen Messungen aus mindestens 27 der 30 Jahre {period}.",
+      "normals": "Klimanormalwerte brauchen Messungen aus mindestens 24 der 30 Jahre {period}.",
       "years": "Dafür sind Temperaturdaten aus mindestens 30 vollständigen Jahren nötig.",
       "records": "Rekorde brauchen Messungen aus mindestens zehn Jahren.",
       "comparison": "Es gibt keine Normaltemperaturen, mit denen sich die letzten Monate vergleichen lassen."
@@ -644,7 +644,7 @@
     "missing": {
       "title": "Dati insufficienti",
       "recent": "Non ci sono abbastanza misurazioni recenti.",
-      "normals": "Le normali climatiche richiedono misurazioni per almeno 27 dei 30 anni {period}.",
+      "normals": "Le normali climatiche richiedono misurazioni per almeno 24 dei 30 anni {period}.",
       "years": "Servono almeno 30 anni completi di dati di temperatura.",
       "records": "I record richiedono almeno dieci anni di misurazioni.",
       "comparison": "Non ci sono temperature normali con cui confrontare gli ultimi mesi."
@@ -861,7 +861,7 @@
     "missing": {
       "title": "Datos insuficientes",
       "recent": "No hay suficientes mediciones recientes.",
-      "normals": "Las normales climáticas necesitan mediciones de al menos 27 de los 30 años {period}.",
+      "normals": "Las normales climáticas necesitan mediciones de al menos 24 de los 30 años {period}.",
       "years": "Se necesitan al menos 30 años completos de datos de temperatura.",
       "records": "Los récords necesitan al menos diez años de mediciones.",
       "comparison": "No hay temperaturas normales con las que comparar los últimos meses."
@@ -1078,7 +1078,7 @@
     "missing": {
       "title": "Niet genoeg gegevens",
       "recent": "Er zijn niet genoeg recente metingen.",
-      "normals": "Voor klimaatnormalen zijn metingen uit minstens 27 van de 30 jaren {period} nodig.",
+      "normals": "Voor klimaatnormalen zijn metingen uit minstens 24 van de 30 jaren {period} nodig.",
       "years": "Hiervoor zijn temperatuurgegevens van minstens 30 volledige jaren nodig.",
       "records": "Voor records zijn metingen van minstens tien jaar nodig.",
       "comparison": "Er zijn geen normale temperaturen om de laatste maanden mee te vergelijken."
@@ -1295,7 +1295,7 @@
     "missing": {
       "title": "Données insuffisantes",
       "recent": "Il n’y a pas assez de mesures récentes.",
-      "normals": "Les normales climatiques nécessitent des mesures pour au moins 27 des 30 années {period}.",
+      "normals": "Les normales climatiques nécessitent des mesures pour au moins 24 des 30 années {period}.",
       "years": "Il faut au moins 30 années complètes de données de température.",
       "records": "Les records nécessitent au moins dix ans de mesures.",
       "comparison": "Il n’y a pas de températures normales auxquelles comparer les derniers mois."
@@ -1512,7 +1512,7 @@
     "missing": {
       "title": "Dados insuficientes",
       "recent": "Não há medições recentes suficientes.",
-      "normals": "As normais climáticas precisam de medições de pelo menos 27 dos 30 anos {period}.",
+      "normals": "As normais climáticas precisam de medições de pelo menos 24 dos 30 anos {period}.",
       "years": "São necessários pelo menos 30 anos completos de dados de temperatura.",
       "records": "Os recordes precisam de pelo menos dez anos de medições.",
       "comparison": "Não há temperaturas normais com que comparar os últimos meses."
@@ -1729,7 +1729,7 @@
     "missing": {
       "title": "Недостаточно данных",
       "recent": "Недавних измерений недостаточно.",
-      "normals": "Для климатических норм нужны измерения как минимум за 27 из 30 лет ({period}).",
+      "normals": "Для климатических норм нужны измерения как минимум за 24 из 30 лет ({period}).",
       "years": "Нужны данные о температуре как минимум за 30 полных лет.",
       "records": "Для рекордов нужны измерения как минимум за десять лет.",
       "comparison": "Нет нормальных температур, с которыми можно сравнить последние месяцы."
