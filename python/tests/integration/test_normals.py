@@ -323,6 +323,20 @@ def test_normals_keep_main_parameters(
     pd.testing.assert_frame_equal(ts.fetch(), explicit.fetch())
 
 
+def test_normals_keep_temperature(mocker, df_monthly, mock_stations_database):
+    """Without a period with both, temperature isn't given up for precipitation"""
+    years = df_monthly.index.get_level_values("time").year
+    df = df_monthly.copy()
+    df.loc[years > 1995, "temp"] = None
+    df.loc[years <= 1995, "prcp"] = None
+    mocker.patch("meteostat.providers.meteostat.monthly.fetch", return_value=df)
+    ts = ms.normals("10637")
+    # 1971-2000 lacks five years, 1961-1990 none
+    assert (ts.start.year, ts.end.year) == (1971, 2000)
+    result = ts.fetch()
+    assert result is not None and result["temp"].notna().all()
+
+
 def test_normals_without_any_data(mocker, empty_dataframe, mock_stations_database):
     mocker.patch(
         "meteostat.providers.meteostat.monthly.fetch", return_value=empty_dataframe

@@ -44,24 +44,28 @@ def find_latest(
 
     ``fetch`` returns the climate normals between two years. ``strict`` does
     the same, but allows fewer missing years: if the latest period lacks one of
-    the main elements, it's the latest one with both of them, but none before
-    the period which ``strict`` leads to.
+    the main elements, it's the latest one with both of them, or else with
+    temperature, but none before the period which ``strict`` leads to.
     """
     latest = _find(fetch, parameters)
     if (
         strict is None
         or latest is None
         or not set(MAIN_PARAMETERS) <= set(parameters)
-        or _has_main(latest)
+        or _complete(latest, MAIN_PARAMETERS)
     ):
         return latest
     earliest = _find(strict, parameters)
     if earliest is None or earliest.start is None:
         return latest
-    periods = (
+    periods = [
         fetch(start, end) for start, end in PERIODS if start >= earliest.start.year
-    )
-    return next((ts for ts in periods if _has_main(ts)), latest)
+    ]
+    for elements in (MAIN_PARAMETERS, MAIN_PARAMETERS[:1]):
+        for ts in periods:
+            if _complete(ts, elements):
+                return ts
+    return latest
 
 
 def _find(
@@ -96,14 +100,14 @@ def _find(
     return other if partial is None else partial
 
 
-def _has_main(ts: Optional[TimeSeries]) -> bool:
+def _complete(ts: Optional[TimeSeries], parameters: Sequence[Parameter]) -> bool:
     """
-    Whether there are normals of both main elements for all months
+    Whether a station has normals of all these parameters for all months
     """
     df = ts.fetch() if ts is not None else None
-    return df is not None and all(
-        p in df.columns and _months(df[p]) == 12 for p in MAIN_PARAMETERS
-    )
+    if df is None or not set(parameters) <= set(df.columns):
+        return False
+    return _months(df[list(parameters)].dropna()[parameters[0]]) == 12
 
 
 def _months(values: pd.Series) -> int:
