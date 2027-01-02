@@ -56,6 +56,13 @@ class TestSchemaServiceClean:
         result = schema_service.clean(df, Granularity.DAILY)
         pd.testing.assert_frame_equal(result, df)
 
+    def test_removes_impossible_temperatures(self):
+        """Placeholders and broken sensors, but not the world records"""
+        for parameter in (Parameter.TXMN, Parameter.TXMX):
+            df = pd.DataFrame({parameter: [-99.9, -89.2, 56.7, 65.0]})
+            result = schema_service.clean(df, Granularity.MONTHLY)
+            assert result[parameter].dropna().tolist() == [-89.2, 56.7]
+
     def test_only_missing_values(self):
         values = pd.array([None] * 4, dtype="Float64")
         df = pd.DataFrame({"temp": values}, index=self.INDEX)
