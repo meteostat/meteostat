@@ -53,6 +53,8 @@ ts = ms.normals('10637')
 print(ts.start.year, ts.end.year)  # 1991 2020
 ```
 
+A month has normals if at least 80 % of the years have a value, i.e. 24 of 30. Use `max_missing` to change how many years may be missing. By default, short periods may always lack three years.
+
 If you request several stations, the period is the same for all of them, and one station with enough data is sufficient. Pass `start` and `end` if you need a certain period. If only one of them is given, the other one defaults to 1991 or 2020.
 
 ## 🌥 Default Parameters {#default-parameters}

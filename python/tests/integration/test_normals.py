@@ -273,6 +273,27 @@ def test_normals_half_open_period(
     assert (ts.start.year, ts.end.year) == expected
 
 
+@pytest.mark.parametrize(
+    "gap,max_missing,expected",
+    [
+        (6, None, (1991, 2020)),
+        (7, None, (1981, 2010)),
+        (6, 3, (1971, 2000)),
+    ],
+)
+def test_normals_of_a_station_with_a_gap(
+    mocker, df_monthly, mock_stations_database, gap, max_missing, expected
+):
+    """By default, 80 % of the years are enough: a gap doesn't lead to an older period"""
+    years = df_monthly.index.get_level_values("time").year
+    last = 2013 if gap == 7 else 2006
+    df = df_monthly[(years <= last - gap) | (years > last)]
+    mocker.patch("meteostat.providers.meteostat.monthly.fetch", return_value=df)
+    options = {} if max_missing is None else {"max_missing": max_missing}
+    ts = ms.normals("10637", **options)
+    assert (ts.start.year, ts.end.year) == expected
+
+
 def test_normals_without_any_data(mocker, empty_dataframe, mock_stations_database):
     mocker.patch(
         "meteostat.providers.meteostat.monthly.fetch", return_value=empty_dataframe
@@ -285,7 +306,7 @@ def test_normals_without_any_data(mocker, empty_dataframe, mock_stations_databas
 def test_normals_default_period_with_daily_data(mocker, mock_stations_database):
     """Requests of daily data are limited to 30 years: one for each period"""
     index = pd.MultiIndex.from_product(
-        [pd.date_range("1955-01-01", "1995-12-31"), ["dwd_daily"]],
+        [pd.date_range("1955-01-01", "1993-12-31"), ["dwd_daily"]],
         names=["time", "source"],
     )
     df = pd.DataFrame({"temp": 10.0, "prcp": 1.0}, index=index)
