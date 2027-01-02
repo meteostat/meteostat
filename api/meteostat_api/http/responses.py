@@ -2,8 +2,10 @@
 Response formatting
 
 Core responses are returned as JSON with a ``Cache-Control`` header from
-their caching hint.
+their caching hint, and an ``ETag`` to revalidate them.
 """
+
+import hashlib
 
 from fastapi.responses import JSONResponse
 
@@ -21,7 +23,12 @@ def respond(response: CoreResponse) -> JSONResponse:
     """
     Serialize a core response as JSON
     """
-    return JSONResponse(dump(response), headers=cache_headers(response.max_age))
+    result = JSONResponse(dump(response), headers=cache_headers(response.max_age))
+    if result.headers.get("Cache-Control") != NO_STORE["Cache-Control"]:
+        # Weak, as proxies may compress the body
+        digest = hashlib.sha256(result.body).hexdigest()[:32]
+        result.headers["ETag"] = f'W/"{digest}"'
+    return result
 
 
 def cache_headers(max_age: int | None) -> dict[str, str]:

@@ -97,3 +97,53 @@ def test_incomplete_data_short_cache(client, sources, monkeypatch, path):
 
     url = f"/stations/10637/{path}"
     assert _cache_control(client, url) == "public, max-age=300"
+
+
+NORMALS = "/stations/10637/normals"
+
+
+def test_etag_stable(client):
+    etag = client.get(NORMALS).headers["etag"]
+
+    assert etag.startswith('W/"')
+    assert client.get(NORMALS).headers["etag"] == etag
+    assert client.get("/stations/10637/monthly").headers["etag"] != etag
+
+
+@pytest.mark.parametrize("url", ["/health", "/stations/00000"])
+def test_no_etag_without_caching(client, url):
+    assert "etag" not in client.get(url).headers
+
+
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
+@pytest.mark.parametrize("template", ["{}", '"other", {}', "*"])
+def test_not_modified(client, method, template):
+    etag = client.get(NORMALS).headers["etag"]
+    response = client.request(
+        method, NORMALS, headers={"If-None-Match": template.format(etag)}
+    )
+
+    assert response.status_code == 304
+    assert response.content == b""
+    assert response.headers["etag"] == etag
+    assert response.headers["cache-control"] == LONG
+    assert "content-length" not in response.headers
+
+
+def test_not_modified_strong_etag(client):
+    etag = client.get(NORMALS).headers["etag"].removeprefix("W/")
+
+    assert client.get(NORMALS, headers={"If-None-Match": etag}).status_code == 304
+
+
+def test_modified(client):
+    response = client.get(NORMALS, headers={"If-None-Match": 'W/"other"'})
+
+    assert response.status_code == 200
+    assert response.json()["data"]
+
+
+def test_errors_ignore_if_none_match(client):
+    response = client.get("/stations/00000", headers={"If-None-Match": "*"})
+
+    assert response.status_code == 404

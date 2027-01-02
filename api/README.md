@@ -142,7 +142,7 @@ Responses include `Cache-Control` headers based on the granularity and on how re
 | Data which could not be loaded completely  | 5 minutes                         |
 | Errors and `/health`                       | `no-store`                        |
 
-Browsers keep responses for up to a day (`max-age`), shared caches like a CDN for the whole time (`s-maxage`). After an update which changes results, purge the shared cache. After a correction of older data, first delete the library's cached files (`MS_CACHE_DIRECTORY`) on all hosts, which are kept for up to 30 days as well, and then purge the shared cache. Otherwise, it's filled with the old data again.
+Browsers keep responses for up to a day (`max-age`), shared caches like a CDN for the whole time (`s-maxage`). Once a shared cache's copy is older than a day, browsers check it again on each use. Responses have an `ETag` for that: if nothing changed, the answer to a request with `If-None-Match` is a `304` without a body. After an update which changes results, purge the shared cache. After a correction of older data, first delete the library's cached files (`MS_CACHE_DIRECTORY`) on all hosts, which are kept for up to 30 days as well, and then purge the shared cache. Otherwise, it's filled with the old data again.
 
 ### HEAD requests
 
