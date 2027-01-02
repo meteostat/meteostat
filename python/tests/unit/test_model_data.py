@@ -167,7 +167,7 @@ class TestNormals:
         def calculate(observed_years, model=None, months=range(1, 13), **options):
             """Observations of 10 degrees, model data of 20 degrees in the other years"""
             times = pd.date_range("1991-01-01", "2020-12-01", freq="MS")
-            observed = times.year.isin(observed_years) & times.month.isin(months)
+            observed = [t.year in observed_years and t.month in months for t in times]
             df = pd.DataFrame(
                 {"temp": np.where(observed, 10.0, 20.0), "prcp": 50.0},
                 index=pd.MultiIndex.from_arrays(
