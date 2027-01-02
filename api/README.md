@@ -302,7 +302,7 @@ The Meteostat API is configured through environment variables with the prefix `M
 | `MS_API_POINT_RADIUS`      | `100000` | Radius for the stations of point data in meters |
 | `MS_API_POINT_STATIONS`    | `10`    | Number of stations interpolated for point data: the nearest ones within the radius that have data. At most `10`, unless the library's `MS_BLOCK_LARGE_REQUESTS` is `false` |
 | `MS_API_POINT_CANDIDATES`  | `30`    | Maximum number of stations within the radius checked for data, nearest first |
-| `MS_API_POINT_ELEVATION_WEIGHT` | `300` | Interpolation: weight of the elevation difference in the effective distance |
+| `MS_API_POINT_ELEVATION_WEIGHT` | `300` | Weight of the elevation difference in the effective distance, for the selection of the stations (if the point has an elevation) and their interpolation |
 | `MS_API_POINT_POWER`       | `1.5`   | Interpolation: power of the distance weights |
 | `MS_API_POINT_LAPSE_RATE`  | `6.5`   | Interpolation: temperature lapse rate in °C per 1000 m |
 | `MS_API_MCP`               | `true`  | Serve the MCP server at `/mcp`           |

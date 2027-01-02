@@ -196,3 +196,28 @@ async def test_mcp_station_or_point(mcp_client, arguments, message):
             {"granularity": "daily", "start": "2024-01-01", "end": "2024-01-02"}
             | arguments,
         )
+
+
+def test_point_prefers_stations_at_a_similar_elevation(client, sources):
+    def stations(elevation):
+        url = "/point/daily?lat=50.11&lon=8.68&start=2024-01-01&end=2024-01-02"
+        body = client.get(f"{url}{elevation}").json()
+        distances = [s["distance"] for s in body["meta"]["stations"]]
+        assert distances == sorted(distances)
+        return _point_request(sources)[0].stations
+
+    by_distance = stations("")
+    records = {s: sources.stations.get(s) for s in by_distance}
+    highest = max(by_distance, key=lambda s: records[s].elevation)
+    assert by_distance[0] != highest
+    assert stations(f"&elevation={records[highest].elevation}")[0] == highest
+    assert sorted(stations("&elevation=3000")) == sorted(by_distance)
+
+
+def test_point_uses_the_station_at_the_point_first(client, sources):
+    station = sources.stations.get("10637")
+    client.get(
+        f"/point/daily?lat={station.latitude}&lon={station.longitude}&elevation=3000"
+        "&start=2024-01-01&end=2024-01-02"
+    )
+    assert _point_request(sources)[0].stations[0] == "10637"

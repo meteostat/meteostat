@@ -8,6 +8,7 @@ nearly identical coordinates return identical results. Nearby stations come from
 """
 
 from dataclasses import dataclass
+from math import hypot, inf
 
 from meteostat_api.core import timeseries, validation
 from meteostat_api.core.catalog import Granularity
@@ -81,25 +82,50 @@ def _refs(
     The stations used for point data, ordered by distance
     """
     used = set(data.stations or []) if data is not None else set()
-    return [
-        StationRef(id=s.id, name=s.name, distance=s.distance or 0)
-        for s in candidates
-        if s.id in used
-    ]
+    return sorted(
+        (
+            StationRef(id=s.id, name=s.name, distance=s.distance or 0)
+            for s in candidates
+            if s.id in used
+        ),
+        key=lambda ref: ref.distance,
+    )
 
 
 def _nearby(context: Context, location: Point) -> list[StationRecord]:
     """
     The candidate stations: the nearest ``MS_API_POINT_CANDIDATES`` stations
-    within the radius, ordered by distance
+    within the radius
+
+    They are ordered by their distance, which includes the elevation difference
+    if the point has an elevation, like the weights of the interpolation: a
+    summit close to a place in the valley must not replace other stations in
+    the valley.
     """
     settings = context.settings
-    return context.sources.stations.nearby(
+    stations = context.sources.stations.nearby(
         location.latitude,
         location.longitude,
         settings.point_radius,
         settings.point_candidates,
     )
+    elevation = location.elevation
+    if elevation is None:
+        return stations
+
+    def effective_distance(station: StationRecord) -> float:
+        # The data of a station at the point is used as it is
+        if station.distance == 0:
+            return 0
+        # Without an elevation, a station has no weight in the interpolation
+        if station.elevation is None:
+            return inf
+        difference = station.elevation - elevation
+        return hypot(
+            station.distance or 0, difference * settings.point_elevation_weight
+        )
+
+    return sorted(stations, key=effective_distance)
 
 
 def _request(
