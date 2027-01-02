@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "meteostat"
-version = "2.7.2"
+version = "2.8.0"
 description = "Access and analyze historical weather and climate data with Python."
 authors = ["Meteostat", "Christian Lamprecht"]
 readme = "README.md"
