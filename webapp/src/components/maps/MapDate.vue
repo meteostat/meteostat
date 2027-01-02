@@ -64,6 +64,7 @@
 
 <script lang="ts">
 import { defineComponent, type PropType } from 'vue';
+import { DatePicker } from '~/components/calendar';
 import { formatDate, parseDate, shiftDate } from './hourly';
 import { shiftMonth } from './monthly';
 import MapMonthPicker from './MapMonthPicker.vue';
@@ -87,7 +88,7 @@ const toDate = (value: string): Date => new Date(parseDate(value) ?? Date.now())
 export default defineComponent({
   name: 'MapDate',
 
-  components: { MapMonthPicker },
+  components: { DatePicker, MapMonthPicker },
 
   props: {
     modelValue: {

@@ -1,8 +1,8 @@
 /**
  * App factory shared by the browser entry (main.ts) and the SSG entry (entry-server.ts).
  *
- * Everything here must be safe to run in Node: browser-only setup (Bootstrap JS, Chart.js,
- * v-calendar, analytics) stays in main.ts.
+ * Everything here must be safe to run in Node: browser-only setup (Bootstrap JS,
+ * analytics) stays in main.ts.
  */
 import { createApp, createSSRApp, type App as VueApp, type Directive, type Plugin } from 'vue';
 import { createRouter, type Router, type RouterHistory } from 'vue-router';
@@ -167,7 +167,6 @@ declare module 'vue' {
     $loading(uid: string): any;
     $loaded(uid?: string): any;
     $bs: any;
-    $chart: any;
     $api: string;
     $locale: string;
     /** Locale-aware app path: $lp('/sponsor') → /de/sponsor */
