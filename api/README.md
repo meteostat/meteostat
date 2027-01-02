@@ -132,16 +132,17 @@ Example row with `anomalies=true`:
 
 Responses include `Cache-Control` headers based on the granularity and on how recent the requested data is:
 
-| Response                                   | `max-age`                         |
+| Response                                   | Cached for                        |
 | ------------------------------------------ | --------------------------------- |
 | `/parameters`, `/providers`, stations      | 1 day                             |
 | Inventory                                  | 6 hours                           |
-| Hourly data (until the last 3 days / last 5 weeks / older) | 10 minutes / 1 hour / 1 day |
-| Daily data (until the last 3 days / last 5 weeks / older)  | 1 hour / 6 hours / 1 day    |
-| Monthly data (open-ended or recent / older) | 6 hours / 1 day                  |
-| Annual data                                | 1 day                             |
-| Climate normals                            | 7 days                           |
+| Hourly and daily data (until the last 3 days / last 5 weeks / last year / older) | 2 hours / 1 day / 7 days / 30 days |
+| Monthly data (open-ended or until the last 5 weeks / last year / older) | 1 day / 7 days / 30 days |
+| Annual data and climate normals (open-ended or until the last year / older) | 7 days / 30 days |
+| Data which could not be loaded completely  | 5 minutes                         |
 | Errors and `/health`                       | `no-store`                        |
+
+Browsers keep responses for up to a day (`max-age`), shared caches like a CDN for the whole time (`s-maxage`). After a correction of older data or an update which changes results, purge the shared cache.
 
 ### HEAD requests
 

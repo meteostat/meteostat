@@ -432,3 +432,22 @@ def test_completeness_without_normals(requests, monkeypatch, target):
     # 6 of 30 years
     assert fetch().df is None
     assert fetch().completeness == fetch(1991, 2020).completeness == 20
+
+
+@pytest.mark.parametrize("granularity", ["daily", "normals"])
+def test_incomplete_data(requests, monkeypatch, granularity):
+    """
+    Failures are logged by the library, which returns the remaining data
+    """
+    source = LibraryTimeSeriesSource()
+    period = (1991, 2020) if granularity == "normals" else JANUARY
+    request = TimeSeriesRequest(granularity, ["temp"], *period)
+    assert not source.station("10637", request).incomplete
+
+    def fail(request):
+        raise ConnectionError
+
+    provider = "monthly" if granularity == "normals" else granularity
+    monkeypatch.setattr(f"meteostat.providers.meteostat.{provider}.fetch", fail)
+    assert source.station("10637", request).incomplete
+    assert source.point(PointRequest(50.11, 8.68, 112, ["10637"]), request).incomplete

@@ -12,6 +12,10 @@ from meteostat_api.core.models import dump
 
 NO_STORE = {"Cache-Control": "no-store"}
 
+# Only shared caches (e.g. a CDN) keep responses for longer than a day: unlike
+# browsers, they can be purged after data was corrected
+BROWSER_MAX_AGE = 24 * 60 * 60
+
 
 def respond(response: CoreResponse) -> JSONResponse:
     """
@@ -28,4 +32,7 @@ def cache_headers(max_age: int | None) -> dict[str, str]:
         return {}
     if max_age <= 0:
         return dict(NO_STORE)
-    return {"Cache-Control": f"public, max-age={max_age}"}
+    value = f"public, max-age={min(max_age, BROWSER_MAX_AGE)}"
+    if max_age > BROWSER_MAX_AGE:
+        value += f", s-maxage={max_age}"
+    return {"Cache-Control": value}

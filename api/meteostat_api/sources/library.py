@@ -10,7 +10,9 @@ import os
 import threading
 import time
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, date, datetime
 from typing import Any
@@ -53,6 +55,35 @@ BATCH_SIZE = 10
 
 # Climate normals of a parameter are complete if they cover the whole year
 MONTHS = 12
+
+# Failures to load data during the current request
+_failures: ContextVar[list[str] | None] = ContextVar("failures", default=None)
+
+
+def _record_failure(record: logging.LogRecord) -> bool:
+    """
+    Log filter: remember failures to load data
+
+    The library logs them with the exception and goes on without the data.
+    """
+    failures = _failures.get()
+    if failures is not None and record.levelno >= logging.WARNING and record.exc_info:
+        failures.append(record.getMessage())
+    return True
+
+
+logging.getLogger("meteostat").addFilter(_record_failure)
+
+
+@contextmanager
+def _recorded_failures() -> Iterator[list[str]]:
+    failures: list[str] = []
+    token = _failures.set(failures)
+    try:
+        yield failures
+    finally:
+        _failures.reset(token)
+
 
 # Returns the time series of one or more stations, None if not available
 Fetch = Callable[[Any], ms.TimeSeries | None]
@@ -503,6 +534,11 @@ class LibraryTimeSeriesSource:
         return replace(data, stations=data.stations or [])
 
     def _data(self, target: Target, request: TimeSeriesRequest) -> TimeSeriesData:
+        with _recorded_failures() as failures:
+            data = self._load_data(target, request)
+        return replace(data, incomplete=bool(failures))
+
+    def _load_data(self, target: Target, request: TimeSeriesRequest) -> TimeSeriesData:
         if request.granularity == "normals":
             return self._normals_data(target, request)
 

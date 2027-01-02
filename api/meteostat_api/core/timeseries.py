@@ -332,7 +332,11 @@ def response(opts: Options, data: TimeSeriesData) -> TimeSeriesResponse:
     end = opts.request.end
     # Years are for climate normals only
     assert not isinstance(end, int)
-    max_age = caching.timeseries(opts.granularity, end)
+    max_age = (
+        caching.INCOMPLETE
+        if data.incomplete
+        else caching.timeseries(opts.granularity, end)
+    )
     normals = data.normals if df is not None else None
     details = meta(df, opts.granularity, opts.parameters, opts.units, normals)
     if opts.anomalies:
@@ -470,7 +474,9 @@ def normals_response(
             completeness=(data.completeness or 0) if data else 0,
         ),
         data=rows(df, Granularity.NORMALS, opts.parameters, opts.units),
-    ).cache(caching.NORMALS)
+    ).cache(
+        caching.INCOMPLETE if data and data.incomplete else caching.normals(period[1])
+    )
 
 
 def station_normals(
