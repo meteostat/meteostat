@@ -19,10 +19,11 @@ The share of non-`NaN` values of the time series's full length.
 
 ## Returns
 
-`float`
+`float` or `None`
 
 - `0` means all data is missing
 - `1` means all data is available
+- `None` means the completeness cannot be determined, e.g. if the start or end date is missing
 
 ## Example
 
